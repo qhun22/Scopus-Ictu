@@ -370,7 +370,8 @@ class CandidateGenerator:
     def _load_inputs(
         self,
     ) -> tuple[list[Lecturer], list[ScopusAuthor], list[ScopusAuthorNameVariant]]:
-        lecturers = list(self._session.scalars(select(Lecturer).order_by(Lecturer.id)))
+        active_lecturers = select(Lecturer).where(Lecturer.is_active.is_(True))
+        lecturers = list(self._session.scalars(active_lecturers.order_by(Lecturer.id)))
         authors = list(self._session.scalars(select(ScopusAuthor).order_by(ScopusAuthor.id)))
         variants = list(
             self._session.scalars(

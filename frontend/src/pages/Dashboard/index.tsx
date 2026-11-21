@@ -159,7 +159,6 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">{copy.title}</h1>
-          <p className="mt-1 text-sm text-gray-500">{copy.subtitle}</p>
         </div>
         <div className="page-action-group">
           <Button
@@ -246,7 +245,6 @@ export default function DashboardPage() {
             <h2 className="text-base font-semibold text-gray-800">
               {copy.identityTitle}
             </h2>
-            <p className="mb-4 mt-1 text-sm text-gray-500">{copy.identityHint}</p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {IDENTITY_STATUSES.map((status) => (
                 <div
@@ -288,9 +286,9 @@ export default function DashboardPage() {
 
             {charts && !chartsLoading && (
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-center">
+                <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
                   {/* Document type breakdown */}
-                  <div>
+                  <div className="flex h-full flex-col">
                     <h3 className="mb-1 text-sm font-semibold text-slate-700">
                       {copy.documentTypeTitle}
                     </h3>
@@ -306,12 +304,12 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Affiliation coverage */}
-                  <div>
+                  <div className="flex h-full flex-col">
                     <h3 className="mb-1 text-sm font-semibold text-slate-700">
                       {copy.affiliationCoverageTitle}
                     </h3>
                     {charts.affiliation_coverage.total_author_positions === 0 ? (
-                      <div className="flex h-40 flex-col items-center justify-center gap-1.5 rounded-[5px] border border-dashed border-slate-200 text-center">
+                      <div className="flex h-64 flex-col items-center justify-center gap-1.5 rounded-[5px] border border-dashed border-slate-200 text-center">
                         <p className="text-sm font-medium text-slate-500">
                           {copy.affiliationCoverageEmptyTitle}
                         </p>
@@ -535,4 +533,3 @@ function SummaryCard({
   }
   return inner;
 }
-

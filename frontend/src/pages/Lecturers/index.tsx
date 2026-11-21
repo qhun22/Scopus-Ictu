@@ -1,5 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
   LecturerForm,
   LecturerMasterItem,
@@ -9,6 +10,7 @@ import {
   deleteLecturer,
   exportLecturersJson,
   getLecturers,
+  mergeLecturer,
   updateLecturer,
 } from "../../api/lecturers";
 import { ApiError } from "../../api/client";
@@ -17,6 +19,7 @@ import Avatar from "../../components/common/Avatar";
 import {
   getUser,
   lockUser,
+  removeLecturerAccount,
   resetUserPassword,
   unlockUser,
 } from "../../api/users";
@@ -32,6 +35,11 @@ export default function LecturersPage() {
   const toast = useToast();
   const { user: currentUser } = useAuth();
   const { t, getRoleLabel, locale } = useI18n();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const linkedLecturerId = searchParams.get("lecturer_id");
+  const openedFromLink = useRef(false);
+  const showDetailError = toast.error;
 
   const getAccountRoleLabel = (role: string): string =>
     role.toUpperCase() === "LECTURER"
@@ -48,7 +56,7 @@ export default function LecturersPage() {
   const [pageInputValue, setPageInputValue] = useState<string>("1");
   const [pageSize, setPageSize] = useState<number>(10);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [activeFilter, setActiveFilter] = useState<"all" | "linked" | "not_linked" | "locked" | "warning" | null>("all");
+  const [activeFilter, setActiveFilter] = useState<"all" | "linked" | "not_linked" | "locked" | "warning" | "manual" | null>("all");
 
   const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
   const hasUnappliedSearch = search !== appliedSearch;
@@ -61,9 +69,20 @@ export default function LecturersPage() {
   const [selectedLecturer, setSelectedLecturer] = useState<LecturerMasterItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [detailAction, setDetailAction] = useState<
-    "save" | "lock" | "unlock" | "reset" | null
+    "save" | "lock" | "unlock" | "reset" | "clear" | null
   >(null);
-  const [confirmAction, setConfirmAction] = useState<"lock" | "unlock" | "reset" | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"lock" | "unlock" | "reset" | "clear" | null>(null);
+
+  const closeDetailModal = useCallback(() => {
+    setIsDetailModalOpen(false);
+    if (linkedLecturerId) {
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("lecturer_id");
+        return next;
+      }, { replace: true });
+    }
+  }, [linkedLecturerId, setSearchParams]);
 
   // Form states for Add
   const [addForm, setAddForm] = useState<LecturerForm>({
@@ -98,6 +117,7 @@ export default function LecturersPage() {
     gender: string;
     date_of_birth: string;
     phone: string;
+    orcid: string;
   }>({
     full_name: "",
     email: "",
@@ -109,6 +129,7 @@ export default function LecturersPage() {
     gender: "",
     date_of_birth: "",
     phone: "",
+    orcid: "",
   });
   const [editError, setEditError] = useState<string>("");
   const scopusEditorRef = useRef<ScopusIdentitiesEditorHandle>(null);
@@ -126,7 +147,13 @@ export default function LecturersPage() {
   const [grantPassword, setGrantPassword] = useState("");
   const [grantRole, setGrantRole] = useState("LECTURER");
 
-  const isDetailBusy = detailAction !== null;
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeEmail, setMergeEmail] = useState("");
+  const [mergeReason, setMergeReason] = useState("");
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const [mergeError, setMergeError] = useState("");
+
+  const isDetailBusy = detailAction !== null || mergeBusy;
   const isCurrentAccount =
     selectedLecturer?.account?.user_id === currentUser?.id;
 
@@ -189,13 +216,13 @@ export default function LecturersPage() {
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !isDetailBusy && confirmAction === null && !isScopusReasonOpen) {
-        setIsDetailModalOpen(false);
+        closeDetailModal();
       }
     };
 
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [confirmAction, isDetailBusy, isDetailModalOpen, isScopusReasonOpen]);
+  }, [confirmAction, isDetailBusy, isDetailModalOpen, isScopusReasonOpen, closeDetailModal]);
 
   useLayoutEffect(() => {
     if (!isDetailModalOpen) return;
@@ -243,7 +270,7 @@ export default function LecturersPage() {
       locale === "vi" ? "Thông tin giảng viên vừa được cập nhật ở nơi khác. Vui lòng tải lại." : "This lecturer was updated elsewhere. Please reload.",
     );
     setConfirmAction(null);
-    setIsDetailModalOpen(false);
+    closeDetailModal();
     await fetchData();
   };
 
@@ -347,7 +374,7 @@ export default function LecturersPage() {
   };
 
   // Open Detail Modal
-  const handleOpenDetailModal = (lec: LecturerMasterItem) => {
+  const handleOpenDetailModal = useCallback((lec: LecturerMasterItem) => {
     setSelectedLecturer(lec);
     setEditForm({
       full_name: lec.full_name,
@@ -360,8 +387,13 @@ export default function LecturersPage() {
       gender: lec.gender || "",
       date_of_birth: lec.date_of_birth || "",
       phone: lec.phone || "",
+      orcid: lec.orcid || "",
     });
     setIsAccountExpanded(false);
+    setMergeOpen(false);
+    setMergeEmail("");
+    setMergeReason("");
+    setMergeError("");
     setIsScopusReasonOpen(false);
     // Pre-filled so the reason dialog (when it appears) only needs one more
     // click -- e.g. for an ID retained from an earlier JSON import, which is
@@ -377,7 +409,32 @@ export default function LecturersPage() {
     setShowNewPassword(false);
     setConfirmAction(null);
     setIsDetailModalOpen(true);
-  };
+  }, [t.lecturers.scopus.reasonDefault]);
+
+  useEffect(() => {
+    if (!linkedLecturerId) {
+      if (openedFromLink.current) setIsDetailModalOpen(false);
+      openedFromLink.current = false;
+      return;
+    }
+    let cancelled = false;
+    openedFromLink.current = true;
+    // Resolve by UUID through the existing ADMIN-only API, independently of
+    // the visible table's search, filters and current page.
+    setIsDetailModalOpen(false);
+    getLecturers({ search: linkedLecturerId, page: 1, page_size: 1 })
+      .then((data) => {
+        if (cancelled) return;
+        const profile = data.items.find((item) => item.id === linkedLecturerId);
+        if (profile) handleOpenDetailModal(profile);
+        else showDetailError(t.lecturers.detailLoadErrorTitle, t.lecturers.detailNotFound);
+      })
+      .catch(() => {
+        if (!cancelled) showDetailError(t.lecturers.detailLoadErrorTitle, t.lecturers.detailLoadError);
+      });
+    return () => { cancelled = true; };
+  }, [linkedLecturerId, location.key, handleOpenDetailModal, showDetailError,
+    t.lecturers.detailLoadErrorTitle, t.lecturers.detailLoadError, t.lecturers.detailNotFound]);
 
   // Submit Edit Lecturer (handles both linked user & unlinked master profiles)
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -429,6 +486,8 @@ export default function LecturersPage() {
         gender: editForm.gender || null,
         date_of_birth: editForm.date_of_birth || null,
         phone: editForm.phone.trim() || null,
+        // The server only reads a non-null orcid ("" clears it), so send the string as typed.
+        orcid: editForm.orcid.trim(),
         grant_account: grantAccount,
         password: grantAccount ? grantPassword : undefined,
         role: selectedLecturer.account || grantAccount ? grantRole : undefined,
@@ -483,7 +542,7 @@ export default function LecturersPage() {
           locale === "vi" ? `Đã lưu hồ sơ giảng viên ${editForm.full_name}.` : `Lecturer ${editForm.full_name} updated successfully.`,
         );
       }
-      setIsDetailModalOpen(false);
+      closeDetailModal();
       await fetchData();
     } catch (error: unknown) {
       if (getErrorCode(error) === "VERSION_CONFLICT") {
@@ -539,7 +598,14 @@ export default function LecturersPage() {
       // the account. Read the current User aggregate version immediately before
       // a versioned security mutation instead of submitting a stale list value.
       const currentAccount = await getUser(userId);
-      if (action === "reset") {
+      if (action === "clear") {
+        await removeLecturerAccount(userId, currentAccount.version);
+        setSelectedLecturer((prev) => (prev ? { ...prev, account: null, has_user_account: false } : prev));
+        toast.success(
+          locale === "vi" ? "Đã xóa tài khoản" : "Account removed",
+          locale === "vi" ? `${selectedLecturer.full_name} về trạng thái chưa có tài khoản.` : `${selectedLecturer.full_name} now has no account.`,
+        );
+      } else if (action === "reset") {
         const result = await resetUserPassword(userId, {
           new_password: newPassword,
           version: currentAccount.version,
@@ -624,6 +690,37 @@ export default function LecturersPage() {
   void handleOpenDeleteModal;
 
   // Confirm Delete
+  const handleMerge = async () => {
+    if (!selectedLecturer || mergeBusy) return;
+    const email = mergeEmail.trim();
+    const reason = mergeReason.trim();
+    if (!email || !reason) {
+      setMergeError(locale === "vi" ? "Cần nhập email hồ sơ chính và lý do." : "The kept profile's email and a reason are required.");
+      return;
+    }
+    setMergeBusy(true);
+    setMergeError("");
+    try {
+      const result = await mergeLecturer(selectedLecturer.id, {
+        primary_email: email,
+        reason,
+        version: selectedLecturer.version,
+      });
+      toast.success(
+        locale === "vi" ? "Đã gộp hồ sơ" : "Profiles merged",
+        locale === "vi"
+          ? `Đã gộp vào ${result.primary_name} (${result.primary_email ?? ""}); đóng ${result.rejected_candidates} đề xuất trùng${result.orcid_moved ? ", chuyển ORCID sang hồ sơ chính" : ""}.`
+          : `Merged into ${result.primary_name} (${result.primary_email ?? ""}); closed ${result.rejected_candidates} duplicate proposals${result.orcid_moved ? ", ORCID moved to the kept profile" : ""}.`,
+      );
+      closeDetailModal();
+      await fetchData();
+    } catch (error) {
+      setMergeError(getApiErrorMessage(error, locale === "vi" ? "Không gộp được hồ sơ." : "Could not merge the profiles."));
+    } finally {
+      setMergeBusy(false);
+    }
+  };
+
   const handleDeleteConfirm = async () => {
     if (!selectedLecturer) return;
     setIsSubmitting(true);
@@ -686,6 +783,7 @@ export default function LecturersPage() {
         if (activeFilter === "not_linked") return lec.account === null;
         if (activeFilter === "locked") return lec.account !== null && !lec.account.is_active;
         if (activeFilter === "warning") return !!lec.has_warning;
+        if (activeFilter === "manual") return !!lec.manually_added;
         return true;
       })
     : lecturers
@@ -780,7 +878,7 @@ export default function LecturersPage() {
       </div>
 
       {/* KPI Stats Grid - Lecturer-Centric 5 Cards (clickable filters) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         <button
           type="button"
           onClick={() => handleFilterCard("all")}
@@ -852,7 +950,7 @@ export default function LecturersPage() {
         <button
           type="button"
           onClick={() => handleFilterCard("warning")}
-          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all cursor-pointer col-span-2 sm:col-span-1 ${
+          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all cursor-pointer ${
             activeFilter === "warning"
               ? "border-amber-500 bg-amber-50 ring-2 ring-amber-300/50"
               : "border-slate-200/80 bg-white hover:border-amber-200 hover:shadow-sm"
@@ -863,6 +961,24 @@ export default function LecturersPage() {
           </span>
           <p className="mt-1 text-2xl font-black text-amber-600">
             {stats ? stats.warning_count : "—"}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleFilterCard("manual")}
+          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+            activeFilter === "manual"
+              ? "border-[#3A5FC3] bg-[#3A5FC3]/5 ring-2 ring-[#3A5FC3]/30"
+              : "border-slate-200/80 bg-white hover:border-[#3A5FC3]/40 hover:shadow-sm"
+          }`}
+          title={locale === "vi" ? "Giảng viên thêm bằng nút \"Thêm giảng viên\"" : "Lecturers added with the Add lecturer button"}
+        >
+          <span className="text-xs font-medium text-brand">
+            {locale === "vi" ? "Đã thêm" : "Added"}
+          </span>
+          <p className="mt-1 text-2xl font-black text-brand">
+            {stats ? (stats.manually_added ?? 0) : 0}
           </p>
         </button>
       </div>
@@ -909,6 +1025,7 @@ export default function LecturersPage() {
               {activeFilter === "not_linked" && (locale === "vi" ? "Chưa có tài khoản" : "No Account")}
               {activeFilter === "locked" && (locale === "vi" ? "Tài khoản bị khóa" : "Locked")}
               {activeFilter === "warning" && (locale === "vi" ? "Cảnh báo" : "Warnings")}
+              {activeFilter === "manual" && (locale === "vi" ? "Đã thêm" : "Added")}
               <button
                 type="button"
                 onClick={() => setActiveFilter(null)}
@@ -981,8 +1098,7 @@ export default function LecturersPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
                       </div>
-                      <span className="text-sm font-bold text-slate-700">{t.lecturers.noData}</span>
-                      <span className="text-xs text-slate-400">{t.lecturers.noDataSub}</span>
+                      <span className="text-sm font-bold text-slate-700">{t.common.noData}</span>
                     </div>
                   </td>
                 </tr>
@@ -1038,7 +1154,16 @@ export default function LecturersPage() {
 
                       {/* Status Column: account lock takes precedence over data warnings. */}
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 text-center align-middle whitespace-nowrap">
-                        {lec.account && !lec.account.is_active ? (
+                        {!lec.is_active ? (
+                          <span
+                            title={lec.merged_into_id
+                              ? (locale === "vi" ? `Đã gộp vào ${lec.merged_into_name ?? ""} (${lec.merged_into_email})` : `Merged into ${lec.merged_into_name ?? ""} (${lec.merged_into_email})`)
+                              : t.lecturers.profileDisabledHint}
+                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600"
+                          >
+                            <span>{lec.merged_into_id ? t.lecturers.profileMerged : t.lecturers.profileDisabled}</span>
+                          </span>
+                        ) : lec.account && !lec.account.is_active ? (
                           <span
                             title={locale === "vi" ? "Tài khoản đang bị khóa" : "Account locked"}
                             className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-rose-300 bg-white px-2.5 py-0.5 text-xs font-bold text-rose-700"
@@ -1053,8 +1178,11 @@ export default function LecturersPage() {
                             <span>{locale === "vi" ? "Cảnh báo" : "Warning"}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-emerald-400 bg-white px-2.5 py-0.5 text-xs font-bold text-emerald-600">
-                            <span>{locale === "vi" ? "Hoạt động" : "Active"}</span>
+                          <span
+                            title={lec.account ? t.lecturers.accountEnabledHint : t.lecturers.profilePresentHint}
+                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-emerald-400 bg-white px-2.5 py-0.5 text-xs font-bold text-emerald-600"
+                          >
+                            <span>{lec.account ? t.lecturers.accountEnabled : t.lecturers.profilePresent}</span>
                           </span>
                         )}
                       </td>
@@ -1479,7 +1607,7 @@ export default function LecturersPage() {
                 <button
                   type="button"
                   disabled={isDetailBusy}
-                  onClick={() => setIsDetailModalOpen(false)}
+                  onClick={closeDetailModal}
                   className="shrink-0 rounded-[5px] p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-50"
                   aria-label={t.common.cancel}
                 >
@@ -1491,6 +1619,70 @@ export default function LecturersPage() {
 
               <form ref={detailFormRef} onSubmit={handleEditSubmit} className="flex min-h-0 flex-1 flex-col text-[14px]">
                 <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-y-contain px-4 py-4 [scrollbar-gutter:stable] [overflow-anchor:none] sm:px-6">
+                  {!selectedLecturer.is_active && selectedLecturer.merged_into_id && (
+                    <div className="rounded-[5px] border border-slate-300 bg-slate-50 p-3.5 text-[14px] text-slate-700">
+                      <strong className="font-bold">{locale === "vi" ? "Hồ sơ đã được gộp" : "Merged profile"}:</strong>{" "}
+                      {locale === "vi" ? "hồ sơ này trùng người với " : "this profile duplicates "}
+                      <span className="font-semibold">{selectedLecturer.merged_into_name}</span> ({selectedLecturer.merged_into_email}).
+                      {locale === "vi" ? " Mọi đề xuất đối sánh và ID Scopus hãy xử lý ở hồ sơ chính." : " Handle proposals and Scopus IDs on the kept profile."}
+                    </div>
+                  )}
+
+                  {selectedLecturer.is_active && !selectedLecturer.account && (
+                    <section className="rounded-[5px] border border-slate-200 bg-white">
+                      <button
+                        type="button"
+                        disabled={isDetailBusy}
+                        onClick={() => setMergeOpen((open) => !open)}
+                        className="flex w-full items-center justify-between px-3 py-2.5 text-left font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60 sm:px-4"
+                      >
+                        <span>{locale === "vi" ? "Hồ sơ này là bản trùng của một hồ sơ khác?" : "Is this a duplicate of another profile?"}</span>
+                        <span className="text-brand">{mergeOpen ? (locale === "vi" ? "Thu gọn" : "Collapse") : (locale === "vi" ? "Gộp hồ sơ" : "Merge")}</span>
+                      </button>
+                      {mergeOpen && (
+                        <div className="space-y-3 border-t border-slate-200 px-3 py-3 sm:px-4">
+                          <p className="text-slate-600">
+                            {locale === "vi"
+                              ? "Cùng một người nhập hai lần với hai email? Gộp HỒ SƠ NÀY vào hồ sơ chính: các đề xuất đối sánh đang chờ của hồ sơ này được đóng (kèm lý do), ORCID chuyển sang hồ sơ chính nếu chưa có, và hồ sơ này ngừng hoạt động. Không xóa dữ liệu; không gộp được nếu hồ sơ này đã có tài khoản hoặc ID Scopus đã duyệt."
+                              : "Same person imported twice under two emails? Merge THIS profile into the kept one: its pending proposals are closed (with a reason), its ORCID moves to the kept profile if that has none, and this profile becomes inactive. Nothing is deleted; blocked if this profile has an account or approved Scopus IDs."}
+                          </p>
+                          <div>
+                            <label htmlFor="merge-email" className="mb-1 block font-semibold text-slate-700">
+                              {locale === "vi" ? "Email hồ sơ chính (giữ lại)" : "Email of the profile to keep"}
+                            </label>
+                            <input
+                              id="merge-email"
+                              type="email"
+                              value={mergeEmail}
+                              disabled={mergeBusy}
+                              onChange={(e) => setMergeEmail(e.target.value)}
+                              placeholder="nthuong@ictu.edu.vn"
+                              className="h-9 w-full rounded-[5px] border border-slate-200 px-3 text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 disabled:bg-slate-50"
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor="merge-reason" className="mb-1 block font-semibold text-slate-700">
+                              {locale === "vi" ? "Lý do / căn cứ" : "Reason / evidence"}
+                            </label>
+                            <input
+                              id="merge-reason"
+                              type="text"
+                              value={mergeReason}
+                              disabled={mergeBusy}
+                              onChange={(e) => setMergeReason(e.target.value)}
+                              placeholder={locale === "vi" ? "VD: Cùng ORCID trên DSpace, cùng người nhập 2 email" : "e.g. Same ORCID on DSpace, imported under two emails"}
+                              className="h-9 w-full rounded-[5px] border border-slate-200 px-3 text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 disabled:bg-slate-50"
+                            />
+                          </div>
+                          {mergeError && <p role="alert" className="font-medium text-rose-600">{mergeError}</p>}
+                          <Button type="button" variant="danger" onClick={() => void handleMerge()} loading={mergeBusy} disabled={mergeBusy}>
+                            {locale === "vi" ? "Gộp hồ sơ này vào hồ sơ chính" : "Merge into the kept profile"}
+                          </Button>
+                        </div>
+                      )}
+                    </section>
+                  )}
+
                   {/* Warning Notice Banner */}
                   {selectedLecturer.has_warning && (
                     <div className="rounded-[5px] border border-amber-200 bg-amber-50 p-3.5 text-[14px] text-amber-900 flex items-start gap-2.5">
@@ -1646,6 +1838,38 @@ export default function LecturersPage() {
                           placeholder={locale === "vi" ? "VD: 0912345678" : "e.g. 0912345678"}
                           className="h-9 w-full rounded-[5px] border border-slate-200 px-3 text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 disabled:bg-slate-50"
                         />
+                      </div>
+
+                      <div>
+                        <label htmlFor="edit-orcid" className="mb-1 flex items-center gap-2 font-semibold text-slate-700">
+                          <span>ORCID</span>
+                          {/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(editForm.orcid.trim()) && (
+                            <a
+                              href={`https://orcid.org/${editForm.orcid.trim()}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-normal text-[#3A5FC3] hover:underline"
+                            >
+                              {locale === "vi" ? "Mở trên orcid.org ↗" : "Open on orcid.org ↗"}
+                            </a>
+                          )}
+                        </label>
+                        <input
+                          id="edit-orcid"
+                          type="text"
+                          inputMode="text"
+                          maxLength={19}
+                          disabled={isDetailBusy}
+                          value={editForm.orcid}
+                          onChange={(e) => setEditForm({ ...editForm, orcid: e.target.value })}
+                          placeholder="0000-0000-0000-0000"
+                          className="h-9 w-full rounded-[5px] border border-slate-200 px-3 font-mono text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 disabled:bg-slate-50"
+                        />
+                        <p className="mt-1 text-[13px] text-slate-500">
+                          {locale === "vi"
+                            ? "Mã định danh nhà khoa học, mỗi người một mã. Nếu báo trùng, rất có thể hồ sơ này bị nhập hai lần."
+                            : "Researcher identifier, one per person. A duplicate error usually means this profile was imported twice."}
+                        </p>
                       </div>
                     </div>
 
@@ -1841,6 +2065,17 @@ export default function LecturersPage() {
                             >
                               {locale === "vi" ? "Đặt lại mật khẩu" : "Reset password"}
                             </Button>
+                            {selectedLecturer.account.role === "LECTURER" && (
+                              <Button
+                                type="button"
+                                disabled={isDetailBusy || isCurrentAccount}
+                                onClick={() => setConfirmAction("clear")}
+                                variant="danger"
+                                className="!text-[14px]"
+                              >
+                                {locale === "vi" ? "Reset về chưa có tài khoản" : "Reset to no account"}
+                              </Button>
+                            )}
                           </div>
                         </div>
                       ) : (
@@ -1944,7 +2179,7 @@ export default function LecturersPage() {
                     <button
                       type="button"
                       disabled={isDetailBusy}
-                      onClick={() => setIsDetailModalOpen(false)}
+                      onClick={closeDetailModal}
                       className={`${buttonClass("secondary")} !text-[14px]`}
                     >
                       {t.common.close}
@@ -2006,14 +2241,20 @@ export default function LecturersPage() {
       <ConfirmModal
         open={confirmAction !== null}
         title={
-          confirmAction === "lock"
+          confirmAction === "clear"
+            ? (locale === "vi" ? "Reset về chưa có tài khoản?" : "Remove the account?")
+            : confirmAction === "lock"
             ? (locale === "vi" ? "Khóa tài khoản?" : "Lock account?")
             : confirmAction === "unlock"
               ? (locale === "vi" ? "Mở khóa tài khoản?" : "Unlock account?")
               : (locale === "vi" ? "Đặt lại mật khẩu?" : "Reset password?")
         }
         description={
-          confirmAction === "lock"
+          confirmAction === "clear"
+            ? (locale === "vi"
+                ? "Tài khoản đăng nhập của giảng viên này sẽ bị xóa và họ bị đăng xuất; hồ sơ và dữ liệu giữ nguyên, trạng thái về \"Chưa có tài khoản\". Có thể cấp lại sau."
+                : "The login account is deleted and the user is signed out; the profile and data stay and return to \"No account\". An account can be granted again later.")
+            : confirmAction === "lock"
             ? (locale === "vi"
                 ? "Người dùng sẽ không thể đăng nhập cho đến khi tài khoản được mở khóa."
                 : "The user will not be able to sign in until the account is unlocked.")
@@ -2026,7 +2267,9 @@ export default function LecturersPage() {
                   : "The user's current login password will no longer be valid.")
         }
         confirmLabel={
-          confirmAction === "lock"
+          confirmAction === "clear"
+            ? (locale === "vi" ? "Xóa tài khoản" : "Remove account")
+            : confirmAction === "lock"
             ? (locale === "vi" ? "Khóa tài khoản" : "Lock account")
             : confirmAction === "unlock"
               ? (locale === "vi" ? "Mở khóa tài khoản" : "Unlock account")

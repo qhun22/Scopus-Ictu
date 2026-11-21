@@ -19,6 +19,7 @@ export interface LecturerStats {
   account_not_linked: number;
   account_locked: number;
   warning_count: number;
+  manually_added?: number;
 }
 
 export interface LecturerUser {
@@ -110,6 +111,10 @@ export interface LecturerMasterItem {
   has_user_account: boolean;
   has_warning?: boolean;
   warning_reason?: string | null;
+  manually_added?: boolean;
+  merged_into_id?: string | null;
+  merged_into_name?: string | null;
+  merged_into_email?: string | null;
   account: LecturerAccount | null;
   version: number;
   created_at?: string | null;
@@ -160,6 +165,29 @@ export async function updateLecturer(
   payload: LecturerUpdatePayload,
 ): Promise<LecturerUser> {
   return apiPut<LecturerUser, LecturerUpdatePayload>(`/api/v1/lecturers/${id}`, payload);
+}
+
+export interface LecturerMergePayload {
+  primary_email: string;
+  reason: string;
+  version: number;
+}
+
+export interface LecturerMergeResult {
+  duplicate_id: string;
+  primary_id: string;
+  primary_name: string;
+  primary_email: string | null;
+  rejected_candidates: number;
+  orcid_moved: boolean;
+}
+
+/** Merge this (duplicate) profile into the kept profile with `primary_email`. */
+export async function mergeLecturer(
+  id: string,
+  payload: LecturerMergePayload,
+): Promise<LecturerMergeResult> {
+  return apiPost<LecturerMergeResult, LecturerMergePayload>(`/api/v1/lecturers/${id}/merge`, payload);
 }
 
 export async function deleteLecturer(id: string): Promise<{ message: string }> {

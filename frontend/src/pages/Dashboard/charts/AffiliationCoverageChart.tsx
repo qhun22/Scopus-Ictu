@@ -76,9 +76,9 @@ export default function AffiliationCoverageChart({ data, locale }: Props) {
       : `Donut chart of affiliation coverage: ${positions_with_affiliation} of ${total_author_positions} author positions have affiliation information, ${pctWith}%`;
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
       <div
-        style={{ position: "relative", height: 180, width: 180 }}
+        style={{ position: "relative", height: 220, width: 220 }}
         className="shrink-0 mx-auto sm:mx-0"
       >
         <Doughnut data={chartData} options={options} aria-label={ariaLabel} role="img" />

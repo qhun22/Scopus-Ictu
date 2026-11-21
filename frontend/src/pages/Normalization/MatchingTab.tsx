@@ -65,7 +65,7 @@ function translateBlocking(message: string, locale: Locale): string {
 function Card({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   return (
     <section className="rounded-[5px] border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" data-testid={testId}>
-      <h2 className="mb-3 text-sm font-bold text-slate-800">{title}</h2>
+      <h2 className="mb-3 text-base font-bold text-slate-800">{title}</h2>
       {children}
     </section>
   );
@@ -152,38 +152,32 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
 
   return (
     <div className="space-y-4" data-testid="matching-tab">
-      <div className="rounded-[5px] border border-sky-100 bg-sky-50/70 p-3 text-xs leading-relaxed text-sky-900">
-        {vi
-          ? "Trang này giúp liên kết hồ sơ giảng viên ICTU với tác giả tương ứng trên Scopus, qua hai bước độc lập: bổ sung công bố đã thu thập sẵn từ kho lưu trữ của trường, và tìm các cặp giảng viên – tác giả Scopus có khả năng tương ứng để người xét duyệt kiểm tra. Không bước nào tự động xác nhận danh tính — mọi đề xuất đều cần REVIEWER kiểm tra và quyết định trước khi có hiệu lực."
-          : "This page helps link ICTU lecturer profiles to the matching Scopus author, through two independent steps: adding publications already collected from the university's archive, and proposing lecturer–Scopus author pairs for a reviewer to check. Neither step confirms an identity automatically — every proposal needs REVIEWER approval before it takes effect."}
-      </div>
-
       <Card
         title={vi ? "1. Bổ sung công bố của giảng viên từ kho lưu trữ ICTU" : "1. Add lecturer publications from the ICTU archive"}
         testId="craw-ingest-card"
       >
-        <p className="mb-3 text-xs leading-relaxed text-slate-600">
+        <p className="mb-3 text-sm leading-relaxed text-slate-600">
           {vi
             ? "Hệ thống sử dụng dữ liệu công bố đã thu thập sẵn từ kho lưu trữ của trường để bổ sung thông tin cho những giảng viên đã có hồ sơ (liên kết qua trang hồ sơ ICTU của từng người). Việc bổ sung này không tự xác nhận danh tính tác giả Scopus — đó là việc của bước xét duyệt ở phần sau."
             : "The system uses publication data already collected from the university's archive to add information for lecturers who already have a profile (matched through each person's ICTU profile page). This does not confirm a Scopus author identity on its own — that happens later, during review."}
         </p>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" onClick={runPreview} disabled={previewing || applying} data-testid="craw-preview-btn">
+          <Button type="button" variant="secondary" className="w-48" onClick={runPreview} disabled={previewing || applying} data-testid="craw-preview-btn">
             {previewing ? (vi ? "Đang tính toán…" : "Computing…") : vi ? "Xem trước dữ liệu" : "Preview data"}
           </Button>
-          <span className="text-xs text-slate-500">
+          <span className="text-sm text-slate-500">
             {vi ? "Chỉ xem trước, chưa ghi dữ liệu nào vào hệ thống." : "Preview only — nothing is saved yet."}
           </span>
         </div>
 
         {crawMessage && (
-          <p className={`mb-3 text-xs font-medium ${crawMessage.kind === "ok" ? "text-emerald-700" : "text-rose-600"}`} role="status" data-testid="craw-message">
+          <p className={`mb-3 text-sm font-medium ${crawMessage.kind === "ok" ? "text-emerald-700" : "text-rose-600"}`} role="status" data-testid="craw-message">
             {crawMessage.text}
           </p>
         )}
 
         {preview && (
-          <div className="space-y-3 text-xs text-slate-700" data-testid="craw-preview">
+          <div className="space-y-3 text-sm text-slate-700" data-testid="craw-preview">
             {preview.blocked_reason && (
               <p className="rounded-[5px] border border-amber-200 bg-amber-50 p-2 font-medium text-amber-800" data-testid="craw-blocked">
                 {BLOCKED_LABEL[preview.blocked_reason]?.[locale] ?? translateBlocking(preview.blocked_reason, locale)}
@@ -241,11 +235,12 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
             <Button
               type="button"
               variant="primary"
+              className="w-48"
               onClick={runApply}
               disabled={!preview.can_apply || !confirmed || applying}
               data-testid="craw-apply-btn"
             >
-              {applying ? (vi ? "Đang bổ sung dữ liệu…" : "Adding data…") : vi ? "Xác nhận bổ sung dữ liệu" : "Confirm and add data"}
+              {applying ? (vi ? "Đang bổ sung dữ liệu…" : "Adding data…") : vi ? "Xác nhận bổ sung" : "Confirm addition"}
             </Button>
           </div>
         )}
@@ -255,37 +250,37 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
         title={vi ? "2. Tìm giảng viên có thể tương ứng với tác giả Scopus" : "2. Find lecturers who may match a Scopus author"}
         testId="generate-candidates-card"
       >
-        <p className="mb-3 text-xs leading-relaxed text-slate-600">
+        <p className="mb-3 text-sm leading-relaxed text-slate-600">
           {vi
             ? "Hệ thống so sánh tên giảng viên với tên tác giả trên Scopus, kết hợp thông tin công bố đã biết (nếu có từ bước 1), để tạo ra danh sách các cặp giảng viên – tác giả Scopus cần người xét duyệt kiểm tra. Đây chỉ là đề xuất, chưa phải danh tính đã được xác nhận. Có thể chạy lại nhiều lần một cách an toàn: không ghi đè quyết định mà REVIEWER đã duyệt hoặc từ chối trước đó, không tự động nâng một đề xuất lên trạng thái đã xác nhận."
             : "The system compares lecturer names with Scopus author names, combined with known publication evidence (from step 1, if any), to produce a list of lecturer–Scopus author pairs for a reviewer to check. These are proposals only, not confirmed identities. It is safe to re-run at any time: it never overwrites a REVIEWER's prior accept/reject decision, and never auto-promotes a proposal to confirmed."}
         </p>
-        <Button type="button" variant="primary" onClick={runGenerate} disabled={generating} data-testid="generate-candidates-btn">
+        <Button type="button" variant="primary" className="w-48" onClick={runGenerate} disabled={generating} data-testid="generate-candidates-btn">
           {generating ? (vi ? "Đang tìm kiếm…" : "Searching…") : vi ? "Tạo danh sách đề xuất" : "Create proposed pairs"}
         </Button>
 
         {generationMessage && (
-          <p className={`mt-3 text-xs font-medium ${generationMessage.kind === "ok" ? "text-emerald-700" : "text-rose-600"}`} role="status" data-testid="generate-message">
+          <p className={`mt-3 text-sm font-medium ${generationMessage.kind === "ok" ? "text-emerald-700" : "text-rose-600"}`} role="status" data-testid="generate-message">
             {generationMessage.text}
           </p>
         )}
 
         {generationResult && (
           <>
-            <ul className="mt-3 grid gap-x-6 gap-y-0.5 text-xs text-slate-700 sm:grid-cols-2" data-testid="generate-result-stats">
+            <ul className="mt-3 grid gap-x-6 gap-y-0.5 text-sm text-slate-700 sm:grid-cols-2" data-testid="generate-result-stats">
               <li>{vi ? "Tổng số cặp đề xuất" : "Total proposed pairs"}: <b>{fmt(generationResult.candidate_roots)}</b></li>
               <li>{vi ? "Từ đối chiếu tên" : "From name matching"}: <b>{fmt(generationResult.name_candidates)}</b></li>
               <li>{vi ? "Từ kho lưu trữ ICTU (bổ sung)" : "From the ICTU archive (added)"}: <b>{fmt(generationResult.craw_assisted_candidates)}</b></li>
               <li>{vi ? "Công bố trong kho lưu trữ chưa xác định được giảng viên" : "Archive publications not yet attributed"}: <b>{fmt(generationResult.craw_unattributed)}</b></li>
             </ul>
             {generationResult.candidate_roots > 0 ? (
-              <p className="mt-3 rounded-[5px] border border-emerald-200 bg-emerald-50 p-2.5 text-xs leading-relaxed text-emerald-800">
+              <p className="mt-3 rounded-[5px] border border-emerald-200 bg-emerald-50 p-2.5 text-sm leading-relaxed text-emerald-800">
                 {vi
                   ? "Bước tiếp theo: xem và xét duyệt các cặp được đề xuất trong mục Duyệt đối sánh."
                   : "Next step: review the proposed pairs in the Review queue."}
               </p>
             ) : (
-              <p className="mt-3 rounded-[5px] border border-slate-200 bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-3 rounded-[5px] border border-slate-200 bg-slate-50 p-2.5 text-sm leading-relaxed text-slate-600">
                 {vi
                   ? "Chưa tìm thấy cặp giảng viên – tác giả Scopus nào phù hợp để đề xuất. Điều này có thể do tên giảng viên và tên tác giả Scopus không đủ tương đồng, hoặc dữ liệu công bố liên quan còn hạn chế. Bạn vẫn có thể tra cứu công bố và đơn vị tác giả bình thường mà không cần bước này."
                   : "No matching lecturer–Scopus author pairs were found to propose. This may be because lecturer and Scopus author names are not similar enough, or because related publication data is limited. You can still browse publications and author affiliations normally without this step."}

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { ApiError } from "../../api/client";
 import { getApiErrorMessage } from "../../api/errors";
 import { getSearch } from "../../api/search";
 import { SearchResponse } from "../../types/search";
-import { useAuth } from "../../contexts/AuthContext";
+import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
 import Button from "../../components/ui/Button";
 
@@ -14,10 +13,9 @@ const GROUP_LIMIT = 5;
 
 export default function SearchPage() {
   const { t, locale } = useI18n();
-  const { user } = useAuth();
-  // The lecturer directory is only returned to ADMIN and REVIEWER (backend search endpoint
-  // blanks it for guests and LECTURER), so only those roles see the lecturer group.
-  const showLecturers = user?.role === "ADMIN" || user?.role === "REVIEWER";
+  const toast = useToast();
+  // Giảng viên công khai hiển thị cho tất cả người dùng (kể cả khách)
+  const showLecturers = true;
   const [searchParams, setSearchParams] = useSearchParams();
 
   const urlQuery = searchParams.get("q") ?? "";
@@ -61,31 +59,60 @@ export default function SearchPage() {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (requestId !== requestIdRef.current) return;
-      if (error instanceof ApiError && error.status === 0) return;
       setResults(null);
-      setErrorMessage(getApiErrorMessage(error, t.search.errorTitle));
+      const message = getApiErrorMessage(error, t.search.errorTitle);
+      setErrorMessage(message);
+      toast.error(t.search.errorTitle, message, 0);
     } finally {
       if (requestId === requestIdRef.current) {
         setIsLoading(false);
       }
     }
-  }, [t.search.errorTitle]);
+  }, [t.search.errorTitle, toast]);
 
   // Auto-search on entry when the URL already carries a usable term.
   // If the trimmed term is non-empty but too short, populate the input and
   // show the inline validation error without issuing any API request.
   useEffect(() => {
     const trimmed = urlQuery.trim();
-    if (trimmed.length >= MIN_QUERY_LENGTH) {
-      setInputValue(trimmed);
-      void runSearch(trimmed);
-    } else if (trimmed.length > 0) {
-      setInputValue(trimmed);
-      setValidationError(t.search.tooShort);
+    setInputValue((current) => (current === trimmed ? current : trimmed));
+  }, [urlQuery]);
+
+  useEffect(() => {
+    const trimmed = inputValue.trim();
+
+    if (trimmed.length === 0) {
+      abortRef.current?.abort();
+      requestIdRef.current += 1;
+      setActiveQuery("");
+      setResults(null);
+      setIsLoading(false);
+      setErrorMessage("");
+      setValidationError("");
+      setSearchParams({}, { replace: true });
+      return;
     }
-    // Only the initial URL term should trigger the automatic search.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+    if (trimmed.length < MIN_QUERY_LENGTH) {
+      abortRef.current?.abort();
+      requestIdRef.current += 1;
+      setActiveQuery("");
+      setResults(null);
+      setIsLoading(false);
+      setErrorMessage("");
+      setValidationError(t.search.tooShort);
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    setValidationError("");
+    const timer = window.setTimeout(() => {
+      setSearchParams({ q: trimmed }, { replace: true });
+      void runSearch(trimmed);
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [inputValue, runSearch, setSearchParams, t.search.tooShort]);
 
   useEffect(() => {
     return () => {
@@ -102,14 +129,20 @@ export default function SearchPage() {
     }
 
     setValidationError("");
-    setSearchParams(trimmed ? { q: trimmed } : {}, { replace: false });
+    setSearchParams({ q: trimmed }, { replace: true });
     void runSearch(trimmed);
   };
 
-  const handleRetry = () => {
-    if (activeQuery) {
-      void runSearch(activeQuery);
-    }
+  const handleReset = () => {
+    abortRef.current?.abort();
+    requestIdRef.current += 1;
+    setInputValue("");
+    setActiveQuery("");
+    setResults(null);
+    setIsLoading(false);
+    setErrorMessage("");
+    setValidationError("");
+    setSearchParams({}, { replace: true });
   };
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,20 +153,17 @@ export default function SearchPage() {
   const hasAnyResult =
     results !== null &&
     (results.lecturers.length > 0 ||
-      results.publications.length > 0 ||
       results.scopus_authors.length > 0);
 
   return (
     <div className="app-page-container space-y-4 sm:space-y-5">
-      <section className="rounded-[5px] border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
-        <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">
-          {t.search.title}
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {t.search.subtitle}
-        </p>
+      <header>
+        <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">{t.search.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t.search.subtitle}</p>
+      </header>
 
-        <form onSubmit={handleSubmit} className="mt-3">
+      <section className="rounded-[5px] border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+        <form onSubmit={handleSubmit}>
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
@@ -149,8 +179,17 @@ export default function SearchPage() {
                 className="h-control w-full rounded-[5px] border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 transition-all focus:border-[#3A5FC3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
               />
             </div>
-            <Button type="submit" variant="primary" disabled={isLoading} className="!text-sm">
-              {t.search.button}
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleReset}
+              disabled={!inputValue && !activeQuery && !results && !errorMessage}
+              className="!text-sm"
+            >
+              <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span className="truncate">{t.search.button}</span>
             </Button>
           </div>
           {validationError && (
@@ -165,26 +204,15 @@ export default function SearchPage() {
         </div>
       )}
 
-      {!isLoading && errorMessage && (
-        <div className="rounded-[5px] border border-rose-200 bg-rose-50 p-6 text-center">
-          <p className="text-sm font-medium text-rose-600">{errorMessage}</p>
-          <Button type="button" variant="secondary" onClick={handleRetry} className="!mt-3 !border-rose-300 !text-rose-600 hover:!bg-rose-100">
-            {t.search.errorRetry}
-          </Button>
-        </div>
-      )}
-
       {!isLoading && !errorMessage && !activeQuery && (
         <div className="rounded-[5px] border border-slate-200/80 bg-white p-8 text-center">
           <h2 className="text-sm font-bold text-slate-700">{t.search.promptTitle}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t.search.promptSubtitle}</p>
         </div>
       )}
 
       {!isLoading && !errorMessage && activeQuery && results && !hasAnyResult && (
         <div className="rounded-[5px] border border-slate-200/80 bg-white p-8 text-center">
           <h2 className="text-sm font-bold text-slate-700">{t.search.emptyTitle}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t.search.emptySubtitle}</p>
         </div>
       )}
 
@@ -192,81 +220,78 @@ export default function SearchPage() {
         <div className="space-y-4">
           {showLecturers && (
             <ResultSection title={t.search.lecturersTitle} empty={t.search.noLecturers} count={results.lecturers.length}>
-              <ul className="divide-y divide-slate-100">
-                {results.lecturers.map((item, idx) => (
-                  <li key={`${item.full_name}|${item.staff_code ?? ""}|${item.orcid ?? ""}|${item.department ?? ""}|${item.faculty ?? ""}|${idx}`} className="py-2.5">
-                    <p className="text-sm font-semibold text-slate-800">{item.full_name}</p>
-                    <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-slate-500">
-                      {item.staff_code && <Meta label={t.search.staffCode} value={item.staff_code} />}
-                      {item.department && <Meta label={t.search.department} value={item.department} />}
-                      {item.faculty && <Meta label={t.search.faculty} value={item.faculty} />}
-                      {item.orcid && <Meta label={t.search.orcid} value={item.orcid} />}
-                    </dl>
-                  </li>
-                ))}
+              <ul className="divide-y divide-slate-300">
+                  {results.lecturers.map((item, idx) => (
+                    <li key={`${item.full_name}|${item.staff_code ?? ""}|${item.orcid ?? ""}|${item.department ?? ""}|${item.faculty ?? ""}|${idx}`} className="py-2.5">
+                      <dl className="space-y-1 text-sm">
+                        <div className="flex items-baseline gap-1.5">
+                          <dt className="font-medium text-slate-400">{t.search.lecturerName}:</dt>
+                          <dd className="font-semibold text-slate-800">{item.full_name}</dd>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                          <dt className="font-medium text-slate-400">{t.search.orcid}:</dt>
+                          <dd className="text-slate-600">{item.orcid || "—"}</dd>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                          <dt className="font-medium text-slate-400">{t.search.lecturerId}:</dt>
+                          <dd className="flex flex-wrap gap-1">
+                            {item.scopus_ids && item.scopus_ids.length > 0 ? item.scopus_ids.map((sid) => (
+                              <Link
+                                key={sid}
+                                to={`/publications?scopus_id=${encodeURIComponent(sid)}`}
+                                className="rounded bg-blue-50 px-1.5 py-0.5 text-xs font-semibold text-[#3A5FC3] hover:bg-blue-100 hover:underline"
+                                title={locale === "vi" ? "Xem công bố của Scopus ID này" : "View publications"}
+                              >
+                                {sid}
+                              </Link>
+                            )) : "—"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </li>
+                  ))}
               </ul>
             </ResultSection>
           )}
 
-          <ResultSection title={t.search.publicationsTitle} empty={t.search.noPublications} count={results.publications.length}>
-            <ul className="divide-y divide-slate-100">
-              {results.publications.map((item) => (
-                <li key={item.eid} className="py-2.5">
-                  <Link
-                    to={`/publications/${encodeURIComponent(item.eid)}`}
-                    className="text-sm font-semibold text-[#3A5FC3] hover:underline"
-                  >
-                    {item.title}
-                  </Link>
-                  <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-slate-500">
-                    <Meta label="EID" value={item.eid} />
-                    {item.year !== null && <Meta label={t.search.year} value={String(item.year)} />}
-                    {item.source_title && <Meta label={t.search.source} value={item.source_title} />}
-                    {item.cited_by_count !== null && (
-                      <Meta label={t.search.citations} value={String(item.cited_by_count)} />
-                    )}
-                    {item.document_type && (
-                      <Meta label={t.search.documentType} value={item.document_type} />
-                    )}
-                  </dl>
-                </li>
-              ))}
-            </ul>
-          </ResultSection>
-
-          <ResultSection title={t.search.scopusAuthorsTitle} empty={t.search.noScopusAuthors} count={results.scopus_authors.length}>
-            <ul className="divide-y divide-slate-100">
-              {results.scopus_authors.map((item) => (
-                <li key={item.scopus_id} className="py-2.5">
-                  <Link
-                    to={`/publications?scopus_id=${encodeURIComponent(item.scopus_id)}`}
-                    className="text-sm font-semibold text-[#3A5FC3] hover:underline"
-                    data-testid="author-publications-link"
-                  >
-                    {item.preferred_name}
-                  </Link>
-                  <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-slate-500">
-                    <Meta label={t.search.scopusId} value={item.scopus_id} />
-                    <Meta
-                      label={locale === "vi" ? "Công bố" : "Publications"}
-                      value={locale === "vi" ? "bấm tên để xem các bài của tác giả này" : "click the name to list this author's papers"}
-                    />
-                  </dl>
-                </li>
-              ))}
-            </ul>
-          </ResultSection>
+          <div>
+            <ResultSection title={t.search.scopusAuthorsTitle} empty={t.search.noScopusAuthors} count={results.scopus_authors.length}>
+              <ul className="divide-y divide-slate-300">
+                  {results.scopus_authors.map((item) => (
+                    <li key={item.scopus_id} className="py-2.5">
+                      <dl className="space-y-1 text-sm">
+                        <div className="flex items-baseline gap-1.5">
+                          <dt className="font-medium text-slate-400">{t.search.scopusAuthorName}:</dt>
+                          <dd>
+                            <Link
+                              to={`/publications?scopus_id=${encodeURIComponent(item.scopus_id)}`}
+                              className="font-semibold text-[#3A5FC3] hover:underline"
+                              data-testid="author-publications-link"
+                            >
+                              {item.preferred_name}
+                            </Link>
+                          </dd>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                          <dt className="font-medium text-slate-400">{t.search.scopusAuthorId}:</dt>
+                          <dd>
+                            <Link
+                              to={`/publications?scopus_id=${encodeURIComponent(item.scopus_id)}`}
+                              className="font-semibold text-[#3A5FC3] hover:underline"
+                              title={locale === "vi" ? "Xem công bố của tác giả này" : "View this author's publications"}
+                            >
+                              {item.scopus_id}
+                            </Link>
+                          </dd>
+                        </div>
+                      </dl>
+                    </li>
+                  ))}
+              </ul>
+            </ResultSection>
+          </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-1">
-      <dt className="font-medium text-slate-400">{label}:</dt>
-      <dd className="text-slate-600">{value}</dd>
     </div>
   );
 }

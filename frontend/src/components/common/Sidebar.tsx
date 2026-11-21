@@ -15,6 +15,7 @@ interface NavItem {
   label: string;
   badge?: string;
   dot?: boolean;
+  requiresAuth?: boolean;
   icon: (active: boolean) => React.ReactNode;
 }
 
@@ -78,7 +79,7 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
   const { t } = useI18n();
   const [logoSrc, setLogoSrc] = useState("/assets/ictu.png");
 
-  const role = user?.role?.toUpperCase() || "LECTURER";
+  const role = user?.role?.toUpperCase() || "GUEST";
 
   // ── ADMIN nav groups ──────────────────────────────────────────
   // "Trang chủ" IS the Tổng quan/Dashboard page for ADMIN — there is no
@@ -160,15 +161,15 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
     },
     {
       items: [
-        { to: "/my-publications",  label: t.nav.myPublications,  icon: ICONS.myPublications },
-        { to: "/identity",         label: t.nav.identity,        icon: ICONS.identity },
-        { to: "/profile",          label: t.nav.profile,         icon: ICONS.profile },
+        { to: "/my-publications",  label: t.nav.myPublications,  icon: ICONS.myPublications, requiresAuth: true },
+        { to: "/identity",         label: t.nav.identity,        icon: ICONS.identity, requiresAuth: true },
+        { to: "/profile",          label: t.nav.profile,         icon: ICONS.profile, requiresAuth: true },
       ],
     },
     {
       heading: t.nav.groupHelp,
       items: [
-        { to: "/report-issue", label: t.nav.feedback, dot: feedbackUnread, icon: ICONS.feedback },
+        { to: "/report-issue", label: t.nav.feedback, dot: feedbackUnread, icon: ICONS.feedback, requiresAuth: true },
         { to: "/guide", label: t.nav.guide, icon: ICONS.guide },
       ],
     },
@@ -178,45 +179,66 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
     role === "ADMIN" ? adminGroups : role === "REVIEWER" ? reviewerGroups : lecturerGroups;
 
   // ── Render a single NavLink ────────────────────────────────────
-  const renderLink = (item: NavItem, isMobile = false) => (
-    <NavLink
-      key={item.to}
-      to={item.to}
-      end={item.to === "/home"}
-      onClick={isMobile ? onCloseMobile : undefined}
-      title={isCollapsed && !isMobile ? item.label : undefined}
-      className={({ isActive }) =>
-        `group relative flex items-center gap-3 rounded-[5px] px-3.5 py-2.5 text-sm font-medium transition-all ${
-          isActive
-            ? "bg-[#3A5FC3]/10 text-[#3A5FC3] shadow-xs"
-            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
-        } ${isCollapsed && !isMobile ? "justify-center px-2" : ""}`
-      }
-    >
-      {({ isActive }) => (
-        <>
-          {isActive && (
-            <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-[#3A5FC3]" />
-          )}
-          <span className="relative inline-flex flex-shrink-0">
-            {item.icon(isActive)}
-            {item.dot && (
-              <span
-                className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"
-                aria-label="Có cập nhật mới"
-              />
-            )}
-          </span>
+  const renderLink = (item: NavItem, isMobile = false) => {
+    if (item.requiresAuth && !user) {
+      return (
+        <button
+          key={item.to}
+          type="button"
+          disabled
+          title={`${item.label} — ${t.nav.loginRequired}`}
+          className={`relative flex w-full cursor-not-allowed items-center gap-3 rounded-[5px] px-3.5 py-2.5 text-left text-sm font-semibold text-slate-600 opacity-50 ${
+            isCollapsed && !isMobile ? "justify-center px-2" : ""
+          }`}
+        >
+          <span className="relative inline-flex flex-shrink-0">{item.icon(false)}</span>
           {(!isCollapsed || isMobile) && (
             <span className="flex-1 truncate">{item.label}</span>
           )}
-          {item.dot && (!isCollapsed || isMobile) && (
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
-          )}
-        </>
-      )}
-    </NavLink>
-  );
+        </button>
+      );
+    }
+
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.to === "/home"}
+        onClick={isMobile ? onCloseMobile : undefined}
+        title={isCollapsed && !isMobile ? item.label : undefined}
+        className={({ isActive }) =>
+          `group relative flex items-center gap-3 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition-all ${
+            isActive
+              ? "bg-[#3A5FC3]/10 text-[#3A5FC3] shadow-xs"
+              : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+          } ${isCollapsed && !isMobile ? "justify-center px-2" : ""}`
+        }
+      >
+        {({ isActive }) => (
+          <>
+            {isActive && (
+              <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-[#3A5FC3]" />
+            )}
+            <span className="relative inline-flex flex-shrink-0">
+              {item.icon(isActive)}
+              {item.dot && (
+                <span
+                  className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"
+                  aria-label="Có cập nhật mới"
+                />
+              )}
+            </span>
+            {(!isCollapsed || isMobile) && (
+              <span className="flex-1 truncate">{item.label}</span>
+            )}
+            {item.dot && (!isCollapsed || isMobile) && (
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
+            )}
+          </>
+        )}
+      </NavLink>
+    );
+  };
 
   // ── Render all groups ─────────────────────────────────────────
   const renderGroups = (isMobile = false) => (
@@ -255,10 +277,10 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
             />
             {!isCollapsed && (
               <div className="flex flex-col truncate">
-                <span className="text-sm font-bold tracking-tight text-[#3A5FC3] uppercase">
+                <span className="text-[17px] font-bold leading-none tracking-normal text-[#3A5FC3] uppercase">
                   SCOPUS ICTU
                 </span>
-                <span className="text-[10px] font-medium text-slate-400 truncate">
+                <span className="mt-1 text-[12px] font-medium leading-none text-slate-400 truncate">
                   Cổng thông tin Scopus
                 </span>
               </div>
@@ -272,14 +294,14 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
         </div>
 
         {/* Footer */}
-        <div className="border-t border-slate-200/80 p-3">
+        <div className="border-t border-slate-200/80 px-3 py-3">
           <div
-            className={`flex items-center rounded-[5px] bg-slate-50 px-3 py-2 text-xs text-slate-500 ${
+            className={`flex items-center text-xs text-slate-500 ${
               isCollapsed ? "justify-center" : "justify-between"
             }`}
           >
             {!isCollapsed && <span className="font-semibold text-slate-600">{t.nav.version}</span>}
-            <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+            <span className="text-[11px] font-bold text-slate-700">
               M4
             </span>
           </div>
@@ -300,10 +322,10 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
               <div className="flex items-center gap-3">
                 <img src={logoSrc} alt="Logo ICTU" className="h-9 w-9 object-contain" />
                 <div className="flex flex-col">
-                  <span className="text-sm font-bold tracking-tight text-[#3A5FC3] uppercase">
+                  <span className="text-[17px] font-bold leading-none tracking-normal text-[#3A5FC3] uppercase">
                     SCOPUS ICTU
                   </span>
-                  <span className="text-[10px] font-medium text-slate-400">
+                  <span className="mt-1 text-[12px] font-medium leading-none text-slate-400">
                     Cổng thông tin Scopus
                   </span>
                 </div>
@@ -325,10 +347,10 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
               {renderGroups(true)}
             </div>
 
-            <div className="border-t border-slate-200/80 p-4">
+            <div className="border-t border-slate-200/80 px-4 py-3">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span className="font-semibold text-slate-600">Hệ thống Scopus ICTU</span>
-                <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                <span className="text-[11px] font-bold text-slate-700">
                   M4
                 </span>
               </div>

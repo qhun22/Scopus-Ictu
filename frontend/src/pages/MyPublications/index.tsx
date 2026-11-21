@@ -154,7 +154,6 @@ export default function MyPublicationsPage() {
                           </svg>
                         </div>
                         <h3 className="text-sm font-bold text-slate-700">{response.items.length ? copy.noResultsTitle : copy.noPublicationsTitle}</h3>
-                        <p className="max-w-lg text-sm text-slate-400">{response.items.length ? copy.noResultsMessage : copy.noPublicationsMessage}</p>
                       </div>
                     </td>
                   </tr> : visible.map((item, index) => <tr key={item.eid} className="transition-colors hover:bg-slate-50/50">

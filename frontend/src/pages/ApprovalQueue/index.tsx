@@ -27,7 +27,6 @@ import {
   getLecturersWithoutCandidates,
   getReviewCandidate,
   getReviewCandidates,
-  getReviewContext,
   reopenRejectedCandidate,
   revokeReviewCandidate,
 } from "../../api/reviews";
@@ -67,7 +66,6 @@ import { reconciliationLabel, ruleLabel, surfaceLabel } from "./ruleLabels";
 import type { TranslationSchema } from "../../i18n/types";
 import type {
   AmbiguityFilter,
-  ReviewContext,
   CandidateStatus,
   EvidenceCategory,
   ReviewAction,
@@ -255,60 +253,6 @@ function NameEvidenceCard({ t, locale, evidence }: { t: T; locale: "vi" | "en"; 
   );
 }
 
-function emptyQueueCopy(
-  t: T,
-  locale: string,
-  context: ReviewContext | null,
-): { title: string; text: string } {
-  if (!context) {
-    return { title: t.emptyDefaultTitle, text: t.emptyDefaultText };
-  }
-  const n = (v: number) => v.toLocaleString(locale === "vi" ? "vi-VN" : "en-US");
-  const purpose = t.emptyPurposeNote;
-  switch (context.state) {
-    case "NO_LECTURERS":
-      return {
-        title: t.emptyNoLecturersTitle,
-        text:
-          purpose +
-          format(t.emptyNoLecturersText, {
-            publications: n(context.publications_total),
-            scopusAuthors: n(context.scopus_authors_total),
-          }),
-      };
-    case "NO_CANDIDATE_RUN":
-      return {
-        title: t.emptyNoCandidateRunTitle,
-        text:
-          purpose +
-          format(t.emptyNoCandidateRunText, {
-            lecturers: n(context.lecturers_total),
-            scopusAuthors: n(context.scopus_authors_total),
-          }),
-      };
-    case "RUN_WITHOUT_CANDIDATES":
-      return {
-        title: t.emptyRunWithoutCandidatesTitle,
-        text:
-          purpose +
-          format(t.emptyRunWithoutCandidatesText, {
-            runs: n(context.completed_generation_runs),
-          }),
-      };
-    default: {
-      const by = context.candidates_by_status;
-      const others = Object.entries(by)
-        .filter(([, count]) => count > 0)
-        .map(([name, count]) => `${statusLabels(t)[name as CandidateStatus] ?? name}: ${n(count)}`)
-        .join(" · ");
-      return {
-        title: t.emptyFilteredTitle,
-        text: format(t.emptyFilteredText, { others }),
-      };
-    }
-  }
-}
-
 export default function ApprovalQueuePage() {
   const toast = useToast();
   const { user } = useAuth();
@@ -325,7 +269,6 @@ export default function ApprovalQueuePage() {
   const [total, setTotal] = useState(0);
   const [queueLoading, setQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState<string | null>(null);
-  const [context, setContext] = useState<ReviewContext | null>(null);
 
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ReviewCandidateDetail | null>(null);
@@ -405,21 +348,6 @@ export default function ApprovalQueuePage() {
   useEffect(() => {
     void loadQueue();
   }, [loadQueue]);
-
-  // Which precondition of the queue is missing (decides the empty-state text).
-  useEffect(() => {
-    let cancelled = false;
-    getReviewContext()
-      .then((value) => {
-        if (!cancelled) setContext(value);
-      })
-      .catch(() => {
-        if (!cancelled) setContext(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [items.length, total]);
 
   useEffect(() => {
     if (!selectedCandidateId) return;
@@ -855,10 +783,7 @@ export default function ApprovalQueuePage() {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                           </svg>
                         </div>
-                        <span className="text-sm font-bold text-slate-700">{emptyQueueCopy(t, locale, context).title}</span>
-                        <span className="max-w-xl text-xs leading-relaxed text-slate-500" data-testid="review-empty-detail">
-                          {emptyQueueCopy(t, locale, context).text}
-                        </span>
+                        <span className="text-sm font-bold text-slate-700">{fullT.common.noData}</span>
                       </div>
                     </td>
                   </tr>

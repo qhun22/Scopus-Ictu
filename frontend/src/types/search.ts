@@ -6,6 +6,7 @@ export interface LecturerSearchItem {
   department: string | null;
   faculty: string | null;
   orcid: string | null;
+  scopus_ids?: string[];
 }
 
 export interface PublicationSearchItem {

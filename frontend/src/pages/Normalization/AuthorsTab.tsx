@@ -13,6 +13,7 @@ import {
 } from "../../api/imports";
 import { useI18n } from "../../i18n";
 import { buttonClass } from "../../components/ui/Button";
+import PageNumberInput from "../../components/ui/PageNumberInput";
 import { useToast } from "../../contexts/ToastContext";
 import ModalPortal from "../../components/common/ModalPortal";
 
@@ -95,6 +96,14 @@ function formatCount(n: number): string {
 function variantTypeLabel(vt: string, locale: string): string {
   if (vt === "AUTHOR_FULL_NAME") return locale === "vi" ? "Tên đầy đủ" : "Full Name";
   return locale === "vi" ? "Tên hiển thị" : "Display";
+}
+
+// A reviewer-registered Scopus ID with no publication data yet gets a bare
+// placeholder row (preferred_name === scopus_id — see manual_candidate.py's
+// register_manual_scopus_id: "without inventing a name"). Showing the raw ID
+// as if it were a real name reads as broken data, so flag it instead.
+function isPendingName(preferredName: string, scopusId: string): boolean {
+  return preferredName === scopusId;
 }
 
 // ---------------------------------------------------------------------------
@@ -561,7 +570,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                 <select
                   value={pendingAuthorPageSize}
                   onChange={(e) => handlePendingAuthorPageSizeChange(Number(e.target.value))}
-                  className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-xs font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
+                  className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
                 >
                   <option value={10}>10 / {locale === "vi" ? "trang" : "page"}</option>
                   <option value={30}>30 / {locale === "vi" ? "trang" : "page"}</option>
@@ -581,17 +590,12 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                 {locale === "vi" ? "Trang trước" : "Previous"}
               </button>
               <span className="text-slate-400 px-0.5">{locale === "vi" ? "Trang" : "Page"}</span>
-              <input
-                type="number"
-                aria-label={locale === "vi" ? "Đến trang" : "Go to page"}
-                min={1}
-                max={pendingAuthorTotalPages}
+              <PageNumberInput
                 value={currentPendingAuthorPage}
-                onChange={(e) => {
-                  const val = Math.max(1, Math.min(pendingAuthorTotalPages, parseInt(e.target.value, 10) || 1));
-                  handlePendingAuthorPageChange(val);
-                }}
+                max={pendingAuthorTotalPages}
+                ariaLabel={locale === "vi" ? "Đến trang" : "Go to page"}
                 className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                onChange={handlePendingAuthorPageChange}
               />
               <span className="text-slate-400">/ <strong className="text-slate-600">{pendingAuthorTotalPages}</strong></span>
               <button
@@ -702,13 +706,8 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                         </div>
                         <span className="text-sm font-bold text-slate-700">
                           {authorHistory.length === 0
-                            ? (locale === "vi" ? "Chưa có đợt nào được bóc tách" : "No extractions yet")
+                            ? t.common.noData
                             : (locale === "vi" ? "Không tìm thấy đợt nào khớp" : "No matching imports found")}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {authorHistory.length === 0
-                            ? (locale === "vi" ? "Chưa có đợt nhập nào được bóc tách tác giả." : "No imports have had authors extracted yet.")
-                            : (locale === "vi" ? "Thử từ khóa hoặc bộ lọc khác." : "Try a different search term or filter.")}
                         </span>
                       </div>
                     </td>
@@ -770,7 +769,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                     setHistoryPageSize(Number(e.target.value));
                     setHistoryPage(1);
                   }}
-                  className="h-6.5 cursor-pointer rounded-[5px] border border-slate-200 bg-white px-1.5 text-[11px] font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none"
+                  className="h-7 cursor-pointer rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none"
                 >
                   <option value={10}>10 / {locale === "vi" ? "trang" : "page"}</option>
                   <option value={30}>30 / {locale === "vi" ? "trang" : "page"}</option>
@@ -784,17 +783,12 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                 {locale === "vi" ? "Trang trước" : "Previous"}
               </button>
               <span className="px-0.5 text-slate-400">{locale === "vi" ? "Trang" : "Page"}</span>
-              <input
-                type="number"
-                aria-label={locale === "vi" ? "Đến trang" : "Go to page"}
-                min={1}
-                max={historyTotalPages}
+              <PageNumberInput
                 value={historyPage}
-                onChange={(e) => {
-                  const value = Math.max(1, Math.min(historyTotalPages, parseInt(e.target.value, 10) || 1));
-                  setHistoryPage(value);
-                }}
+                max={historyTotalPages}
+                ariaLabel={locale === "vi" ? "Đến trang" : "Go to page"}
                 className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                onChange={setHistoryPage}
               />
               <span className="text-slate-400">/ <strong className="text-slate-600">{historyTotalPages}</strong></span>
               <button type="button" onClick={() => setHistoryPage((page) => Math.min(historyTotalPages, page + 1))} disabled={historyPage >= historyTotalPages} className={buttonClass("secondary", "sm")}>
@@ -902,19 +896,21 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                           </svg>
                         </div>
                         <span className="text-sm font-bold text-slate-700">
-                          {locale === "vi" ? "Chưa có tác giả nào" : "No authors yet"}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {locale === "vi" ? "Danh sách tác giả trích xuất sẽ xuất hiện tại đây." : "Extracted author list will appear here."}
+                          {t.common.noData}
                         </span>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  authors.map((author) => (
+                  authors.map((author) => {
+                    const pendingName = isPendingName(author.preferred_name, author.scopus_id);
+                    return (
                     <tr key={author.id} className="transition-colors duration-300 hover:bg-slate-50/50">
-                      <td className="border-r border-b border-slate-100 px-2.5 py-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={author.preferred_name}>
-                        {author.preferred_name}
+                      <td
+                        className={`border-r border-b border-slate-100 px-2.5 py-3.5 max-w-[200px] truncate ${pendingName ? "italic text-slate-400" : "font-medium text-slate-800"}`}
+                        title={pendingName ? t.normalization.authorsTab.pendingNamePlaceholder : author.preferred_name}
+                      >
+                        {pendingName ? t.normalization.authorsTab.pendingNamePlaceholder : author.preferred_name}
                       </td>
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 font-medium text-slate-700">
                         {author.scopus_id}
@@ -941,7 +937,8 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                         </button>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -964,7 +961,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                     setAuthorPageSize(newSize);
                     setAuthorPage(1);
                   }}
-                  className="h-6.5 rounded-[5px] border border-slate-200 bg-white px-1.5 text-[11px] font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
+                  className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
                 >
                   <option value={10}>10 / {locale === "vi" ? "trang" : "page"}</option>
                   <option value={30}>30 / {locale === "vi" ? "trang" : "page"}</option>
@@ -984,17 +981,12 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                 {locale === "vi" ? "Trang trước" : "Previous"}
               </button>
               <span className="px-0.5 text-slate-400">{locale === "vi" ? "Trang" : "Page"}</span>
-              <input
-                type="number"
-                aria-label={locale === "vi" ? "Đến trang" : "Go to page"}
-                min={1}
-                max={authorTotalPages}
+              <PageNumberInput
                 value={authorPage}
-                onChange={(e) => {
-                  const value = Math.max(1, Math.min(authorTotalPages, parseInt(e.target.value, 10) || 1));
-                  setAuthorPage(value);
-                }}
+                max={authorTotalPages}
+                ariaLabel={locale === "vi" ? "Đến trang" : "Go to page"}
                 className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                onChange={setAuthorPage}
               />
               <span className="text-slate-400">/ <strong className="text-slate-600">{authorTotalPages}</strong></span>
               <button
@@ -1059,13 +1051,19 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                     <label className="text-sm font-medium uppercase text-slate-500">
                       {t.normalization.authorsTab.detail.preferredName}
                     </label>
-                    <p className="font-bold text-slate-800 text-sm">{selectedAuthor.preferred_name}</p>
+                    {isPendingName(selectedAuthor.preferred_name, selectedAuthor.scopus_id) ? (
+                      <p className="text-sm italic text-slate-400">
+                        {t.normalization.authorsTab.pendingNamePlaceholder}
+                      </p>
+                    ) : (
+                      <p className="font-bold text-slate-800 text-sm">{selectedAuthor.preferred_name}</p>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <label className="text-sm font-medium uppercase text-slate-500">
                       {t.normalization.authorsTab.detail.scopusId}
                     </label>
-                    <p className="text-xs font-semibold text-slate-600">{selectedAuthor.scopus_id}</p>
+                    <p className="text-sm font-semibold text-slate-600">{selectedAuthor.scopus_id}</p>
                   </div>
                 </div>
 
@@ -1081,7 +1079,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                     <div className="space-y-1.5">
                       {selectedAuthor.variants.map((v) => (
                         <div key={v.id} className="flex items-start gap-2 rounded-[5px] border border-slate-100 bg-slate-50 px-3 py-2">
-                          <span className={`mt-0.5 shrink-0 rounded-[5px] border bg-white px-1.5 py-0.5 text-[9px] font-bold ${
+                          <span className={`mt-0.5 shrink-0 rounded-[5px] border bg-white px-1.5 py-0.5 text-xs font-bold ${
                             v.variant_type === "AUTHOR_FULL_NAME"
                               ? "border-[#3A5FC3] text-[#3A5FC3]"
                               : "border-slate-200 text-slate-700"
@@ -1089,8 +1087,8 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                             {variantTypeLabel(v.variant_type, locale)}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-slate-700 truncate">{v.variant_name}</p>
-                            <p className="text-[10px] text-slate-400 truncate">{v.variant_name_normalized}</p>
+                            <p className="text-sm font-semibold text-slate-700 truncate">{v.variant_name}</p>
+                            <p className="text-sm text-slate-400 truncate">{v.variant_name_normalized}</p>
                           </div>
                         </div>
                       ))}

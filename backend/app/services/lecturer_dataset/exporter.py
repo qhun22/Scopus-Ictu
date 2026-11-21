@@ -30,8 +30,9 @@ skip account creation for those records (the importer will log a warning).
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -62,6 +63,41 @@ RECOVERABILITY_NOTE = (
     "display_name, is_active, mã băm Argon2id); bí mật xác thực và phiên đăng nhập "
     "không có trong tệp xuất."
 )
+
+
+MANUAL_SOURCE_PREFIX = "manual:"
+MANUAL_SOURCE_URL = "manual://lecturer-created-in-app"
+
+
+def build_manual_source_snapshot(lecturer: Lecturer) -> LecturerSourceSnapshot:
+    """Provenance snapshot for a lecturer added by hand in the app.
+
+    The exporter only emits lecturers that have a source identity (``source_id``).
+    Giving a hand-added profile a ``manual:<id>`` source identity keeps it in the
+    JSON export and lets the same file be re-imported after a reset.
+    """
+    now = datetime.now(UTC)
+    source_id = f"{MANUAL_SOURCE_PREFIX}{lecturer.id}"
+    provenance = {
+        "source_name": "Thêm thủ công trong ứng dụng",
+        "source_system": ICTU_SOURCE_SYSTEM,
+        "source_urls": [MANUAL_SOURCE_URL],
+        "source_record_id": source_id,
+        "retrieved_at": now.isoformat(),
+    }
+    return LecturerSourceSnapshot(
+        id=uuid.uuid4(),
+        lecturer_id=lecturer.id,
+        source_system=ICTU_SOURCE_SYSTEM,
+        source_url=MANUAL_SOURCE_URL,
+        snapshot_hash=hashlib.sha256(source_id.encode("utf-8")).hexdigest(),
+        raw_payload={"source_id": source_id, "provenance": provenance},
+        parser_version="manual_create/1.0",
+        validation_status="VALID",
+        validation_errors=[],
+        fetched_at=now,
+        created_at=now,
+    )
 
 
 @dataclasses.dataclass(frozen=True)

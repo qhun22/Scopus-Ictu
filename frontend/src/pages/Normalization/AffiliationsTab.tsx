@@ -36,7 +36,7 @@ const OUTCOME_LABEL: Record<string, Record<Locale, string>> = {
 };
 const BLOCKED_LABEL: Record<string, Record<Locale, string>> = {
   SOURCE_DIR_NOT_CONFIGURED: {
-    vi: "Máy chủ chưa được cấu hình thư mục nguồn đơn vị (AFFILIATION_SOURCE_DIR).",
+    vi: "Máy chủ chưa được cấu hình thư mục nguồn đơn vị.",
     en: "The server has no affiliation source directory configured (AFFILIATION_SOURCE_DIR).",
   },
   SOURCE_DIR_NOT_FOUND: { vi: "Thư mục nguồn đã cấu hình không tồn tại.", en: "The configured source directory does not exist." },
@@ -46,8 +46,8 @@ const BLOCKED_LABEL: Record<string, Record<Locale, string>> = {
     en: "No publications yet. Import and normalize a Scopus CSV first.",
   },
   NOTHING_TO_APPLY: {
-    vi: "Không có gì mới để ghi: kết quả này đã được bạn áp dụng trước đó.",
-    en: "Nothing new to write: this result has already been applied.",
+    vi: "Không có gì mới để ghi, kết quả này đã được áp dụng trước đó.",
+    en: "Nothing new to write, this result has already been applied.",
   },
   SOURCE_MISMATCH: {
     vi: "Bộ nguồn mâu thuẫn với dữ liệu tính lại từ metadata gốc (có thể cũ hoặc bị sửa). Không được áp dụng.",
@@ -109,7 +109,7 @@ const statusOf = (key: string, locale: Locale) => STATUS_LABEL[key.split("/")[1]
 
 function Card({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   return (
-    <section className="rounded-[5px] border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" data-testid={testId}>
+    <section className="flex flex-col rounded-[5px] border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" data-testid={testId}>
       <h2 className="mb-3 text-base font-bold text-slate-800">{title}</h2>
       {children}
     </section>
@@ -214,13 +214,22 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
     return vi ? "Có lỗi không xác định." : "Unknown error.";
   };
 
+  const notifyNoPublications = (error: unknown): boolean => {
+    if (!(error instanceof ApiError) || error.code !== "NO_PUBLICATIONS") return false;
+    toast.warning(
+      vi ? "Chưa có dữ liệu công bố" : "No publication data",
+      vi ? "Chưa có công bố nào. Hãy nhập CSV Scopus trước." : "No publications yet. Import a Scopus CSV first.",
+    );
+    return true;
+  };
+
   const runStartEnrichment = useSingleFlight(async () => {
     setStarting(true);
     setMessage(null);
     try {
       setJob(await startOnlineEnrichment());
     } catch (error) {
-      setMessage({ kind: "error", text: explain(error) });
+      if (!notifyNoPublications(error)) setMessage({ kind: "error", text: explain(error) });
       // Another tab/ADMIN may have started the already-running job this
       // request collided with — sync the UI to the real job in the
       // database instead of leaving a stale "no job" state on screen.
@@ -268,7 +277,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
       setPreview(await previewAffiliations(jobId));
     } catch (error) {
       setPreview(null);
-      setMessage({ kind: "error", text: explain(error) });
+      if (!notifyNoPublications(error)) setMessage({ kind: "error", text: explain(error) });
     } finally {
       setPreviewing(false);
     }
@@ -307,137 +316,63 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
 
       {loadError && <p className="text-sm font-medium text-rose-600" role="alert">{loadError}</p>}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={vi ? "1. Nguồn dữ liệu đơn vị" : "1. Affiliation source"} testId="aff-source-card">
-          {!source ? (
-            <p className="text-sm text-slate-500">{vi ? "Đang tải dữ liệu..." : "Loading…"}</p>
-          ) : !source.configured ? (
-            <div className="space-y-1 text-sm" data-testid="aff-source-missing">
-              <p className="font-medium text-slate-700">
-                {vi
-                  ? "Chưa có dữ liệu đơn vị nào được nạp. Hãy chạy thu thập trực tuyến ở mục 3."
-                  : "No affiliation data has been loaded yet. Run online collection in section 3."}
-              </p>
-              {db && Object.keys(db.resolutions_by_source_and_status).length > 0 && (
-                <p className="text-emerald-700" data-testid="aff-source-missing-data-kept">
-                  {vi
-                    ? "Dữ liệu đã áp dụng trước đó vẫn được giữ nguyên (xem mục 2)."
-                    : "Data applied earlier is unchanged (see section 2)."}
-                </p>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-slate-500" data-testid="aff-source-hint">
-                <span>{vi ? "Làm theo thứ tự:" : "Follow this order:"}</span>
-                <span className="rounded-[5px] border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-semibold text-slate-700">
-                  {vi ? "3. Thu thập trực tuyến" : "3. Online collection"}
-                </span>
-                <span className="text-slate-400">→</span>
-                <span className="rounded-[5px] border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-semibold text-slate-700">
-                  {vi ? "4. Xem trước và áp dụng" : "4. Preview and apply"}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2 text-sm text-slate-700">
-              <p>
-                <span className="font-semibold">{vi ? "Thư mục: " : "Directory: "}</span>
-                <code className="rounded bg-slate-100 px-1">{source.directory_label}</code>{" "}
-                <span className={source.ready ? "font-bold text-emerald-700" : "font-bold text-rose-600"} data-testid="aff-source-state">
-                  {source.ready ? (vi ? "Sẵn sàng" : "Ready") : vi ? "Chưa sẵn sàng" : "Not ready"}
-                </span>
-              </p>
-              {source.problems.length > 0 && (
-                <p className="text-rose-600">
-                  {source.problems.map((p) => BLOCKED_LABEL[p]?.[locale] ?? p).join(" · ")}
-                </p>
-              )}
-              <ul className="space-y-0.5">
-                {source.files.map((f) => (
-                  <li key={f.name} className="flex flex-wrap items-center gap-1.5">
-                    <span className={f.present ? "text-emerald-600" : f.required ? "text-rose-600" : "text-slate-400"}>
-                      {f.present ? "✓" : f.required ? "✗" : "–"}
-                    </span>
-                    <code>{f.name}</code>
-                    {!f.required && <span className="text-slate-400">({vi ? "tùy chọn: đối chiếu chéo" : "optional: cross-check"})</span>}
-                    {f.sha256 && <span className="text-slate-400">SHA-256 {f.sha256.slice(0, 10)}…</span>}
-                  </li>
-                ))}
-              </ul>
-              {source.ready && (
-                <p className="text-slate-600" data-testid="aff-source-counts">
-                  {vi ? "Có " : "Contains "}
-                  <b>{fmt(source.openalex_works)}</b> {vi ? "bài trên OpenAlex" : "OpenAlex works"}, <b>{fmt(source.crossref_works)}</b>{" "}
-                  {vi ? "bài trên Crossref" : "Crossref works"}, <b>{fmt(source.orcid_records)}</b> ORCID (
-                  <b>{fmt(source.orcid_with_scopus_id)}</b> {vi ? "có khai Scopus ID" : "declare a Scopus ID"}).
-                  {source.retrieved_from && (
-                    <>
-                      {" "}
-                      {vi ? "Tải ngày " : "Retrieved "}
-                      {source.retrieved_from.slice(0, 10)}
-                      {source.retrieved_to && source.retrieved_to.slice(0, 10) !== source.retrieved_from.slice(0, 10)
-                        ? ` – ${source.retrieved_to.slice(0, 10)}`
-                        : ""}
-                      .
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-          )}
-        </Card>
-
-        <Card title={vi ? "2. Hiện trạng trong hệ thống" : "2. Current state"} testId="aff-state-card">
+      <Card title={vi ? "1. Hiện trạng trong hệ thống" : "1. Current state"} testId="aff-state-card">
           {!db ? (
             <p className="text-sm text-slate-500">{vi ? "Đang tải dữ liệu..." : "Loading…"}</p>
           ) : (
-            <div className="space-y-3 text-sm text-slate-700">
-              <p className="text-slate-500">
-                {vi
-                  ? "Số liệu tổng quan về công bố và đơn vị công tác đang có trong hệ thống."
-                  : "Overview of publications and affiliation data currently in the system."}
-              </p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div>
-                  <p className="text-lg font-bold text-slate-800">{fmt(db.publications)}</p>
-                  <p className="text-slate-500">{vi ? "Công bố" : "Publications"}</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-slate-800">{fmt(db.author_positions)}</p>
-                  <p className="text-slate-500">{vi ? "Vị trí tác giả" : "Author positions"}</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-slate-800">{fmt(db.organizations)}</p>
-                  <p className="text-slate-500">{vi ? "Tổ chức" : "Organizations"}</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-slate-800">{fmt(db.affiliation_entries)}</p>
-                  <p className="text-slate-500">{vi ? "Dòng đơn vị" : "Affiliation lines"}</p>
+            <div className="grid gap-4 text-sm text-slate-700 lg:grid-cols-2">
+              <div className="rounded-[5px] border border-slate-200/80 p-4">
+                <p className="mb-3 text-slate-500">
+                  {vi
+                    ? "Số liệu tổng quan về công bố và đơn vị công tác đang có trong hệ thống."
+                    : "Overview of publications and affiliation data currently in the system."}
+                </p>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                  <div>
+                    <p className="text-lg font-bold text-slate-800">{fmt(db.publications)}</p>
+                    <p className="text-slate-500">{vi ? "Công bố" : "Publications"}</p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-bold text-slate-800">{fmt(db.author_positions)}</p>
+                    <p className="text-slate-500">{vi ? "Vị trí tác giả" : "Author positions"}</p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-bold text-slate-800">{fmt(db.organizations)}</p>
+                    <p className="text-slate-500">{vi ? "Tổ chức" : "Organizations"}</p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-bold text-slate-800">{fmt(db.affiliation_entries)}</p>
+                    <p className="text-slate-500">{vi ? "Dòng đơn vị" : "Affiliation lines"}</p>
+                  </div>
                 </div>
               </div>
-              {Object.keys(db.resolutions_by_source_and_status).length === 0 ? null : (
-                <ul className="space-y-0.5" data-testid="aff-state-list">
-                  {Object.entries(db.resolutions_by_source_and_status)
-                    .sort()
-                    .map(([key, n]) => (
-                      <li key={key}>
-                        {sourceOf(key)} · {statusOf(key, locale)}: <b>{fmt(n)}</b>
-                      </li>
-                    ))}
-                </ul>
-              )}
-              {db.last_run && (
-                <p className="text-slate-500">
-                  {vi ? "Lần gần nhất: " : "Last run: "}
-                  {new Date(db.last_run.at).toLocaleString(vi ? "vi-VN" : "en-GB")}
-                  {db.last_run.action.endsWith("FAILED") ? (vi ? " (thất bại)" : " (failed)") : ""}
-                </p>
-              )}
+
+              <div className="rounded-[5px] border border-slate-200/80 p-4">
+                {Object.keys(db.resolutions_by_source_and_status).length > 0 && (
+                  <ul className="space-y-1" data-testid="aff-state-list">
+                    {Object.entries(db.resolutions_by_source_and_status)
+                      .sort()
+                      .map(([key, n]) => (
+                        <li key={key}>
+                          {sourceOf(key)} · {statusOf(key, locale)}: <b>{fmt(n)}</b>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+                {db.last_run && (
+                  <p className="mt-3 text-slate-500">
+                    {vi ? "Lần gần nhất: " : "Last run: "}
+                    {new Date(db.last_run.at).toLocaleString(vi ? "vi-VN" : "en-GB")}
+                    {db.last_run.action.endsWith("FAILED") ? (vi ? " (thất bại)" : " (failed)") : ""}
+                  </p>
+                )}
+              </div>
             </div>
           )}
-        </Card>
-      </div>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-      <Card title={vi ? "3. Thu thập đơn vị trực tuyến" : "3. Online affiliation collection (optional)"} testId="aff-online-card">
+      <Card title={vi ? "2. Thu thập đơn vị trực tuyến" : "2. Online affiliation collection (optional)"} testId="aff-online-card">
         <p className="mb-3 text-sm leading-relaxed text-slate-600">
           {vi
             ? "Tại đây có thể chủ động tra cứu OpenAlex, Crossref và ORCID công khai cho DOI của các công bố hiện có, thay vì cần chuẩn bị bộ nguồn offline thủ công. Chạy nền; có thể tạm dừng và tiếp tục bất cứ lúc nào."
@@ -568,7 +503,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
         )}
       </Card>
 
-      <Card title={vi ? "4. Xem trước và áp dụng" : "4. Preview and apply"} testId="aff-preview-card">
+      <Card title={vi ? "3. Xem trước và áp dụng" : "3. Preview and apply"} testId="aff-preview-card">
         <p className="mb-3 text-sm leading-relaxed text-slate-600">
           {vi
             ? "Bước cuối gồm 2 lượt bấm: \"Xem trước\" chỉ tính thử, không ghi gì vào hệ thống — cho biết đơn vị công tác nào sẽ được gán cho tác giả nào. Xem kỹ kết quả rồi mới nhấn \"Xác nhận áp dụng\" để lưu chính thức."
@@ -676,7 +611,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
                     <p className="mt-0.5 text-base font-black text-emerald-700">{fmt(preview.input.papers_with_crossref_work)}</p>
                   </div>
                   <div className="rounded-[5px] border border-slate-200/80 bg-white p-2.5 shadow-2xs">
-                    <span className="text-sm font-medium text-slate-500 uppercase">{vi ? "Không có bài ở nguồn nào" : "In no source"}</span>
+                    <span className="text-sm font-medium text-slate-500 uppercase">{vi ? "Không có bài ở nguồn" : "In no source"}</span>
                     <p className="mt-0.5 text-base font-black text-amber-700">{fmt(preview.input.papers_without_any_work)}</p>
                   </div>
                   <div className="rounded-[5px] border border-slate-200/80 bg-white p-2.5 shadow-2xs">

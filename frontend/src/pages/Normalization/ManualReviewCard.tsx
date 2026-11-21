@@ -19,6 +19,7 @@ import { useToast } from "../../contexts/ToastContext";
 import { saveBlob } from "../../utils/saveBlob";
 import { isIctuUnit } from "../../utils/ictu";
 import ApplyToOtherPositions from "./ApplyToOtherPositions";
+import PageNumberInput from "../../components/ui/PageNumberInput";
 
 type Locale = "vi" | "en";
 
@@ -494,8 +495,8 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
   const [reasonFilter, setReasonFilter] = useState("ALL");
   const [appliedReasonFilter, setAppliedReasonFilter] = useState("ALL");
   // Scope of the list: only Scopus authors tied to an ICTU lecturer (default), or every author.
-  const [scopeFilter, setScopeFilter] = useState<"ICTU" | "ALL">("ICTU");
-  const [appliedScope, setAppliedScope] = useState<"ICTU" | "ALL">("ICTU");
+  const [scopeFilter, setScopeFilter] = useState<"ICTU" | "ALL">("ALL");
+  const [appliedScope, setAppliedScope] = useState<"ICTU" | "ALL">("ALL");
   // "Chưa có đơn vị" mode only: publication year, the reason chosen on the chips, the counts and export state.
   const [yearInput, setYearInput] = useState("");
   const [appliedYear, setAppliedYear] = useState("");
@@ -576,22 +577,13 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  const handleApplySearch = () => {
-    setAppliedSearch(searchInput.trim());
-    setAppliedReasonFilter(reasonFilter);
-    setAppliedScope(scopeFilter);
-    setAppliedYear(pendingGaps ? yearInput.trim() : "");
-    setGapReason("ALL");
-    setPage(1);
-  };
-
   const handleResetSearch = () => {
     setSearchInput("");
     setAppliedSearch("");
     setReasonFilter("ALL");
     setAppliedReasonFilter("ALL");
-    setScopeFilter("ICTU");
-    setAppliedScope("ICTU");
+    setScopeFilter("ALL");
+    setAppliedScope("ALL");
     setYearInput("");
     setAppliedYear("");
     setGapReason("ALL");
@@ -616,18 +608,13 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
     }
   };
 
-  const isApplyDisabled =
-    searchInput.trim() === appliedSearch.trim() &&
-    reasonFilter === appliedReasonFilter &&
-    scopeFilter === appliedScope &&
-    (!pendingGaps || yearInput.trim() === appliedYear);
   const isResetDisabled =
     !searchInput.trim() &&
     !appliedSearch &&
     reasonFilter === "ALL" &&
     appliedReasonFilter === "ALL" &&
-    scopeFilter === "ICTU" &&
-    appliedScope === "ICTU" &&
+    scopeFilter === "ALL" &&
+    appliedScope === "ALL" &&
     !yearInput &&
     !appliedYear &&
     gapReason === "ALL";
@@ -637,7 +624,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
       {/* Title & Description */}
       <div>
         <h2 className="text-base font-bold text-slate-800 uppercase tracking-wide">
-          {vi ? "5. Rà soát và hiệu chỉnh thủ công" : "5. Manual review and override"}
+          {vi ? "4. Rà soát và hiệu chỉnh thủ công" : "4. Manual review and override"}
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-slate-600 max-w-5xl">
           {vi
@@ -646,7 +633,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
         </p>
       </div>
 
-      {/* Toolbar: Search input, Reason Filter, Apply & Reset buttons */}
+      {/* Toolbar: Search input and filters */}
       <div className="flex flex-col gap-3 rounded-[5px] border border-slate-200/80 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
@@ -658,11 +645,10 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
             type="text"
             aria-label={vi ? "Tìm kiếm" : "Search"}
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                handleApplySearch();
-              }
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              setAppliedSearch(e.target.value.trim());
+              setPage(1);
             }}
             placeholder={
               pendingGaps
@@ -679,7 +665,12 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
           {/* Phạm vi tác giả */}
           <select
             value={scopeFilter}
-            onChange={(e) => setScopeFilter(e.target.value as "ICTU" | "ALL")}
+            onChange={(e) => {
+              const value = e.target.value as "ICTU" | "ALL";
+              setScopeFilter(value);
+              setAppliedScope(value);
+              setPage(1);
+            }}
             aria-label={vi ? "Phạm vi tác giả" : "Author scope"}
             className="h-control rounded-control border border-line bg-slate-50 px-3 text-[13px] text-ink focus:border-brand focus:bg-white focus:outline-none cursor-pointer"
           >
@@ -694,7 +685,14 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
           {/* Lọc theo lý do */}
           <select
             value={reasonFilter}
-            onChange={(e) => setReasonFilter(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setReasonFilter(value);
+              setAppliedReasonFilter(value);
+              setAppliedYear(value === GAP_MODE ? yearInput.trim() : "");
+              setGapReason("ALL");
+              setPage(1);
+            }}
             className="h-control rounded-control border border-line bg-slate-50 px-3 text-[13px] text-ink focus:border-brand focus:bg-white focus:outline-none cursor-pointer"
           >
             <option value="ALL">{vi ? "Tất cả trạng thái" : "All statuses"}</option>
@@ -713,28 +711,17 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
               inputMode="numeric"
               maxLength={4}
               value={yearInput}
-              onChange={(e) => setYearInput(e.target.value.replace(/\D/g, ""))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleApplySearch();
+              onChange={(e) => {
+                const value = e.target.value.replace(/\D/g, "");
+                setYearInput(value);
+                setAppliedYear(value.trim());
+                setPage(1);
               }}
               aria-label={vi ? "Năm xuất bản" : "Publication year"}
               placeholder={vi ? "Năm" : "Year"}
               className="h-control w-20 rounded-control border border-line bg-slate-50 px-3 text-[13px] text-ink focus:border-brand focus:bg-white focus:outline-none"
             />
           )}
-
-          {/* Nút Áp dụng */}
-          <button
-            type="button"
-            disabled={isApplyDisabled}
-            onClick={handleApplySearch}
-            className={buttonClass("primary")}
-          >
-            <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <span className="truncate">{vi ? "Áp dụng" : "Apply"}</span>
-          </button>
 
           {/* Nút Đặt lại */}
           <button
@@ -850,10 +837,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
                         </svg>
                       </div>
                       <span className="text-sm font-bold text-slate-700">
-                        {vi ? "Không có dữ liệu cần rà soát" : "No review items found"}
-                      </span>
-                      <span className="text-sm text-slate-400">
-                        {vi ? "Tất cả vị trí tác giả đều đã được xác minh hoặc không khớp tiêu chí tìm kiếm." : "All author positions are either verified or do not match current filters."}
+                        {vi ? "Không tìm thấy dữ liệu" : "No data found"}
                       </span>
                     </div>
                   </td>
@@ -954,7 +938,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
                   setPageSize(newSize);
                   setPage(1);
                 }}
-                className="h-6.5 rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
+                className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
               >
                 <option value={10}>10 / {vi ? "trang" : "page"}</option>
                 <option value={20}>20 / {vi ? "trang" : "page"}</option>
@@ -974,17 +958,12 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
               {vi ? "Trang trước" : "Previous"}
             </button>
             <span className="px-0.5 text-slate-400">{vi ? "Trang" : "Page"}</span>
-            <input
-              type="number"
-              aria-label={vi ? "Đến trang" : "Go to page"}
-              min={1}
-              max={totalPages}
+            <PageNumberInput
               value={page}
-              onChange={(e) => {
-                const val = Math.max(1, Math.min(totalPages, parseInt(e.target.value, 10) || 1));
-                setPage(val);
-              }}
+              max={totalPages}
+              ariaLabel={vi ? "Đến trang" : "Go to page"}
               className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-sm font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              onChange={setPage}
             />
             <span className="text-slate-400">
               / <strong className="text-slate-600">{totalPages}</strong>

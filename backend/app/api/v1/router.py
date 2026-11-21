@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     audits,
     auth,
     authors,
+    chatbot,
     dashboard,
     feedback,
     imports,
@@ -57,3 +58,4 @@ router.include_router(search.router, prefix="/search", tags=["search"])
 router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
 router.include_router(system.router, prefix="/system", tags=["system"])
 router.include_router(feedback.router, prefix="/feedback", tags=["feedback"])
+router.include_router(chatbot.router, prefix="/chatbot", tags=["chatbot"])

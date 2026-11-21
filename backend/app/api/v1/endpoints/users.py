@@ -27,12 +27,12 @@ from app.services.user_admin_service import (
     create_user,
     get_user_and_lecturer,
     lock_user,
+    remove_lecturer_account,
     reset_user_password,
     to_admin_response,
     unlock_user,
     update_user,
 )
-
 
 router = APIRouter()
 AdminUser = Annotated[User, Depends(require_role("ADMIN"))]
@@ -212,6 +212,34 @@ def unlock_account(
             db.commit()
             db.refresh(user)
         return to_admin_response(user, lecturer)
+    except APIError:
+        db.rollback()
+        raise
+    except (StaleDataError, IntegrityError, SQLAlchemyError) as exc:
+        _raise_database_mutation_error(db, exc)
+
+
+@router.post(
+    "/{user_id}/remove-account",
+    response_model=PasswordResetResponse,
+    summary="Delete a lecturer login account (profile goes back to no account)",
+)
+def remove_account(
+    user_id: uuid.UUID,
+    payload: VersionedUserAction,
+    admin: AdminUser,
+    db: DatabaseSession,
+) -> PasswordResetResponse:
+    try:
+        user, _lecturer = get_user_and_lecturer(db, user_id)
+        removed_id = user.id
+        remove_lecturer_account(db, user=user, expected_version=payload.version, actor=admin)
+        db.commit()
+        return PasswordResetResponse(
+            message="Đã xóa tài khoản; hồ sơ giảng viên về trạng thái chưa có tài khoản.",
+            user_id=removed_id,
+            version=0,
+        )
     except APIError:
         db.rollback()
         raise

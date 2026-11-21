@@ -18,6 +18,7 @@ class LecturerSearchItem(BaseModel):
     department: str | None
     faculty: str | None
     orcid: str | None
+    scopus_ids: list[str] = []
 
 
 class PublicationSearchItem(BaseModel):

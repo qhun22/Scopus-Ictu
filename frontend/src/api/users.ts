@@ -64,6 +64,16 @@ export function unlockUser(id: string, version: number): Promise<LecturerUser> {
   return apiPost<LecturerUser, VersionedUserAction>(`/api/v1/users/${id}/unlock`, { version });
 }
 
+export function removeLecturerAccount(
+  id: string,
+  version: number,
+): Promise<ResetPasswordResponse> {
+  return apiPost<ResetPasswordResponse, VersionedUserAction>(
+    `/api/v1/users/${id}/remove-account`,
+    { version },
+  );
+}
+
 export function resetUserPassword(
   id: string,
   payload: ResetPasswordPayload,

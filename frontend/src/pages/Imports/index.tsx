@@ -30,6 +30,7 @@ import LecturerDatasetImportCard, {
 } from "../../components/lecturers/LecturerDatasetImportCard";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
+import PageNumberInput from "../../components/ui/PageNumberInput";
 import { useI18n } from "../../i18n";
 import { buttonClass } from "../../components/ui/Button";
 import {
@@ -1422,6 +1423,8 @@ export default function ImportsPage() {
         </section>
       )}
 
+      <h2 className="text-base font-bold text-slate-800 sm:text-lg">{t.imports.pendingSectionTitle}</h2>
+
       {/* Import Boxes Grid: 1 row, 2 boxes (1:1 ratio) - Left: Scopus CSV, Right: Lecturer JSON */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-stretch">
         {/* Left Box: Tải tệp Scopus */}
@@ -1600,6 +1603,8 @@ export default function ImportsPage() {
         />
       </div>
 
+      <h2 className="text-base font-bold text-slate-800 sm:text-lg">{t.imports.historySectionTitle}</h2>
+
       {/* Filter & Search Bar */}
       <div className="flex flex-col gap-3 rounded-[5px] border border-slate-200/80 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
@@ -1703,10 +1708,7 @@ export default function ImportsPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                       </div>
-                      <span className="text-sm font-bold text-slate-700">{t.imports.noHistory}</span>
-                      <span className="text-sm text-slate-400">
-                        {locale === "vi" ? "Các lần nhập dữ liệu CSV và JSON sẽ xuất hiện tại đây." : "Import history will appear here."}
-                      </span>
+                      <span className="text-sm font-bold text-slate-700">{t.common.noData}</span>
                     </div>
                   </td>
                 </tr>
@@ -1834,18 +1836,13 @@ export default function ImportsPage() {
               {t.imports.previousPage}
             </button>
             <span className="text-slate-400 px-0.5">{t.imports.page}</span>
-            <input
-              type="number"
-              aria-label={locale === "vi" ? "Đến trang" : "Go to page"}
-              min={1}
-              max={totalPages}
+            <PageNumberInput
               value={currentPage}
+              max={totalPages}
+              ariaLabel={locale === "vi" ? "Đến trang" : "Go to page"}
               disabled={isPageLoading}
-              onChange={(e) => {
-                const val = Math.max(1, Math.min(totalPages, parseInt(e.target.value, 10) || 1));
-                handlePageChange(val);
-              }}
               className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-sm font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              onChange={handlePageChange}
             />
             <span className="text-slate-400">/ <strong className="text-slate-600">{totalPages}</strong></span>
             <button

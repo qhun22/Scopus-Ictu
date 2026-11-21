@@ -1141,8 +1141,12 @@ class CandidateReviewService:
                 LecturerScopusCandidateReview.observation_id == cmd.observation_id,
                 LecturerScopusCandidateReview.action == "REJECT",
             )
+            .order_by(LecturerScopusCandidateReview.created_at.desc())
+            .limit(1)
         )
-        if existing_review is not None:
+        # A REJECT is a repeat only while the candidate is still rejected. After a
+        # REOPEN the candidate is PENDING again and a new REJECT must be recorded.
+        if existing_review is not None and candidate.status == "REJECTED":
             return RejectResult(
                 review_id=existing_review.id,
                 candidate_id=cmd.candidate_id,

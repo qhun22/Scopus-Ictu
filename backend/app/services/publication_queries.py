@@ -6,10 +6,9 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.services.text_folding import fold_text, folded
 from app.models.affiliation import (
     Organization,
     PublicationAuthorAffiliation,
@@ -18,7 +17,6 @@ from app.models.affiliation import (
 from app.models.affiliation_override import PublicationAuthorAffiliationOverride
 from app.models.candidate import LecturerScopusCandidateReview
 from app.models.identity import LecturerScopusIdentity
-from app.services.identity_evidence_basis import evidence_basis_by_identity
 from app.models.master_lecturer import Lecturer
 from app.models.publication import (
     Publication,
@@ -34,17 +32,19 @@ from app.schemas.publication_api import (
     AffiliationResolutionRead,
     AffiliationSummaryRead,
     AuthorAffiliationRead,
+    LinkEvidenceBasisRead,
+    LinkReviewDecisionRead,
     PublicationAuthorRead,
     PublicationDetailResponse,
     PublicationFilterOption,
     PublicationFilterOptions,
+    PublicationLecturerLinkRead,
     PublicationListItem,
     PublicationListResponse,
-    LinkEvidenceBasisRead,
-    LinkReviewDecisionRead,
-    PublicationLecturerLinkRead,
     PublicationProvenanceRead,
 )
+from app.services.identity_evidence_basis import evidence_basis_by_identity
+from app.services.text_folding import fold_text, folded
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
@@ -80,9 +80,8 @@ def _author_name_match_exists(pattern: str):
 
 
 def _author_scopus_id_match_exists(pattern: str):
-    # Same free-text box also matches a pasted Scopus Author ID — the search
-    # placeholder already promises "tác giả" matching, and a Scopus ID is the
-    # most exact way to search for one.
+    # Used only by the dedicated Scopus Author ID filter from Author Lookup,
+    # never by the publication free-text search box.
     return (
         select(PublicationAuthor.id)
         .join(ScopusAuthor, ScopusAuthor.id == PublicationAuthor.scopus_author_id)
@@ -118,9 +117,12 @@ def publication_filters(
                 folded(Publication.title).like(fold_text(pattern), escape="\\"),
                 Publication.eid.ilike(pattern, escape="\\"),
                 Publication.doi.ilike(pattern, escape="\\"),
+                cast(Publication.year, String).ilike(pattern, escape="\\"),
                 folded(Publication.source_title).like(fold_text(pattern), escape="\\"),
-                _author_name_match_exists(pattern),
-                _author_scopus_id_match_exists(pattern),
+                folded(Publication.volume).like(fold_text(pattern), escape="\\"),
+                folded(Publication.document_type).like(fold_text(pattern), escape="\\"),
+                folded(Publication.publication_stage).like(fold_text(pattern), escape="\\"),
+                folded(Publication.open_access_status).like(fold_text(pattern), escape="\\"),
             )
         )
 

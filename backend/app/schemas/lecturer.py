@@ -168,6 +168,7 @@ class LecturerStats(BaseModel):
     account_not_linked: int
     account_locked: int
     warning_count: int = 0
+    manually_added: int = 0
 
 
 class LecturerListItem(BaseModel):
@@ -193,10 +194,31 @@ class LecturerListItem(BaseModel):
     has_user_account: bool = False
     has_warning: bool = False
     warning_reason: str | None = None
+    manually_added: bool = False
+    merged_into_id: str | None = None
+    merged_into_name: str | None = None
+    merged_into_email: str | None = None
     account: LecturerAccount | None = None
     version: int
     created_at: str | None = None
     updated_at: str | None = None
+
+
+class LecturerMergeRequest(BaseModel):
+    """Merge this (duplicate) profile into the profile with ``primary_email``."""
+
+    primary_email: str
+    reason: str
+    version: int
+
+
+class LecturerMergeResponse(BaseModel):
+    duplicate_id: uuid.UUID
+    primary_id: uuid.UUID
+    primary_name: str
+    primary_email: str | None = None
+    rejected_candidates: int
+    orcid_moved: bool
 
 
 class LecturerListResponse(BaseModel):

@@ -177,8 +177,19 @@ def list_authors(
         Query(description="Only authors with at least one lecturer-matching candidate"),
     ] = False,
 ) -> AuthorListResponse:
-    """Admin-only: list and search Scopus authors."""
-    base_q = db.query(ScopusAuthor)
+    """Admin-only: list and search Scopus authors.
+
+    Excludes placeholder rows (``preferred_name == scopus_id``) created by
+    manual ID registration before any CSV import has brought in the
+    author's real name (see ``manual_candidate.py::register_manual_scopus_id``
+    and ``_register_author_reference``) -- showing the raw ID as a "name"
+    reads as broken data. Once normalization fills in a real name for that
+    scopus_id, the row satisfies the filter again and reappears here on its
+    own; nothing needs to be done to "unhide" it.
+    """
+    base_q = db.query(ScopusAuthor).filter(
+        ScopusAuthor.preferred_name != ScopusAuthor.scopus_id
+    )
 
     if ictu_related:
         base_q = base_q.filter(

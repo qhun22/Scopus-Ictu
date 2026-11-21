@@ -1,0 +1,396 @@
+{
+ "vi": [
+  {
+   "id": "faq-system",
+   "title": "Hệ thống (phần mềm, ứng dụng) Scopus ICTU làm gì, dùng vào việc gì, mục đích và giới thiệu hệ thống",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Scopus ICTU là hệ thống web quản lý và chuẩn hóa hồ sơ tác giả, công bố khoa học từ Scopus của Trường Đại học Công nghệ Thông tin và Truyền thông (ICTU). Hệ thống nhập tệp CSV xuất từ Scopus, chuẩn hóa công bố, thu thập đơn vị công tác của tác giả, gợi ý tác giả Scopus nào là giảng viên ICTU nào để người duyệt quyết định, rồi cho tra cứu, thống kê và xuất dữ liệu."
+  },
+  {
+   "id": "faq-data-source",
+   "title": "Dữ liệu trong hệ thống lấy từ đâu, lấy nguồn ở đâu",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Công bố và tác giả lấy từ tệp CSV xuất từ Scopus do quản trị viên nhập. Danh sách giảng viên lấy từ tệp JSON của ICTU. Đơn vị công tác của tác giả được thu thập thêm từ OpenAlex, Crossref và ORCID theo DOI. Số trích dẫn là số tại thời điểm xuất tệp Scopus."
+  },
+  {
+   "id": "faq-scopus-id",
+   "title": "ID Scopus (Scopus Author ID, mã tác giả Scopus) là gì",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "ID Scopus là mã số Scopus cấp cho mỗi hồ sơ tác giả. Một người có thể có nhiều ID Scopus do Scopus tách hồ sơ; trong hệ thống, một ID chỉ thuộc về một giảng viên, còn một giảng viên có thể có nhiều ID."
+  },
+  {
+   "id": "faq-identity-link",
+   "title": "Liên kết Scopus (liên kết định danh) là gì",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Liên kết Scopus là xác nhận rằng một tác giả Scopus (một ID Scopus) chính là một giảng viên ICTU. Liên kết chỉ được tạo khi người duyệt hoặc quản trị viên chấp nhận một đề xuất đối sánh có căn cứ; có thể thu hồi nếu sai. Giảng viên xem liên kết của mình ở trang Liên kết Scopus (/identity)."
+  },
+  {
+   "id": "faq-eid-doi",
+   "title": "EID và DOI là gì",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "EID là mã định danh duy nhất của một công bố trên Scopus (dạng 2-s2.0-...), hệ thống dùng EID để gộp công bố trùng. DOI là mã định danh quốc tế của bài báo; hệ thống chuẩn hóa DOI về một dạng thống nhất và dùng DOI để tra đơn vị tác giả."
+  },
+  {
+   "id": "faq-orcid",
+   "title": "ORCID là gì và dùng để làm gì",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "ORCID là mã định danh nhà khoa học (dạng 0000-0000-0000-0000), mỗi người một mã. Trong hệ thống, ORCID nằm trong hồ sơ giảng viên và giúp nhận ra hai hồ sơ là cùng một người; ORCID không tự động tạo liên kết Scopus."
+  },
+  {
+   "id": "faq-normalize",
+   "title": "Chuẩn hóa dữ liệu là gì",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Chuẩn hóa là bước chuyển các dòng thô trong tệp CSV Scopus thành công bố chuẩn: thống nhất DOI, tiêu đề, nguồn xuất bản, năm và mã tác giả, gộp công bố trùng theo EID. Dữ liệu gốc được giữ nguyên, không bị ghi đè, và xem được so sánh trước/sau."
+  },
+  {
+   "id": "faq-matching",
+   "title": "Đối sánh là gì, mức phù hợp và căn cứ là gì",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Đối sánh là việc tìm tác giả Scopus nào tương ứng với giảng viên ICTU nào. Hệ thống tạo đề xuất kèm căn cứ (trùng tên, đơn vị ghi ICTU, công bố trùng với hồ sơ giảng viên) và mức phù hợp (cao, vừa, thấp) để người duyệt xem xét. Đề xuất chỉ là gợi ý, chưa phải kết luận."
+  },
+  {
+   "id": "faq-no-auto",
+   "title": "Vì sao hệ thống không tự ghép (tự động xác nhận) tác giả với giảng viên",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Vì nhiều người trùng tên, và Scopus có thể tách hoặc gộp nhầm hồ sơ. Ghép sai sẽ gán nhầm công bố cho người khác. Do đó hệ thống không bao giờ tự xác nhận chỉ vì tên giống nhau: mọi liên kết phải do người duyệt xem căn cứ và chấp nhận; trường hợp thiếu căn cứ nằm trong danh sách chờ xác minh."
+  },
+  {
+   "id": "faq-roles",
+   "title": "Hệ thống có những vai trò nào, mấy vai trò, ai được làm gì, những loại tài khoản nào, phân quyền và quyền của từng vai trò",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Có ba vai trò đăng nhập. Quản trị viên: nhập dữ liệu, chuẩn hóa, đối sánh, quản lý giảng viên và tài khoản, xem nhật ký. Người duyệt: xem căn cứ và chấp nhận hoặc từ chối đề xuất đối sánh, xem lịch sử duyệt, xử lý báo lỗi. Giảng viên: xem công bố và liên kết Scopus của chính mình, cập nhật hồ sơ cá nhân, gửi báo lỗi. Khách chưa đăng nhập chỉ tra cứu công bố và tác giả công khai."
+  },
+  {
+   "id": "faq-google-login",
+   "title": "Đăng nhập bằng Google (gmail của trường) được không",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Được. Bấm Đăng nhập bằng Google ở trang đăng nhập và dùng email @ictu.edu.vn. Chỉ email có trong danh sách giảng viên do quản trị viên nhập mới được vào; lần đầu đăng nhập hệ thống tự tạo tài khoản vai trò Giảng viên. Email khác (ví dụ của sinh viên) sẽ bị từ chối."
+  },
+  {
+   "id": "faq-account",
+   "title": "Làm sao có tài khoản, đăng ký tài khoản, quên mật khẩu hoặc lấy lại mật khẩu",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Hệ thống không cho tự đăng ký. Tài khoản do quản trị viên cấp, hoặc được tạo tự động khi giảng viên đăng nhập Google lần đầu. Quên mật khẩu: liên hệ quản trị viên để đặt lại, hoặc đăng nhập bằng Google."
+  },
+  {
+   "id": "faq-login-locked",
+   "title": "Vì sao bị đăng xuất hoặc không đăng nhập được",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Có thể tài khoản bị khóa, mật khẩu vừa được quản trị viên đặt lại, hoặc nhập sai mật khẩu quá nhiều lần nên bị tạm chặn. Hãy thử lại sau ít phút hoặc liên hệ quản trị viên."
+  },
+  {
+   "id": "faq-language",
+   "title": "Đổi ngôn ngữ giao diện sang tiếng Anh ở đâu, có tiếng Anh không",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Bấm nút VI hoặc EN ở góc trên bên phải để chuyển giữa tiếng Việt và tiếng Anh."
+  },
+  {
+   "id": "faq-wrong-data",
+   "title": "Thấy công bố hoặc ID Scopus của mình sai thì làm gì, cách báo sai công bố",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "Giảng viên không tự sửa được công bố hay liên kết Scopus. Hãy mở trang Báo lỗi (/report-issue), mô tả nội dung sai và gửi; quản trị viên hoặc người duyệt sẽ kiểm tra và phản hồi."
+  },
+  {
+   "id": "faq-missing-publication",
+   "title": "Vì sao thiếu công bố của tôi",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "Có thể công bố chưa có trong tệp Scopus đã nhập, hoặc thuộc một ID Scopus khác chưa được duyệt liên kết với hồ sơ của bạn. Hãy gửi Báo lỗi kèm tên bài hoặc ID Scopus để được bổ sung."
+  },
+  {
+   "id": "faq-chatbot",
+   "title": "Bạn (trợ lý, chatbot, bot) là ai, làm được gì, giúp được gì",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Mình là trợ lý của hệ thống Scopus ICTU. Bạn có thể hỏi mình về số liệu (bao nhiêu công bố, tác giả, giảng viên…), nhờ mình tìm công bố hay tác giả, hoặc hỏi từng trang dùng để làm gì và thao tác ra sao theo vai trò của bạn. Mình chỉ đọc dữ liệu, không sửa hay duyệt giúp được, và chỉ trả lời chuyện liên quan đến hệ thống thôi nha."
+  },
+  {
+   "id": "faq-export",
+   "title": "Hệ thống xuất được dữ liệu gì",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Quản trị viên xuất được danh sách công bố chuẩn ra JSON hoặc CSV ở trang Công bố, danh sách giảng viên ra JSON ở trang Hồ sơ giảng viên, và danh sách vị trí tác giả còn thiếu đơn vị ra CSV ở trang Đơn vị tác giả.\nCách xuất dữ liệu công bố ra CSV hoặc JSON: mở trang Công bố (/publications), lọc nếu cần, rồi bấm Xuất CSV hoặc Xuất JSON."
+  },
+  {
+   "id": "faq-duplicate-import",
+   "title": "Nhập lại cùng một tệp có bị trùng dữ liệu không",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Không. Hệ thống so mã băm SHA-256 của tệp và từ chối tệp trùng nội dung; công bố trùng giữa các tệp khác nhau được gộp theo mã EID nên không sinh bản ghi trùng."
+  },
+  {
+   "id": "faq-history",
+   "title": "Có xem lại và phục hồi được thao tác không",
+   "roles": [
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Có. Mọi thao tác quan trọng được ghi ở Nhật ký hệ thống và Lịch sử duyệt. Đợt nhập có thể hoàn tác, liên kết đã duyệt có thể thu hồi, đề xuất đã từ chối có thể mở lại; dữ liệu gốc luôn được giữ."
+  },
+  {
+   "id": "faq-why-lecturers-first",
+   "title": "Vì sao phải nhập danh sách giảng viên (tệp JSON) trước khi nhập tệp CSV Scopus",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Hệ thống chặn nhập tệp CSV Scopus khi chưa có giảng viên nào và báo \"Cần nhập danh sách giảng viên của trường (tệp JSON) trước khi nhập tệp Scopus\". Lý do: mục tiêu của hệ thống là liên kết đúng công bố Scopus với giảng viên ICTU, nên phải có danh sách giảng viên làm mốc đối chiếu trước. Họ tên, email, ORCID, đơn vị và các công bố trên trang hồ sơ nguồn của từng giảng viên được dùng làm căn cứ khi tạo đề xuất đối sánh. Danh sách này cũng quyết định email @ictu.edu.vn nào được đăng nhập bằng Google."
+  },
+  {
+   "id": "faq-why-order",
+   "title": "Vì sao phải làm đúng thứ tự các bước xử lý dữ liệu",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Mỗi bước dùng kết quả của bước trước: 1. nhập danh sách giảng viên (mốc đối chiếu); 2. nhập tệp CSV Scopus (dữ liệu gốc); 3. chuẩn hóa công bố và tác giả (gộp trùng theo EID, thống nhất DOI); 4. thu thập đơn vị tác giả (cần công bố đã chuẩn hóa có DOI); 5. tạo đề xuất đối sánh (dùng tên, đơn vị và công bố); 6. duyệt đề xuất. Làm sai thứ tự thì bước sau thiếu dữ liệu, ví dụ tạo đề xuất trước khi có đơn vị sẽ ra ít đề xuất hơn."
+  },
+  {
+   "id": "faq-why-affiliation-first",
+   "title": "Vì sao phải thu thập đơn vị tác giả trước khi tạo đề xuất đối sánh",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Quy tắc ghép theo tên cùng chữ nhưng khác thứ tự là quy tắc yếu nhất, nên hệ thống chỉ giữ cặp đó khi tác giả Scopus có ít nhất một bài ghi đơn vị ICTU. Nếu chưa thu thập đơn vị, các cặp này bị loại mà không báo, danh sách đề xuất sẽ thiếu. Đơn vị ICTU cũng là căn cứ quan trọng để người duyệt tin một đề xuất."
+  },
+  {
+   "id": "faq-why-normalize",
+   "title": "Vì sao phải chuẩn hóa dữ liệu sau khi nhập",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Dữ liệu thô từ Scopus có thể trùng giữa các tệp, DOI viết nhiều kiểu, tên nguồn và tên tác giả không thống nhất. Chuẩn hóa tạo một bản công bố chuẩn duy nhất cho mỗi mã EID, thống nhất DOI, tiêu đề, nguồn, năm và mã tác giả, trong khi vẫn giữ nguyên dữ liệu gốc để truy vết. Các bước thu thập đơn vị và đối sánh đều chạy trên dữ liệu đã chuẩn hóa."
+  },
+  {
+   "id": "faq-why-reason",
+   "title": "Vì sao phải ghi lý do khi duyệt, có lúc bắt buộc nhập lý do khi chấp nhận đề xuất",
+   "roles": [
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Hệ thống bắt nhập lý do khi căn cứ còn yếu: đề xuất chỉ dựa trên trùng tên, tác giả Scopus đó đang được đề xuất cho nhiều giảng viên, hoặc một giảng viên có nhiều đề xuất cùng lúc. Lý do được lưu vào lịch sử duyệt để người khác kiểm tra lại quyết định."
+  },
+  {
+   "id": "faq-why-one-id-one-lecturer",
+   "title": "Vì sao một ID Scopus chỉ được liên kết với một giảng viên",
+   "roles": [
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Một ID Scopus là một hồ sơ tác giả trên Scopus, tức là một người. Nếu đã duyệt ID đó cho giảng viên A thì không thể duyệt tiếp cho giảng viên B; hệ thống báo đã có liên kết với giảng viên khác. Ngược lại, một giảng viên có thể có nhiều ID Scopus vì Scopus đôi khi tách một người thành nhiều hồ sơ."
+  },
+  {
+   "id": "faq-why-duplicate-profiles",
+   "title": "Vì sao có hai hồ sơ giảng viên của cùng một người",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Dữ liệu nguồn có thể có nhiều hồ sơ cùng tên hoặc nhiều hồ sơ của cùng một người. Chỉ trùng tên chưa đủ kết luận là cùng người; cần kiểm tra email, ORCID và căn cứ nguồn. Trang Hồ sơ giảng viên lưu cả hồ sơ được đánh dấu sử dụng và ngừng sử dụng; các trạng thái này không cho biết đã có tài khoản hay từng đăng nhập. Chỉ quản trị viên mới quyết định gộp sau khi kiểm tra. Chỉ xác nhận một hồ sơ đã gộp khi có bản ghi gộp trong nhật ký; không suy ra từ trạng thái ngừng sử dụng. Sau khi gộp, hồ sơ bản trùng vẫn được lưu để truy vết."
+  },
+  {
+   "id": "faq-why-no-link",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "title": "Vì sao tôi chưa có liên kết Scopus, chưa thấy công bố của mình",
+   "text": "Liên kết Scopus chỉ có khi người duyệt hoặc quản trị viên chấp nhận một đề xuất ghép tác giả Scopus với hồ sơ giảng viên. Nếu chưa có, có thể dữ liệu Scopus của bạn chưa được nhập, chưa có đề xuất phù hợp, hoặc đề xuất đang chờ duyệt. Giảng viên có thể gửi Báo lỗi (/report-issue) kèm ID Scopus hoặc tên bài để được kiểm tra."
+  },
+  {
+   "id": "faq-system-en",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "title": "What is this website, what does this system do",
+   "text": "Scopus ICTU is a web system that manages and cleans up Scopus author profiles and publications for ICTU (Thai Nguyen University of Information and Communication Technology). Administrators import Scopus CSV files, the system normalizes the publications, collects author affiliations and proposes which Scopus author is which ICTU lecturer; reviewers approve or reject each proposal. Anyone can search publications and authors."
+  },
+  {
+   "id": "faq-guest",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "title": "Chưa đăng nhập (khách vãng lai) có tra cứu được công bố không, khách xem và dùng được những gì, có cần tài khoản không, tôi có thể xem bài báo không",
+   "text": "Có nhé! Bạn không cần đăng nhập vẫn tra cứu được: xem danh sách và chi tiết công bố ở trang Công bố (/publications), tìm tác giả Scopus và công bố ở trang Tra cứu tác giả (/search), xem Hướng dẫn (/guide) và hỏi trợ lý này (chính là mình) bất cứ lúc nào. Chỉ khi giảng viên muốn xem công bố, liên kết Scopus của riêng mình, hoặc người duyệt, quản trị viên làm việc thì mới cần đăng nhập thôi."
+  }
+ ],
+ "en": [
+  {
+   "id": "faq-system",
+   "title": "What the Scopus ICTU system does",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Scopus ICTU manages and normalizes Scopus author profiles and publications for ICTU: it imports Scopus CSV exports, normalizes publications, collects author affiliations, proposes which Scopus author is which ICTU lecturer for a reviewer to decide, and offers search, statistics and export."
+  },
+  {
+   "id": "faq-identity-link",
+   "title": "What a Scopus link is",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "A Scopus link confirms that one Scopus author ID is a given ICTU lecturer. It exists only after a reviewer or administrator accepts an evidence-based proposal, and can be revoked."
+  },
+  {
+   "id": "faq-no-auto",
+   "title": "Why matches are never automatic",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Names collide and Scopus can split or merge profiles wrongly, so a link is only created when a reviewer accepts the evidence; a name match alone is never enough."
+  },
+  {
+   "id": "faq-roles",
+   "title": "Roles in the system",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Administrators run imports, normalization, matching, lecturers and accounts. Reviewers accept or reject match proposals. Lecturers see their own publications and Scopus links and can report issues. Guests can only browse public publications and authors."
+  },
+  {
+   "id": "faq-google-login",
+   "title": "Signing in with Google",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Use Sign in with Google with an @ictu.edu.vn email that is in the imported lecturer list; the account is created on first sign-in."
+  },
+  {
+   "id": "faq-account",
+   "title": "Getting an account or a new password",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "There is no self-registration. Administrators create accounts and reset passwords; lecturers may also sign in with Google."
+  },
+  {
+   "id": "faq-chatbot",
+   "title": "What this assistant can do",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "It answers questions about the Scopus ICTU system only: figures, finding publications and authors, and how each page works for your role. It is read-only."
+  },
+  {
+   "id": "faq-why-lecturers-first",
+   "title": "Why the lecturer list (JSON) must be imported before the Scopus CSV",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Uploading a Scopus CSV is refused while no lecturer exists. The goal is to link Scopus publications to ICTU lecturers, so the lecturer list (names, emails, ORCID, units, profile publications) must exist first as the reference used to build match proposals; it also decides which @ictu.edu.vn emails may sign in with Google."
+  },
+  {
+   "id": "faq-why-order",
+   "title": "Why the processing steps must follow their order",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Each step uses the previous one: lecturers, Scopus CSV, normalization, affiliations, match proposals, review. Skipping ahead leaves later steps short of data."
+  }
+ ]
+}

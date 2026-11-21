@@ -4,7 +4,7 @@ import { apiGet } from "./client";
 import { SearchQuery, SearchResponse } from "../types/search";
 
 /**
- * Grouped global search across lecturers, publications, and Scopus authors.
+ * Search lecturers and Scopus authors for the author lookup page.
  * Only ADMIN and REVIEWER roles are authorised by the backend.
  *
  * The query is trimmed before being sent; the caller is responsible for

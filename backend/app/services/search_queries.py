@@ -7,18 +7,22 @@ costs at most three statements regardless of how many rows match.
 
 from __future__ import annotations
 
-from sqlalchemy import or_, select
+import re
+import uuid
+
+from sqlalchemy import and_, false, or_, select
 from sqlalchemy.orm import Session
 
+from app.models.identity import LecturerScopusIdentity
 from app.models.master_lecturer import Lecturer
-from app.models.publication import Publication, ScopusAuthor
-from app.services.text_folding import fold_text, folded
+from app.models.publication import Publication, ScopusAuthor, ScopusAuthorNameVariant
 from app.schemas.search_api import (
     LecturerSearchItem,
     PublicationSearchItem,
     ScopusAuthorSearchItem,
     SearchResponse,
 )
+from app.services.text_folding import fold_text, folded
 
 DEFAULT_LIMIT = 5
 MAX_LIMIT = 20
@@ -38,17 +42,47 @@ def _escaped_substring(value: str) -> str:
     return f"%{escaped}%"
 
 
+def _name_token_patterns(value: str) -> list[str]:
+    """Return folded name tokens, treating punctuation as a separator."""
+
+    return [
+        _escaped_substring(token)
+        for token in re.findall(r"[a-z0-9]+", fold_text(value))
+    ]
+
+
 def _search_lecturers(
-    session: Session, pattern: str, limit: int
+    session: Session, query: str, pattern: str, limit: int
 ) -> list[LecturerSearchItem]:
+    name_patterns = _name_token_patterns(query)
+    name_match = (
+        and_(
+            *(
+                folded(Lecturer.full_name_normalized).like(token_pattern, escape="\\")
+                for token_pattern in name_patterns
+            )
+        )
+        if name_patterns
+        else false()
+    )
+    lecturer_by_scopus = (
+        select(LecturerScopusIdentity.lecturer_id)
+        .join(ScopusAuthor, ScopusAuthor.id == LecturerScopusIdentity.scopus_author_id)
+        .where(
+            LecturerScopusIdentity.status == "APPROVED",
+            ScopusAuthor.scopus_id.ilike(pattern, escape="\\"),
+        )
+    )
     rows = session.scalars(
         select(Lecturer)
         .where(
             Lecturer.is_active.is_(True),
             or_(
+                name_match,
                 folded(Lecturer.full_name_normalized).like(fold_text(pattern), escape="\\"),
                 Lecturer.staff_code.ilike(pattern, escape="\\"),
                 Lecturer.orcid.ilike(pattern, escape="\\"),
+                Lecturer.id.in_(lecturer_by_scopus),
             ),
         )
         .order_by(
@@ -59,6 +93,24 @@ def _search_lecturers(
         .limit(limit)
     ).all()
 
+    lecturer_ids = [row.id for row in rows]
+    scopus_map: dict[uuid.UUID, list[str]] = {}
+    if lecturer_ids:
+        id_rows = session.execute(
+            select(LecturerScopusIdentity.lecturer_id, ScopusAuthor.scopus_id)
+            .join(
+                ScopusAuthor,
+                ScopusAuthor.id == LecturerScopusIdentity.scopus_author_id,
+            )
+            .where(
+                LecturerScopusIdentity.lecturer_id.in_(lecturer_ids),
+                LecturerScopusIdentity.status == "APPROVED",
+            )
+            .order_by(ScopusAuthor.scopus_id.asc())
+        ).all()
+        for lid, sid in id_rows:
+            scopus_map.setdefault(lid, []).append(sid)
+
     return [
         LecturerSearchItem(
             full_name=row.full_name,
@@ -66,6 +118,7 @@ def _search_lecturers(
             department=row.department,
             faculty=row.faculty,
             orcid=row.orcid,
+            scopus_ids=scopus_map.get(row.id, []),
         )
         for row in rows
     ]
@@ -105,15 +158,75 @@ def _search_publications(
 
 
 def _search_scopus_authors(
-    session: Session, pattern: str, limit: int
+    session: Session, query: str, pattern: str, limit: int
 ) -> list[ScopusAuthorSearchItem]:
+    name_patterns = _name_token_patterns(query)
+    name_match = (
+        and_(
+            *(
+                folded(ScopusAuthor.preferred_name).like(token_pattern, escape="\\")
+                for token_pattern in name_patterns
+            )
+        )
+        if name_patterns
+        else false()
+    )
+    variant_match = (
+        select(ScopusAuthorNameVariant.scopus_author_id)
+        .where(
+            and_(
+                *(
+                    folded(ScopusAuthorNameVariant.variant_name).like(token_pattern, escape="\\")
+                    for token_pattern in name_patterns
+                )
+            )
+        )
+    ) if name_patterns else None
+
+    # Tác giả Scopus được liên kết với giảng viên khớp từ khóa tìm kiếm
+    lecturer_name_match = (
+        and_(
+            *(
+                folded(Lecturer.full_name_normalized).like(token_pattern, escape="\\")
+                for token_pattern in name_patterns
+            )
+        )
+        if name_patterns
+        else false()
+    )
+    matched_lecturer_ids = (
+        select(Lecturer.id)
+        .where(
+            Lecturer.is_active.is_(True),
+            or_(
+                lecturer_name_match,
+                folded(Lecturer.full_name_normalized).like(fold_text(pattern), escape="\\"),
+                Lecturer.staff_code.ilike(pattern, escape="\\"),
+                Lecturer.orcid.ilike(pattern, escape="\\"),
+            ),
+        )
+    )
+    authors_by_lecturer = (
+        select(LecturerScopusIdentity.scopus_author_id)
+        .where(
+            LecturerScopusIdentity.lecturer_id.in_(matched_lecturer_ids),
+            LecturerScopusIdentity.status == "APPROVED",
+        )
+    )
+
+    conditions = [
+        name_match,
+        folded(ScopusAuthor.preferred_name).like(fold_text(pattern), escape="\\"),
+        ScopusAuthor.scopus_id.ilike(pattern, escape="\\"),
+        ScopusAuthor.id.in_(authors_by_lecturer),
+    ]
+    if variant_match is not None:
+        conditions.append(ScopusAuthor.id.in_(variant_match))
+
     rows = session.scalars(
         select(ScopusAuthor)
         .where(
-            or_(
-                folded(ScopusAuthor.preferred_name).like(fold_text(pattern), escape="\\"),
-                ScopusAuthor.scopus_id.ilike(pattern, escape="\\"),
-            )
+            or_(*conditions)
         )
         .order_by(
             ScopusAuthor.preferred_name.asc(),
@@ -141,9 +254,11 @@ def global_search(session: Session, *, q: str, limit: int = DEFAULT_LIMIT) -> Se
     return SearchResponse(
         q=trimmed_q,
         limit=bounded_limit,
-        lecturers=_search_lecturers(session, pattern, bounded_limit),
+        lecturers=_search_lecturers(session, trimmed_q, pattern, bounded_limit),
         publications=_search_publications(session, pattern, bounded_limit),
-        scopus_authors=_search_scopus_authors(session, pattern, bounded_limit),
+        scopus_authors=_search_scopus_authors(
+            session, trimmed_q, pattern, bounded_limit
+        ),
     )
 
 

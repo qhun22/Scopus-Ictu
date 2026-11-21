@@ -141,6 +141,8 @@ def _candidate_ambiguity_subquery():
                 "candidate_count_for_lecturer"
             ),
         )
+        .join(Lecturer, Lecturer.id == LecturerScopusCandidate.lecturer_id)
+        .where(Lecturer.is_active.is_(True))
         .group_by(LecturerScopusCandidate.lecturer_id)
         .subquery("review_candidate_ambiguity")
     )
@@ -155,6 +157,8 @@ def _scopus_author_sharing_subquery():
                 "candidate_count_for_scopus_author"
             ),
         )
+        .join(Lecturer, Lecturer.id == LecturerScopusCandidate.lecturer_id)
+        .where(Lecturer.is_active.is_(True))
         .group_by(LecturerScopusCandidate.scopus_author_id)
         .subquery("review_scopus_author_sharing")
     )
@@ -637,8 +641,11 @@ def review_candidate_detail(
     )
     author_candidate_count = int(
         db.scalar(
-            select(func.count(LecturerScopusCandidate.id)).where(
-                LecturerScopusCandidate.scopus_author_id == author.id
+            select(func.count(LecturerScopusCandidate.id))
+            .join(Lecturer, Lecturer.id == LecturerScopusCandidate.lecturer_id)
+            .where(
+                LecturerScopusCandidate.scopus_author_id == author.id,
+                Lecturer.is_active.is_(True),
             )
         )
         or 0

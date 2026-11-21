@@ -26,7 +26,7 @@ function formatDate(value: string): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())} ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
-function EmptyState({ title, message }: { title: string; message: string }) {
+function EmptyState({ title }: { title: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-1.5 px-5 py-12 text-center" role="status">
       <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-control border border-slate-200/80 bg-slate-100/80 text-slate-400">
@@ -35,7 +35,6 @@ function EmptyState({ title, message }: { title: string; message: string }) {
         </svg>
       </div>
       <h2 className="text-sm font-bold text-slate-700">{title}</h2>
-      <p className="max-w-lg text-sm leading-6 text-slate-400">{message}</p>
     </div>
   );
 }
@@ -190,7 +189,7 @@ export default function IdentityPage() {
                 <th scope="col" className="sticky right-0 z-[1] w-44 whitespace-nowrap border-l border-slate-200/80 bg-slate-50 px-2.5 py-3.5 text-center font-medium text-slate-700">{t.common.actions}</th>
               </tr></thead>
               <tbody>{visible.length === 0 ? <tr><td colSpan={8}>
-                <EmptyState title={identities.length ? copy.noResultsTitle : copy.emptyTitle} message={identities.length ? copy.noResultsMessage : copy.emptyMessage} />
+                <EmptyState title={identities.length ? copy.noResultsTitle : t.common.noData} />
               </td></tr> : visible.map((identity, index) => {
                 const expanded = expandedId === identity.identity_id;
                 return <Fragment key={identity.identity_id}>

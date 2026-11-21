@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import secrets
 import uuid
 from datetime import datetime, timezone
 
 from fastapi import status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.display_names import repair_display_name
@@ -480,6 +482,61 @@ def unlock_user(
         after_state={"is_active": True},
     )
     return True
+
+
+def remove_lecturer_account(
+    db: Session,
+    *,
+    user: User,
+    expected_version: int,
+    actor: User,
+) -> None:
+    """Delete a LECTURER login account so the profile goes back to "chưa có tài khoản".
+
+    Only the account is removed; the lecturer profile and its data stay. The
+    lecturer can get an account again (granted by an admin, or automatically on
+    first Google Sign-In with a matching imported email).
+    """
+    ensure_expected_version(user, expected_version)
+    if user.id == actor.id:
+        raise APIError(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Không thể xóa tài khoản quản trị viên đang đăng nhập.",
+            code="CANNOT_RESET_CURRENT_USER",
+        )
+    if user.role != "LECTURER":
+        raise APIError(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Chỉ xóa được tài khoản có vai trò Giảng viên; hãy đổi vai trò trước.",
+            code="ACCOUNT_ROLE_NOT_LECTURER",
+        )
+
+    target_id = user.id
+    snapshot = {"email": user.email, "role": user.role, "lecturer_id": str(user.lecturer_id)}
+    db.query(UserNotification).filter(UserNotification.user_id == user.id).delete(
+        synchronize_session=False
+    )
+    db.delete(user)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise APIError(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Tài khoản này đã có lịch sử thao tác trong hệ thống (duyệt, báo lỗi...) "
+                "nên không xóa được. Hãy khóa tài khoản thay vì xóa."
+            ),
+            code="ACCOUNT_HAS_HISTORY",
+        ) from exc
+    _add_audit(
+        db,
+        actor_user_id=actor.id,
+        target_user_id=target_id,
+        action="USER_ACCOUNT_REMOVED",
+        before_state=snapshot,
+        after_state=None,
+    )
 
 
 def reset_user_password(

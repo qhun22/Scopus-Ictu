@@ -155,7 +155,8 @@ def build_source_state(
     credentials, and tokens are never copied into ``source_state``.
     """
 
-    lecturers = list(session.scalars(select(Lecturer).order_by(Lecturer.id)))
+    active_lecturers = select(Lecturer).where(Lecturer.is_active.is_(True))
+    lecturers = list(session.scalars(active_lecturers.order_by(Lecturer.id)))
     authors = list(session.scalars(select(ScopusAuthor).order_by(ScopusAuthor.id)))
     variants = list(
         session.scalars(

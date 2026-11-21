@@ -635,7 +635,17 @@ def test_list_order_and_pagination_total_before_page(
 
 @pytest.mark.parametrize(
     "q",
-    ["alpha methods", "eid-2024-a", "10.1000/alpha", "journal a", "ALPHA"],
+    [
+        "alpha methods",
+        "eid-2024-a",
+        "10.1000/alpha",
+        "2024",
+        "journal a",
+        "article",
+        "final",
+        "open",
+        "ALPHA",
+    ],
 )
 def test_q_is_case_insensitive_across_literal_fields(
     client: TestClient, authenticate, catalog, q: str
@@ -654,6 +664,26 @@ def test_q_trims_blank_and_escapes_like_wildcards(
     wildcard = client.get("/api/v1/publications", params={"q": "%"})
     assert blank.json()["total"] == 5
     assert wildcard.json()["total"] == 0
+
+
+def test_q_does_not_search_author_names_or_author_scopus_ids(
+    client: TestClient, authenticate, catalog
+) -> None:
+    authenticate("ADMIN")
+
+    name_match = client.get(
+        "/api/v1/publications",
+        params={"q": "Approved One"},
+    )
+    id_match = client.get(
+        "/api/v1/publications",
+        params={"q": "1001"},
+    )
+
+    assert name_match.status_code == 200
+    assert name_match.json()["total"] == 0
+    assert id_match.status_code == 200
+    assert id_match.json()["total"] == 0
 
 
 @pytest.mark.parametrize(

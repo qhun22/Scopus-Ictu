@@ -1,5 +1,4 @@
-import { Link, Navigate, Route, Routes, useMatch } from "react-router-dom";
-import { Bot } from "lucide-react";
+import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 
 import { AuthProvider } from "./contexts/AuthContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
@@ -26,6 +25,7 @@ import IdentityPage from "./pages/Identity";
 import MyPublicationsPage from "./pages/MyPublications";
 import SearchPage from "./pages/Search";
 import UsersPage from "./pages/Users";
+import ChatWidget from "./components/chat/ChatWidget";
 import GuidePage from "./pages/Guide";
 import ReportIssuePage from "./pages/ReportIssue";
 import FeedbackReportsPage from "./pages/FeedbackReports";
@@ -108,14 +108,7 @@ export default function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
             </Routes>
-            {!isLoginPage && <Link
-              to="/report-issue"
-              className="fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-[#3A5FC3] text-white shadow-lg transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/40 focus:ring-offset-2"
-              aria-label="Báo lỗi / hỗ trợ"
-              title="Báo lỗi / hỗ trợ"
-            >
-              <Bot className="h-5 w-5" strokeWidth={1.8} />
-            </Link>}
+            {!isLoginPage && <ChatWidget />}
             </>
             </PageVisitProvider>
           </FeedbackUnreadProvider>

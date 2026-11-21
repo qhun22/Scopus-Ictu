@@ -256,6 +256,7 @@ export interface TranslationSchema {
     guide: string;
     feedback: string;
     version: string;
+    loginRequired: string;
   };
   header: {
     searchTooltip: string;
@@ -335,6 +336,16 @@ export interface TranslationSchema {
   };
   lecturers: {
     title: string;
+    detailLoadErrorTitle: string;
+    detailLoadError: string;
+    detailNotFound: string;
+    profilePresent: string;
+    profilePresentHint: string;
+    profileDisabled: string;
+    profileDisabledHint: string;
+    profileMerged: string;
+    accountEnabled: string;
+    accountEnabledHint: string;
     subtitle: string;
     searchPlaceholder: string;
     totalUsers: string;
@@ -456,6 +467,8 @@ export interface TranslationSchema {
     importedRecords: string;
     failedRecords: string;
     historyTitle: string;
+    pendingSectionTitle: string;
+    historySectionTitle: string;
     time: string;
     performedBy: string;
     actions: string;
@@ -658,6 +671,7 @@ export interface TranslationSchema {
         variantCount: string;
         actions: string;
       };
+      pendingNamePlaceholder: string;
       detail: {
         title: string;
         preferredName: string;
@@ -704,19 +718,17 @@ export interface TranslationSchema {
     emptyTitle: string;
     emptySubtitle: string;
     lecturersTitle: string;
-    publicationsTitle: string;
+    lecturerName: string;
+    lecturerId: string;
     scopusAuthorsTitle: string;
+    scopusAuthorName: string;
+    scopusAuthorId: string;
     noLecturers: string;
-    noPublications: string;
     noScopusAuthors: string;
     staffCode: string;
     department: string;
     faculty: string;
     orcid: string;
-    year: string;
-    source: string;
-    citations: string;
-    documentType: string;
     scopusId: string;
   };
   reviewHistory: {
@@ -1066,5 +1078,19 @@ export interface TranslationSchema {
     commentClosedResolved: string;
     commentClosedDismissed: string;
     commentsCountSuffix: string;
+  };
+  chatbot: {
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    send: string;
+    close: string;
+    open: string;
+    greeting: string;
+    thinking: string;
+    notConfigured: string;
+    clear: string;
+    errorGeneric: string;
+    examples: string[];
   };
 }

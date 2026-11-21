@@ -1,0 +1,376 @@
+{
+ "vi": [
+  {
+   "id": "page-dashboard",
+   "title": "Trang Trang chủ (Tổng quan, dashboard) của quản trị viên",
+   "path": "/dashboard",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Trang chủ của quản trị viên ở /dashboard: tổng quan số liệu toàn hệ thống (số công bố, tác giả Scopus, giảng viên, liên kết đã duyệt, đề xuất chờ duyệt), biểu đồ công bố theo năm và loại tài liệu, mức phủ đơn vị tác giả, đợt nhập gần nhất."
+  },
+  {
+   "id": "page-home",
+   "title": "Trang Trang chủ",
+   "path": "/home",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER"
+   ],
+   "text": "Trang Trang chủ ở /home: lối tắt tới các chức năng phù hợp với vai trò của bạn."
+  },
+  {
+   "id": "page-imports",
+   "title": "Trang Nhập dữ liệu (nơi nhập danh sách giảng viên và tệp CSV Scopus)",
+   "path": "/imports",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Nhập dữ liệu ở /imports: tải tệp CSV xuất từ Scopus (tối đa 20 MB, báo lỗi theo từng dòng, từ chối tệp trùng nội dung) và tải tệp JSON danh sách giảng viên (xem trước kết quả kiểm tra rồi xác nhận). Trang liệt kê các đợt nhập cần xử lý và đã xử lý; có thể hủy, hoàn tác hoặc lưu trữ một đợt nhập.\nCách nhập tệp CSV Scopus (tải lên, nạp dữ liệu Scopus): mở Nhập dữ liệu, kéo thả tệp .csv vào ô Tải tệp Scopus, xem kết quả kiểm tra và lỗi theo dòng, rồi sang Dữ liệu công bố để chuẩn hóa.\nCách nhập danh sách giảng viên (nạp từ tệp JSON): mở Nhập dữ liệu, chọn tệp .json ở ô Tải tệp Giảng viên, xem trước kết quả kiểm tra rồi bấm Xác nhận nhập.\nCách hoàn tác một đợt nhập Scopus: ở danh sách đợt nhập, mở đợt cần hoàn tác và chọn Hoàn tác; dữ liệu gốc vẫn được giữ để truy vết."
+  },
+  {
+   "id": "page-publications-data",
+   "title": "Trang Dữ liệu công bố",
+   "path": "/normalization/publications",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Dữ liệu công bố ở /normalization/publications (nhóm Quy trình xử lý): nơi chuẩn hóa công bố từ các đợt nhập CSV Scopus thành công bố chuẩn (DOI, tiêu đề, nguồn xuất bản, năm, mã EID), gộp trùng theo EID và không ghi đè dữ liệu gốc. Có thể xem so sánh dữ liệu trước và sau chuẩn hóa của từng công bố.\nCách chuẩn hóa công bố: mở Dữ liệu công bố, chọn đợt nhập đang chờ và bấm Chuẩn hóa; hệ thống tạo công bố chuẩn và gộp trùng theo EID."
+  },
+  {
+   "id": "page-authors-data",
+   "title": "Trang Dữ liệu tác giả",
+   "path": "/normalization/authors",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Dữ liệu tác giả ở /normalization/authors: danh sách tác giả Scopus đã chuẩn hóa từ các công bố, gồm mã Scopus Author ID, tên hiển thị và các biến thể tên.\nCách chuẩn hóa tác giả: mở Dữ liệu tác giả và chạy chuẩn hóa tác giả cho đợt nhập đã chuẩn hóa công bố."
+  },
+  {
+   "id": "page-affiliations",
+   "title": "Trang Đơn vị tác giả",
+   "path": "/normalization/affiliations",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Đơn vị tác giả ở /normalization/affiliations: thu thập trực tuyến đơn vị công tác của từng tác giả theo DOI (OpenAlex, Crossref, ORCID), xem trước rồi xác nhận áp dụng, rà soát và hiệu chỉnh thủ công kèm nguồn và lý do, xuất CSV các trường hợp còn thiếu đơn vị. Nên làm trước bước tạo đề xuất đối sánh.\nCách thu thập đơn vị tác giả (lấy đơn vị công tác của tác giả): mở Đơn vị tác giả, bấm Bắt đầu thu thập trực tuyến (chạy nền, tạm dừng và tiếp tục được), sau đó Xem trước rồi Xác nhận áp dụng.\nCách sửa đơn vị của một tác giả: ở mục Rà soát và hiệu chỉnh thủ công, mở dòng cần sửa, thêm hoặc sửa đơn vị kèm nguồn và lý do."
+  },
+  {
+   "id": "page-matching",
+   "title": "Trang Đối sánh dữ liệu",
+   "path": "/normalization/matching",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Đối sánh dữ liệu ở /normalization/matching: tạo danh sách đề xuất ghép tác giả Scopus với giảng viên ICTU dựa trên tên, đơn vị và công bố. Chạy lại an toàn, không ghi đè quyết định đã duyệt. Hệ thống chỉ đề xuất, không tự xác nhận.\nCách tạo đề xuất đối sánh: mở Đối sánh dữ liệu và bấm Tạo danh sách đề xuất; nên thu thập đơn vị tác giả trước. Sau đó duyệt ở trang Duyệt đối sánh."
+  },
+  {
+   "id": "page-reviews",
+   "title": "Trang Duyệt đối sánh",
+   "path": "/reviews",
+   "roles": [
+    "ADMIN",
+    "REVIEWER"
+   ],
+   "text": "Trang Duyệt đối sánh ở /reviews: hàng chờ các cặp giảng viên – tác giả Scopus được đề xuất; xem căn cứ (tên, đơn vị, công bố trùng) và mức phù hợp rồi Chấp nhận hoặc Từ chối kèm lý do.\nCách duyệt một đề xuất (xác nhận một cặp giảng viên – tác giả): mở Duyệt đối sánh, bấm Xem chi tiết ở dòng cần duyệt, xem căn cứ và mức phù hợp, rồi bấm Chấp nhận hoặc Từ chối và nhập lý do khi được yêu cầu.\nCách sửa khi duyệt nhầm, hủy liên kết đã chấp nhận sai: cặp đã chấp nhận nhầm thì quản trị viên Thu hồi kèm lý do; cặp từ chối nhầm thì Mở lại để xét lại."
+  },
+  {
+   "id": "page-lecturers",
+   "title": "Trang Hồ sơ giảng viên",
+   "path": "/lecturers",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Hồ sơ giảng viên ở /lecturers: các hồ sơ giảng viên ICTU (nhập danh sách thì dùng trang Nhập dữ liệu); thêm và sửa hồ sơ, ORCID, gán ID Scopus, cấp, khóa hoặc xóa tài khoản đăng nhập, gộp hồ sơ trùng người, xuất tệp JSON hồ sơ giảng viên.\nCách xuất danh sách giảng viên: bấm Xuất JSON ở trang Hồ sơ giảng viên.\nCách thêm giảng viên: bấm Thêm giảng viên, nhập họ tên và email (mật khẩu không bắt buộc).\nCách gộp hai hồ sơ giảng viên trùng người: mở Chi tiết của hồ sơ bản trùng, mở mục Hồ sơ này là bản trùng của một hồ sơ khác, nhập email hồ sơ chính và lý do rồi bấm Gộp.\nCách gán ID Scopus cho giảng viên: mở Chi tiết hồ sơ, mục ID Scopus, chọn Quản lý, nhập ID và lý do.\nCách cấp, khóa hoặc đặt lại mật khẩu tài khoản giảng viên (tạo tài khoản cho giảng viên): mở Chi tiết hồ sơ, mục Tài khoản đăng nhập, chọn Quản lý."
+  },
+  {
+   "id": "page-review-history",
+   "title": "Trang Lịch sử duyệt (xem lại mình đã duyệt những gì)",
+   "path": "/review-history",
+   "roles": [
+    "ADMIN",
+    "REVIEWER"
+   ],
+   "text": "Trang Lịch sử duyệt ở /review-history: các quyết định chấp nhận, từ chối, thu hồi, mở lại đã thực hiện, kèm người duyệt, thời gian và lý do."
+  },
+  {
+   "id": "page-publications",
+   "title": "Trang Công bố (trang tra cứu công bố)",
+   "path": "/publications",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Trang Công bố ở /publications (nhóm Tra cứu & kết quả): tra cứu công bố Scopus đã chuẩn hóa, lọc theo năm, loại tài liệu, tác giả, xem chi tiết từng công bố. Quản trị viên xuất được JSON và CSV."
+  },
+  {
+   "id": "page-search",
+   "title": "Trang Tra cứu tác giả",
+   "path": "/search",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Trang Tra cứu tác giả ở /search: tìm nhanh theo từ khóa trong công bố và tác giả Scopus (người duyệt và quản trị viên thấy thêm giảng viên)."
+  },
+  {
+   "id": "page-my-publications",
+   "title": "Trang Công bố của tôi",
+   "path": "/my-publications",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "Trang Công bố của tôi ở /my-publications: các công bố Scopus thuộc các ID Scopus đã được duyệt cho chính bạn (chỉ xem)."
+  },
+  {
+   "id": "page-identity",
+   "title": "Trang Liên kết Scopus",
+   "path": "/identity",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "Trang Liên kết Scopus ở /identity: các ID Scopus đã được duyệt liên kết với hồ sơ của bạn (chỉ xem; muốn sửa hãy gửi Báo lỗi)."
+  },
+  {
+   "id": "page-profile",
+   "title": "Trang Hồ sơ cá nhân",
+   "path": "/profile",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "Trang Hồ sơ cá nhân ở /profile: xem và sửa hồ sơ của bạn, cập nhật một số thông tin cá nhân, học thuật.\nCách sửa hồ sơ cá nhân: mở Hồ sơ cá nhân, sửa các trường được phép rồi lưu. Muốn sửa ID Scopus đã liên kết thì gửi Báo lỗi."
+  },
+  {
+   "id": "page-feedback-admin",
+   "title": "Trang Báo lỗi",
+   "path": "/feedback-reports",
+   "roles": [
+    "ADMIN",
+    "REVIEWER"
+   ],
+   "text": "Trang Báo lỗi ở /feedback-reports: xem và xử lý các báo lỗi người dùng gửi, trao đổi và đánh dấu đã xử lý."
+  },
+  {
+   "id": "page-report-issue",
+   "title": "Trang Báo lỗi (báo sai công bố của tôi, thiếu công bố, có bài không phải của tôi, ID Scopus bị nhầm)",
+   "path": "/report-issue",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "Trang Báo lỗi ở /report-issue: gửi báo lỗi hoặc đề nghị sửa dữ liệu, theo dõi phản hồi của quản trị viên.\nCách báo sai công bố hoặc đề nghị sửa ID Scopus của mình: mở Báo lỗi, mô tả nội dung cần sửa và gửi; quản trị viên sẽ phản hồi tại đó."
+  },
+  {
+   "id": "page-guide",
+   "title": "Trang Hướng dẫn",
+   "path": "/guide",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Trang Hướng dẫn ở /guide: hướng dẫn sử dụng hệ thống theo vai trò."
+  },
+  {
+   "id": "page-audit",
+   "title": "Trang Nhật ký hệ thống (xem ai đã làm gì trong hệ thống)",
+   "path": "/audit-logs",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "Trang Nhật ký hệ thống ở /audit-logs: truy vết mọi thao tác quan trọng (ai, lúc nào, làm gì, trước và sau)."
+  }
+ ],
+ "en": [
+  {
+   "id": "page-dashboard",
+   "title": "Home (Overview) page for administrators",
+   "path": "/dashboard",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The administrator Home page at /dashboard: system-wide figures (publications, Scopus authors, lecturers, approved links, pending proposals), charts by year and document type, affiliation coverage and the latest import."
+  },
+  {
+   "id": "page-home",
+   "title": "Home page",
+   "path": "/home",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER"
+   ],
+   "text": "The Home page at /home: shortcuts to the features available to your role."
+  },
+  {
+   "id": "page-imports",
+   "title": "Import data page",
+   "path": "/imports",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The Import data page at /imports: upload a Scopus CSV export (up to 20 MB, row-level errors, duplicate files rejected) and the lecturer JSON file (preview, then confirm). Lists pending and processed import batches; a batch can be cancelled, rolled back or archived.\nHow to import a Scopus CSV: open Import data, drop the .csv into Upload Scopus file, check row errors, then normalize under Publication data.\nHow to import lecturers: open Import data, choose the .json under Upload Lecturer file, preview, then confirm."
+  },
+  {
+   "id": "page-publications-data",
+   "title": "Publication data page",
+   "path": "/normalization/publications",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The Publication data page at /normalization/publications: normalizes imported Scopus rows into canonical publications (DOI, title, source, year, EID), deduplicated by EID without overwriting raw data, with a before/after comparison.\nHow to normalize publications: open Publication data, pick the pending import and click Normalize."
+  },
+  {
+   "id": "page-authors-data",
+   "title": "Author data page",
+   "path": "/normalization/authors",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The Author data page at /normalization/authors: normalized Scopus authors with Scopus Author ID, display name and name variants."
+  },
+  {
+   "id": "page-affiliations",
+   "title": "Author affiliations page",
+   "path": "/normalization/affiliations",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The Author affiliations page at /normalization/affiliations: online affiliation collection by DOI (OpenAlex, Crossref, ORCID), preview and apply, manual review with source and reason, CSV export of missing affiliations.\nHow to collect author affiliations: open Author affiliations, start online collection, then preview and apply."
+  },
+  {
+   "id": "page-matching",
+   "title": "Matching page",
+   "path": "/normalization/matching",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The Matching page at /normalization/matching: generates proposals pairing Scopus authors with ICTU lecturers from name, affiliation and publication evidence. Never auto-confirms.\nHow to generate match proposals: open Matching and click Generate proposals; collect affiliations first."
+  },
+  {
+   "id": "page-reviews",
+   "title": "Match review page",
+   "path": "/reviews",
+   "roles": [
+    "ADMIN",
+    "REVIEWER"
+   ],
+   "text": "The Match review page at /reviews: queue of proposed lecturer–Scopus author pairs with evidence and match level; accept or reject with a reason.\nHow to review a proposal: open Match review, click View details on the row, check the evidence and match level, then Accept or Reject and give a reason when asked.\nHow to fix a wrong decision: an administrator revokes a wrongly accepted pair; a wrongly rejected pair is reopened."
+  },
+  {
+   "id": "page-lecturers",
+   "title": "Lecturer profiles page",
+   "path": "/lecturers",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The Lecturer profiles page at /lecturers: add and edit lecturers, ORCID, assign Scopus IDs, grant, lock or remove login accounts, merge duplicate profiles, export JSON.\nHow to export lecturers: click Export JSON on the Lecturer profiles page.\nHow to merge two profiles of the same lecturer: open the duplicate profile's details, open the duplicate section, enter the kept profile's email and a reason, then merge.\nHow to add a lecturer: click Add lecturer, enter name and email."
+  },
+  {
+   "id": "page-review-history",
+   "title": "Review history page",
+   "path": "/review-history",
+   "roles": [
+    "ADMIN",
+    "REVIEWER"
+   ],
+   "text": "The Review history page at /review-history: past accept, reject, revoke and reopen decisions with reviewer, time and reason."
+  },
+  {
+   "id": "page-publications",
+   "title": "Publications page",
+   "path": "/publications",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "The Publications page at /publications: browse normalized Scopus publications, filter by year, document type and author, open details. Administrators can export JSON and CSV."
+  },
+  {
+   "id": "page-search",
+   "title": "Author search page",
+   "path": "/search",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "The Author search page at /search: keyword search over publications and Scopus authors (reviewers and administrators also see lecturers)."
+  },
+  {
+   "id": "page-my-publications",
+   "title": "My publications page",
+   "path": "/my-publications",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "The My publications page at /my-publications: publications of the Scopus IDs approved for you (read-only)."
+  },
+  {
+   "id": "page-identity",
+   "title": "Scopus link page",
+   "path": "/identity",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "The Scopus link page at /identity: Scopus IDs approved for your profile (read-only; send a report to change them)."
+  },
+  {
+   "id": "page-profile",
+   "title": "Personal profile page",
+   "path": "/profile",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "The Personal profile page at /profile: view and update some of your personal and academic details."
+  },
+  {
+   "id": "page-feedback-admin",
+   "title": "Reports page",
+   "path": "/feedback-reports",
+   "roles": [
+    "ADMIN",
+    "REVIEWER"
+   ],
+   "text": "The Reports page at /feedback-reports: handle reports sent by users, reply and mark them resolved."
+  },
+  {
+   "id": "page-report-issue",
+   "title": "Report an issue page",
+   "path": "/report-issue",
+   "roles": [
+    "LECTURER"
+   ],
+   "text": "The Report an issue page at /report-issue: send a problem or data-correction request and follow the reply.\nHow to request a correction: open Report an issue, describe it and send."
+  },
+  {
+   "id": "page-guide",
+   "title": "Guide page",
+   "path": "/guide",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "The Guide page at /guide: how to use the system, by role."
+  },
+  {
+   "id": "page-audit",
+   "title": "System log page",
+   "path": "/audit-logs",
+   "roles": [
+    "ADMIN"
+   ],
+   "text": "The System log page at /audit-logs: trace of every important action (who, when, what, before and after)."
+  }
+ ]
+}

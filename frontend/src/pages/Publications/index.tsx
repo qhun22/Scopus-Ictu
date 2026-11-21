@@ -70,15 +70,11 @@ export default function PublicationsPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // ── Search state (one box: title, EID, DOI, journal, author name, Scopus ID) ───
+  // ── Search state (publication fields only; author lookup uses /search) ───
   const [q, setQ] = useState(saved?.q ?? "");
   const [qDebounced, setQDebounced] = useState(saved?.q ?? "");
-
-  // When the search box contains only digits (>=8), treat it as a Scopus Author ID
-  // and route to the dedicated scopus_id param (exact match) instead of q (substring).
-  const qIsScopusId = /^\d{8,}$/.test(qDebounced.trim());
-  const qForApi = qIsScopusId ? undefined : (qDebounced || undefined);
-  const effectiveScopusId = scopusIdFilter ?? (qIsScopusId ? qDebounced.trim() : undefined);
+  const qForApi = qDebounced || undefined;
+  const effectiveScopusId = scopusIdFilter;
 
   // ── Year: free-text, debounced live filter (same pattern as the search box) ──
   const [yearInput, setYearInput] = useState(saved?.yearInput ?? "");
@@ -324,9 +320,6 @@ export default function PublicationsPage() {
   const showLabel = locale === "vi" ? "Hiển thị:" : "Show:";
   const loadingLabel = locale === "vi" ? "Đang tải dữ liệu..." : "Loading...";
   const noDataLabel = locale === "vi" ? "Không tìm thấy công bố nào." : "No publications found.";
-  const noDataSubLabel = locale === "vi"
-    ? "Hãy thử từ khóa hoặc bộ lọc khác."
-    : "Try a different keyword or filter.";
   const resetLabel = locale === "vi" ? "Đặt lại" : "Reset";
   const viewDetailLabel = locale === "vi" ? "Chi tiết" : "Details";
   const subtitleText = locale === "vi"
@@ -450,8 +443,8 @@ export default function PublicationsPage() {
               onChange={(e) => setQ(e.target.value)}
               placeholder={
                 locale === "vi"
-                  ? "Tìm theo tiêu đề, EID, DOI, nguồn, tác giả, Scopus ID tác giả..."
-                  : "Search by title, EID, DOI, journal, author, author's Scopus ID..."
+                  ? "Tìm công bố, EID, DOI, năm, nguồn, loại tài liệu, giai đoạn, truy cập mở, tập..."
+                  : "Search publication, EID, DOI, year, source, document type, stage, open access, volume..."
               }
               className="h-control w-full rounded-[5px] border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#3A5FC3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
             />
@@ -585,7 +578,6 @@ export default function PublicationsPage() {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                       <span className="text-sm font-bold text-slate-700">{noDataLabel}</span>
-                      <span className="text-xs text-slate-400">{noDataSubLabel}</span>
                     </div>
                   </td>
                 </tr>

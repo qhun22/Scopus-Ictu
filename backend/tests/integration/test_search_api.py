@@ -209,7 +209,54 @@ def seeded(db_session: Session) -> None:
     db_session.commit()
 
 
-def test_search_is_public_for_guests_and_hides_the_lecturer_group(
+@pytest.mark.parametrize(
+    "query",
+    ["ngô hữu huy", "ngo huu huy", "huu huy", "huy, ngo huu", "huu"],
+)
+def test_search_scopus_author_matches_folded_name_tokens(
+    client: TestClient, authenticate, db_session: Session, query: str
+) -> None:
+    db_session.add(_scopus_author("57210434401", "Huy, Ngo Huu"))
+    db_session.commit()
+    authenticate("ADMIN")
+
+    response = client.get(SEARCH_URL, params={"q": query})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["scopus_authors"] == [
+        {"scopus_id": "57210434401", "preferred_name": "Huy, Ngo Huu"}
+    ]
+
+
+def test_search_scopus_author_keeps_id_matching(
+    client: TestClient, authenticate, db_session: Session
+) -> None:
+    db_session.add(_scopus_author("57210434401", "Huy, Ngo Huu"))
+    db_session.commit()
+    authenticate("ADMIN")
+
+    response = client.get(SEARCH_URL, params={"q": "57210434401"})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["scopus_authors"] == [
+        {"scopus_id": "57210434401", "preferred_name": "Huy, Ngo Huu"}
+    ]
+
+
+def test_search_scopus_author_does_not_match_missing_name_token(
+    client: TestClient, authenticate, db_session: Session
+) -> None:
+    db_session.add(_scopus_author("57210434401", "Huy, Ngo Huu"))
+    db_session.commit()
+    authenticate("ADMIN")
+
+    response = client.get(SEARCH_URL, params={"q": "ngo lan huy"})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["scopus_authors"] == []
+
+
+def test_search_is_public_for_guests_and_includes_the_lecturer_group(
     client: TestClient, authenticate, seeded
 ) -> None:
     authenticate("ADMIN")
@@ -218,11 +265,11 @@ def test_search_is_public_for_guests_and_hides_the_lecturer_group(
     response = client.get(SEARCH_URL, params={"q": "alpha"})
     assert response.status_code == 200
     body = response.json()
-    assert body["lecturers"] == []
+    assert body["lecturers"] == admin["lecturers"]
     assert body["publications"] == admin["publications"]
 
 
-def test_search_for_lecturer_hides_the_lecturer_group(client: TestClient, authenticate, seeded) -> None:
+def test_search_for_lecturer_includes_the_lecturer_group(client: TestClient, authenticate, seeded) -> None:
     authenticate("ADMIN")
     admin = client.get(SEARCH_URL, params={"q": "alpha"}).json()
     assert admin["lecturers"], "fixture must contain a matching lecturer"
@@ -230,7 +277,7 @@ def test_search_for_lecturer_hides_the_lecturer_group(client: TestClient, authen
     response = client.get(SEARCH_URL, params={"q": "alpha"})
     assert response.status_code == 200
     body = response.json()
-    assert body["lecturers"] == []
+    assert body["lecturers"] == admin["lecturers"]
     assert body["publications"] == admin["publications"]
     assert body["scopus_authors"] == admin["scopus_authors"]
 

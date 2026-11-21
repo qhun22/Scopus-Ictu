@@ -21,6 +21,7 @@ from app.core.exceptions import APIError
 from app.core.security import password_hasher
 from app.models.governance import User
 from app.models.master_lecturer import Lecturer
+from app.services.lecturer_merge import merge_lecturer_profiles, merged_into_by_lecturer
 from app.services.text_folding import fold_text, folded
 from app.schemas.lecturer import (
     LecturerAccount,
@@ -31,6 +32,8 @@ from app.schemas.lecturer import (
     LecturerImportResponse,
     LecturerListItem,
     LecturerListResponse,
+    LecturerMergeRequest,
+    LecturerMergeResponse,
     LecturerPreviewResponse,
     LecturerResponse,
     LecturerStats,
@@ -42,7 +45,13 @@ from app.services.lecturer_dataset import (
     LecturerImportService,
     LecturerPreviewService,
 )
-from app.services.lecturer_dataset.exporter import ICTU_SOURCE_SYSTEM, build_lecturer_export
+from app.models.master_lecturer import LecturerSourceSnapshot
+from app.services.lecturer_dataset.exporter import (
+    ICTU_SOURCE_SYSTEM,
+    MANUAL_SOURCE_PREFIX,
+    build_lecturer_export,
+    build_manual_source_snapshot,
+)
 from app.services.lecturer_dataset.parser import (
     DatasetValidationError,
     MAX_FILE_BYTES as LECTURER_IMPORT_MAX_BYTES,
@@ -218,6 +227,13 @@ def _get_lecturer_stats(db: Session) -> LecturerStats:
     # a legitimate-looking zero: the outer endpoint handler will report a
     # database failure instead of publishing incorrect statistics.
     warning_count = len(_get_duplicate_lecturer_ids(db))
+    manually_added = db.scalar(
+        select(func.count(func.distinct(LecturerSourceSnapshot.lecturer_id))).where(
+            LecturerSourceSnapshot.raw_payload["source_id"].astext.like(
+                f"{MANUAL_SOURCE_PREFIX}%"
+            )
+        )
+    ) or 0
 
     return LecturerStats(
         total_lecturers=total_lecturers,
@@ -225,6 +241,7 @@ def _get_lecturer_stats(db: Session) -> LecturerStats:
         account_not_linked=account_not_linked,
         account_locked=linked_locked,
         warning_count=warning_count,
+        manually_added=manually_added,
     )
 
 
@@ -417,6 +434,26 @@ def list_lecturers(
                     if u.lecturer_id:
                         user_map[u.lecturer_id] = u
 
+        inactive_ids = [row.id for row in rows if not row.is_active]
+        # Mock-session fixtures cannot run the audit query; there is nothing to look up for them.
+        merged_targets = (
+            merged_into_by_lecturer(db, inactive_ids)
+            if inactive_ids and isinstance(db, Session)
+            else {}
+        )
+        manual_ids: set[uuid.UUID] = set()
+        if rows and isinstance(db, Session):
+            manual_ids = set(
+                db.scalars(
+                    select(LecturerSourceSnapshot.lecturer_id).where(
+                        LecturerSourceSnapshot.lecturer_id.in_([row.id for row in rows]),
+                        LecturerSourceSnapshot.raw_payload["source_id"].astext.like(
+                            f"{MANUAL_SOURCE_PREFIX}%"
+                        ),
+                    )
+                )
+            )
+
         items = []
         for row in rows:
             linked_user = user_map.get(row.id)
@@ -435,8 +472,10 @@ def list_lecturers(
                 else None
             )
             is_dup = row.id in dup_ids
+            merged_into = merged_targets.get(row.id) or {}
             items.append(
                 LecturerListItem(
+                    manually_added=row.id in manual_ids,
                     id=row.id,
                     full_name=row.full_name,
                     full_name_normalized=row.full_name_normalized,
@@ -457,6 +496,9 @@ def list_lecturers(
                     has_user_account=linked_user is not None,
                     has_warning=is_dup,
                     warning_reason=warning_reasons.get(row.id),
+                    merged_into_id=merged_into.get("id"),
+                    merged_into_name=merged_into.get("name"),
+                    merged_into_email=merged_into.get("email"),
                     account=account_info,
                     version=row.version,
                     created_at=row.created_at.isoformat() if hasattr(row.created_at, "isoformat") else (str(row.created_at) if row.created_at else None),
@@ -599,6 +641,10 @@ def create_lecturer(
                 has_password=True,
             ))
         from app.models.governance import AuditEvent
+
+        # Provenance record so the lecturer export/import round-trip keeps this
+        # hand-added profile (the exporter only emits lecturers that have a source id).
+        db.add(build_manual_source_snapshot(lecturer))
 
         # Audit trail: who created which lecturer profile (+ login account, when
         # granted immediately — never the password itself).
@@ -783,6 +829,8 @@ def update_lecturer(
             after_state=after_dict,
         ))
 
+        # rollback() reloads the row, so keep the ORCID being saved for the collision check below.
+        attempted_orcid = lecturer.orcid
         try:
             db.commit()
         except StaleDataError as exc:
@@ -806,6 +854,26 @@ def update_lecturer(
                     detail="Mã cán bộ đã được sử dụng bởi hồ sơ giảng viên khác.",
                     code="STAFF_CODE_ALREADY_EXISTS",
                     data={"staff_code": lecturer.staff_code},
+                ) from exc
+            # An ORCID belongs to one person: a collision usually means the same lecturer was
+            # imported twice under two emails, so name the other profile to make that obvious.
+            other = (
+                db.query(Lecturer)
+                .filter(Lecturer.orcid == attempted_orcid, Lecturer.id != lecturer.id)
+                .first()
+                if attempted_orcid is not None
+                else None
+            )
+            if other is not None:
+                raise APIError(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"ORCID này đã thuộc hồ sơ \"{other.full_name}\" "
+                        f"({other.email or 'không có email'}). "
+                        "Có thể đây là cùng một người nhập hai lần với hai email khác nhau."
+                    ),
+                    code="ORCID_ALREADY_EXISTS",
+                    data={"orcid": attempted_orcid, "other_lecturer_id": str(other.id)},
                 ) from exc
             raise APIError(
                 status_code=status.HTTP_409_CONFLICT,
@@ -889,6 +957,40 @@ def update_lecturer(
 
 router.put("/{lecturer_id}", response_model=UserAdminResponse)(update_lecturer)
 router.patch("/{lecturer_id}", response_model=UserAdminResponse)(update_lecturer)
+
+
+@router.post("/{lecturer_id}/merge", response_model=LecturerMergeResponse)
+def merge_lecturer(
+    lecturer_id: uuid.UUID,
+    payload: LecturerMergeRequest,
+    current_user: Annotated[User, Depends(require_role("ADMIN"))],
+    db: Annotated[Session, Depends(get_session)],
+) -> LecturerMergeResponse:
+    """Merge a duplicate profile (this one) into the kept profile with ``primary_email``."""
+    try:
+        result = merge_lecturer_profiles(
+            db,
+            duplicate_id=lecturer_id,
+            primary_email=payload.primary_email,
+            reason=payload.reason,
+            admin=current_user,
+            expected_version=payload.version,
+        )
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise APIError(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Không thể gộp hồ sơ giảng viên.",
+            code="DATABASE_UNAVAILABLE",
+        ) from exc
+    return LecturerMergeResponse(
+        duplicate_id=result.duplicate_id,
+        primary_id=result.primary_id,
+        primary_name=result.primary_name,
+        primary_email=result.primary_email,
+        rejected_candidates=result.rejected_candidates,
+        orcid_moved=result.orcid_moved,
+    )
 
 
 @router.delete("/{lecturer_id}", response_model=LecturerDeleteResponse)

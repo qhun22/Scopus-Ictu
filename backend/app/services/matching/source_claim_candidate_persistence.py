@@ -146,7 +146,9 @@ class SourceClaimCandidateWriter:
                 })
         lecturers = [bridge.LecturerRef(
             r.id, r.repository_profile_url, r.email, r.orcid,
-        ) for r in self.session.scalars(select(Lecturer).order_by(Lecturer.id))]
+        ) for r in self.session.scalars(
+            select(Lecturer).where(Lecturer.is_active.is_(True)).order_by(Lecturer.id)
+        )]
         authors = [bridge.ScopusAuthorRef(r.id, r.scopus_id)
                    for r in self.session.scalars(select(ScopusAuthor).order_by(ScopusAuthor.id))]
         roots = {(r.lecturer_id, r.scopus_author_id): r for r in self.session.scalars(

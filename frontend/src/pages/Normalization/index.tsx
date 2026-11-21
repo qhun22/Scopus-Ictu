@@ -12,6 +12,7 @@ import {
 import { ApiError } from "../../api/client";
 import { useI18n } from "../../i18n";
 import { buttonClass } from "../../components/ui/Button";
+import PageNumberInput from "../../components/ui/PageNumberInput";
 import { useToast } from "../../contexts/ToastContext";
 import ModalPortal from "../../components/common/ModalPortal";
 import ConfirmModal from "../../components/common/ConfirmModal";
@@ -472,13 +473,8 @@ export default function NormalizationPage() {
                             </div>
                             <span className="text-sm font-bold text-slate-700">
                               {pendingImports.length === 0
-                                ? (locale === "vi" ? "Không có đợt nhập nào chờ xử lý" : "No pending imports awaiting normalization")
+                                ? t.common.noData
                                 : (locale === "vi" ? "Không tìm thấy đợt nào khớp" : "No matching imports found")}
-                            </span>
-                            <span className="text-xs text-slate-400">
-                              {pendingImports.length === 0
-                                ? (locale === "vi" ? "Tất cả các đợt nhập Scopus đã được chuẩn hóa hoặc xử lý hoàn tất." : "All Scopus imports have been normalized or processed.")
-                                : (locale === "vi" ? "Thử từ khóa khác." : "Try a different search term.")}
                             </span>
                           </div>
                         </td>
@@ -596,7 +592,7 @@ export default function NormalizationPage() {
                     <select
                       value={pendingPageSize}
                       onChange={(e) => handlePendingPageSizeChange(Number(e.target.value))}
-                      className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-xs font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
+                      className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
                     >
                       <option value={10}>10 / {locale === "vi" ? "trang" : "page"}</option>
                       <option value={30}>30 / {locale === "vi" ? "trang" : "page"}</option>
@@ -616,17 +612,12 @@ export default function NormalizationPage() {
                     {t.imports.previousPage}
                   </button>
                   <span className="text-slate-400 px-0.5">{t.imports.page}</span>
-                  <input
-                    type="number"
-                    aria-label={locale === "vi" ? "Đến trang" : "Go to page"}
-                    min={1}
-                    max={pendingTotalPages}
+                  <PageNumberInput
                     value={currentPendingPage}
-                    onChange={(e) => {
-                      const val = Math.max(1, Math.min(pendingTotalPages, parseInt(e.target.value, 10) || 1));
-                      handlePendingPageChange(val);
-                    }}
+                    max={pendingTotalPages}
+                    ariaLabel={locale === "vi" ? "Đến trang" : "Go to page"}
                     className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    onChange={handlePendingPageChange}
                   />
                   <span className="text-slate-400">/ <strong className="text-slate-600">{pendingTotalPages}</strong></span>
                   <button
@@ -739,9 +730,6 @@ export default function NormalizationPage() {
                               </svg>
                             </div>
                             <span className="text-sm font-bold text-slate-700">{t.common.noData}</span>
-                            <span className="text-xs text-slate-400">
-                              {locale === "vi" ? "Chưa có đợt nhập nào được chuẩn hóa." : "No normalized imports yet."}
-                            </span>
                           </div>
                         </td>
                       </tr>
@@ -846,7 +834,7 @@ export default function NormalizationPage() {
                         setHistoryPageSize(Number(e.target.value));
                         setHistoryPage(1);
                       }}
-                      className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-xs font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
+                      className="h-7 rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
                     >
                       <option value={10}>10 / {locale === "vi" ? "trang" : "page"}</option>
                       <option value={30}>30 / {locale === "vi" ? "trang" : "page"}</option>
@@ -866,17 +854,12 @@ export default function NormalizationPage() {
                     {locale === "vi" ? "Trang trước" : "Previous"}
                   </button>
                   <span className="text-slate-400 px-0.5">{locale === "vi" ? "Trang" : "Page"}</span>
-                  <input
-                    type="number"
-                    aria-label={locale === "vi" ? "Đến trang" : "Go to page"}
-                    min={1}
-                    max={historyTotalPages}
+                  <PageNumberInput
                     value={currentHistoryPage}
-                    onChange={(e) => {
-                      const val = Math.max(1, Math.min(historyTotalPages, parseInt(e.target.value, 10) || 1));
-                      setHistoryPage(val);
-                    }}
+                    max={historyTotalPages}
+                    ariaLabel={locale === "vi" ? "Đến trang" : "Go to page"}
                     className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-[11px] font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    onChange={setHistoryPage}
                   />
                   <span className="text-slate-400">/ <strong className="text-slate-600">{historyTotalPages}</strong></span>
                   <button

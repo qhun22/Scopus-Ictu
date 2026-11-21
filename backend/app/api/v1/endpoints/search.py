@@ -34,11 +34,12 @@ def global_search_endpoint(
     q: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> SearchResponse:
-    """Search lecturers, publications, and Scopus authors by literal substring.
+    """Search lecturers, publications, and Scopus authors by keyword.
 
     ``q`` is trimmed before semantic validation. Surrounding whitespace is
     stripped so a padded-but-valid query is never rejected for raw length, and
     a blank or single-character term rejects with 422 after trimming.
+    Scopus author names are matched by folded tokens regardless of word order.
     LIKE control characters (``%``, ``_``, ``\\``) are matched literally.
     """
 
@@ -65,6 +66,4 @@ def global_search_endpoint(
             code="DATABASE_UNAVAILABLE",
         ) from exc
 
-    if reader is None or reader.role == "LECTURER":
-        return result.model_copy(update={"lecturers": []})
     return result

@@ -80,6 +80,25 @@ class Settings(BaseSettings):
     )
 
     # ------------------------------------------------------------------
+    # Chatbot (LLM + RAG + read-only tools). Optional: "none" (default) turns the
+    # feature off; "claude" / "gemini" call that provider's API with CHATBOT_API_KEY
+    # (server side only, never sent to the browser); "mock" is a rule-based stand-in
+    # for local development and tests that needs no key.
+    # ------------------------------------------------------------------
+    chatbot_provider: str = Field("none", validation_alias="CHATBOT_PROVIDER")
+    chatbot_api_key: str | None = Field(None, validation_alias="CHATBOT_API_KEY")
+    chatbot_model: str | None = Field(None, validation_alias="CHATBOT_MODEL")
+    # With a real LLM provider: answer questions the rules are certain about (counts, "who am
+    # I", a publication by EID, my own publications) locally and call the LLM only for the rest.
+    chatbot_local_first: bool = Field(True, validation_alias="CHATBOT_LOCAL_FIRST")
+    # Cost guard: at most this many questions per day may reach the LLM API (whole server).
+    # Past the limit the chatbot keeps answering with the local rules only. 0 = no LLM at all.
+    chatbot_daily_llm_limit: int = Field(200, ge=0, validation_alias="CHATBOT_DAILY_LLM_LIMIT")
+    chatbot_requests_per_minute: int = Field(
+        12, ge=1, le=600, validation_alias="CHATBOT_REQUESTS_PER_MINUTE"
+    )
+
+    # ------------------------------------------------------------------
     # Offline file paths (never HTTP URLs).
     # ------------------------------------------------------------------
     dspace_snapshot_path: str = Field(
