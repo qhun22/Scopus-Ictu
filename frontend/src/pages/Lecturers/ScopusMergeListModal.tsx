@@ -81,7 +81,7 @@ export default function ScopusMergeListModal({ locale, onClose }: { locale: stri
             {(["list", "compare"] as const).map((k) => (
               <button key={k} type="button" onClick={() => setTab(k)}
                 className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold cursor-pointer ${tab === k ? "border-[#3A5FC3] text-[#3A5FC3]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
-                {k === "list" ? (vi ? "Danh sách của hệ thống" : "System list") : (vi ? "Đối chiếu danh sách của thầy" : "Compare a list")}
+                {k === "list" ? (vi ? "Danh sách của hệ thống" : "System list") : (vi ? "Đối chiếu danh sách bên ngoài" : "Compare an external list")}
               </button>
             ))}
           </div>

@@ -1,6 +1,6 @@
 """List of lecturers with several approved Scopus author IDs, to ask Scopus to merge them.
 
-The lecturer (GVHD) sends Scopus one line per person, e.g.
+A merge request to Scopus is one line per person, e.g.
 ``Đặng Quang Á 36852696600 (5) 55331947800 (2)``: the ID with the most publications is the one
 to keep and is written first. This module only reads; it never merges or changes any link.
 """
@@ -154,7 +154,7 @@ def to_csv(rows: list[MergeRow]) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# Compare a list sent by the lecturer (GVHD) with what the system knows.
+# Compare an external list (e.g. the university's merge guide table) with what the system knows.
 # Read-only: nothing is linked, merged or changed.
 # ---------------------------------------------------------------------------
 
@@ -163,6 +163,7 @@ _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _TITLE_RE = re.compile(r"^(?:(?:GS|PGS|TS|ThS|TSKH|KS|CN|ĐH)\.\s*)+", re.IGNORECASE)
 _NON_LETTER_RE = re.compile(r"[\d\s().,;#|\t-]")
 MAX_COMPARE_TEXT = 200_000
+SYSTEM_ONLY_VERDICT = "Hệ thống phát hiện thêm (danh sách chưa có)"
 
 
 @dataclass
@@ -336,11 +337,25 @@ def compare_list(db: Session, text: str) -> dict:
             else:
                 verdict = "Không có trong dữ liệu đã nhập"
             result_lookups.append({"name": e.raw_name, **v, "verdict": verdict})
+    # Lecturers the system knows have 2+ approved IDs but the list does not mention at all:
+    # new merge requests (Scopus keeps creating IDs, e.g. from new conference papers).
+    listed = {lec.id for _e, lec, _how, _ours in people if lec is not None}
+    system_only = [{
+        "lecturer": {"id": str(r.lecturer_id), "full_name": r.full_name, "email": r.email,
+                     "faculty": r.faculty},
+        "ids": [{"scopus_id": i.scopus_id, "publication_count": i.publication_count}
+                for i in r.ids],
+        "keep_scopus_id": r.keep_scopus_id,
+        "chosen_primary_scopus_id": r.chosen_primary_scopus_id,
+        "line": r.line, "note": r.note, "verdict": SYSTEM_ONLY_VERDICT,
+    } for r in build_merge_list(db) if r.lecturer_id not in listed]
     count: dict[str, int] = defaultdict(int)
-    for item in [*result_people, *result_lookups]:
+    for item in [*result_people, *result_lookups, *system_only]:
         count[item["verdict"]] += 1
     return {
-        "people": result_people, "scopus_ids": result_lookups,
+        "people": result_people, "scopus_ids": result_lookups, "system_only": system_only,
         "summary": dict(count), "parsed_lines": len(entries),
-        "text": "".join(p["line"] + "\n" for p in result_people if p["lecturer"]),
+        # Enriched list to send back: listed people (with the extra IDs found) + new ones.
+        "text": "".join(p["line"] + "\n" for p in result_people if p["lecturer"])
+        + "".join(x["line"] + "\n" for x in system_only),
     }

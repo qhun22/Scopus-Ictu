@@ -273,6 +273,16 @@ export interface MergeComparePerson {
 export interface MergeCompareResult {
   people: MergeComparePerson[];
   scopus_ids: (MergeIdView & { name: string; verdict: string })[];
+  /** Lecturers with 2+ approved IDs that the pasted list does not mention (new merge requests). */
+  system_only: {
+    lecturer: { id: string; full_name: string; email: string | null; faculty: string | null };
+    ids: { scopus_id: string; publication_count: number }[];
+    keep_scopus_id: string;
+    chosen_primary_scopus_id: string | null;
+    line: string;
+    note: string;
+    verdict: string;
+  }[];
   summary: Record<string, number>;
   parsed_lines: number;
   /** Enriched merge lines (system + list), ready to send back. */

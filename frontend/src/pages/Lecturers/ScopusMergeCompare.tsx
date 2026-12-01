@@ -23,7 +23,7 @@ function idText(v: MergeIdView, vi: boolean): string {
   return `${v.scopus_id} (${v.publication_count})${v.preferred_name ? ` ${v.preferred_name}` : ""} - ${who}`;
 }
 
-/** Paste the lecturer's (GVHD) list and see what the system confirms or adds. Read-only. */
+/** Paste an external list of lecturers and Scopus IDs; see what the system confirms or adds. Read-only. */
 export default function ScopusMergeCompare({ locale }: { locale: string }) {
   const vi = locale === "vi";
   const toast = useToast();
@@ -60,8 +60,8 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
     <div className="space-y-4">
       <p className="text-slate-600">
         {vi
-          ? "Dán danh sách thầy gửi (dạng \"Tên ID (số bài) ID (số bài)\", bảng copy từ trang Hướng dẫn gộp tài khoản Scopus, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
-          : "Paste the list (\"Name ID (papers) ...\", a table copied from the merge guide page, or \"Scopus name  ID  papers\" rows) or pick a .txt/.csv file. Compare only; nothing is changed."}
+          ? "Dán danh sách giảng viên và Scopus ID cần đối chiếu (dạng \"Tên ID (số bài) ID (số bài)\", bảng copy từ trang Hướng dẫn gộp tài khoản Scopus của nhà trường, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
+          : "Paste the list (\"Name ID (papers) ...\", a table copied from the university's Scopus merge guide page, or \"Scopus name  ID  papers\" rows) or pick a .txt/.csv file. Compare only; nothing is changed."}
       </p>
       <textarea
         value={text}
@@ -80,7 +80,7 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
         </button>
         {result && (
           <button type="button" className={buttonClass("secondary", "md")} onClick={copyEnriched}>
-            {vi ? "Sao chép danh sách đã bổ sung" : "Copy enriched list"}
+            {vi ? "Sao chép danh sách đầy đủ (đã bổ sung)" : "Copy full enriched list"}
           </button>
         )}
       </div>
@@ -130,6 +130,47 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {result.system_only.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-bold text-[#3A5FC3]">
+                {vi
+                  ? `Hệ thống phát hiện thêm: ${result.system_only.length} giảng viên có từ 2 Scopus ID mà danh sách chưa có`
+                  : `Found by the system: ${result.system_only.length} lecturers with 2+ Scopus IDs not in the list`}
+              </h4>
+              <div className="overflow-x-auto rounded-[5px] border border-[#3A5FC3]/30">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#3A5FC3]/5 text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">#</th>
+                      <th className="px-3 py-2 font-semibold">{vi ? "Giảng viên" : "Lecturer"}</th>
+                      <th className="px-3 py-2 font-semibold">{vi ? "Các Scopus ID (số bài)" : "Scopus IDs (papers)"}</th>
+                      <th className="px-3 py-2 font-semibold">{vi ? "Ghi chú" : "Note"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.system_only.map((x, n) => (
+                      <tr key={x.lecturer.id} className="border-t border-slate-100 align-top">
+                        <td className="px-3 py-2 text-slate-500">{n + 1}</td>
+                        <td className="px-3 py-2">
+                          <div className="font-semibold text-slate-800">{x.lecturer.full_name}</div>
+                          <div className="text-xs text-slate-500">{x.lecturer.email ?? "-"}</div>
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs">
+                          {x.ids.map((i, k) => (
+                            <span key={i.scopus_id} className={`mr-2 inline-block ${k === 0 ? "font-bold text-emerald-700" : "text-slate-700"}`}>
+                              {i.scopus_id} ({i.publication_count})
+                            </span>
+                          ))}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-amber-700">{x.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
