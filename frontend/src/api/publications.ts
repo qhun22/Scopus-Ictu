@@ -179,3 +179,48 @@ export function getNormalizationCompare(eid: string, options: ApiRequestOptions 
     options,
   );
 }
+
+export interface PublicationSourceVersions {
+  eid: string;
+  canonical_updated_at: string;
+  comparison_available: boolean;
+  versions: Array<{
+    raw_id: string; import_id: string; file_name: string; file_sha256: string;
+    imported_at: string; row_number: number; row_hash: string; linked_at: string;
+    outcome: string; changed_fields: string[];
+  }>;
+  comparison: null | {
+    before_raw_id: string; after_raw_id: string; same_import: boolean; outcome: string;
+    changed_fields: string[]; author_list_changed: boolean;
+    fields: Array<{
+      field: string; before: string | null; after: string | null; canonical: string | null;
+      canonical_supported: boolean; before_present: boolean; after_present: boolean; status: string;
+    }>;
+  };
+}
+
+export interface ImportPublicationChanges {
+  import_id: string; available: boolean; complete: boolean; total: number;
+  offset: number; limit: number; counts: Record<string, number>;
+  items: Array<{ raw_record_id: string; row_number: number; eid: string | null;
+    outcome: string; changed_fields: string[]; intra_duplicate: boolean }>;
+}
+
+export function getImportPublicationChanges(
+  importId: string, offset: number, options: ApiRequestOptions = {},
+): Promise<ImportPublicationChanges> {
+  return apiGet<ImportPublicationChanges>(
+    "/api/v1/imports/" + encodeURIComponent(importId) + "/publication-changes?offset=" + offset,
+    options,
+  );
+}
+
+export function getPublicationSourceVersions(
+  eid: string, pair?: { before_raw_id: string; after_raw_id: string },
+  options: ApiRequestOptions = {},
+): Promise<PublicationSourceVersions> {
+  const query = pair ? "?" + new URLSearchParams(pair) : "";
+  return apiGet<PublicationSourceVersions>(
+    "/api/v1/publications/" + encodeURIComponent(eid) + "/source-versions" + query, options,
+  );
+}

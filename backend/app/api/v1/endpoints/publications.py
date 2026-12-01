@@ -27,6 +27,7 @@ from app.schemas.publication_export import (
     PublicationExportDataset,
     PublicationExportResponse,
 )
+from app.schemas.publication_source_versions import PublicationSourceVersions
 from app.services import normalization_compare
 from app.services.affiliation_export import GAP_REASONS
 from app.services.affiliation_gaps import gaps_csv, list_gaps
@@ -36,6 +37,7 @@ from app.services.publication_queries import (
     get_publication_filter_options,
     list_publications,
 )
+from app.services.publication_source_versions import build_source_versions
 
 router = APIRouter()
 # Guests and authenticated users may read the public list/detail. Export stays
@@ -405,7 +407,8 @@ def normalization_compare_endpoint(
     return NormalizationCompareResponse(
         eid=result.eid,
         sources=[
-            NormalizationCompareSource(file_name=s.file_name, row_number=s.row_number, row_hash=s.row_hash)
+            NormalizationCompareSource(
+                file_name=s.file_name, row_number=s.row_number, row_hash=s.row_hash)
             for s in result.sources
         ],
         fields=[
@@ -415,6 +418,22 @@ def normalization_compare_endpoint(
             for f in result.fields
         ],
     )
+
+
+@router.get("/{eid}/source-versions", response_model=PublicationSourceVersions)
+def publication_source_versions_endpoint(
+    eid: str, _admin: PublicationAdmin, db: DatabaseSession,
+    before_raw_id: uuid.UUID | None = None, after_raw_id: uuid.UUID | None = None,
+) -> PublicationSourceVersions:
+    """Compare immutable raw rows (ADMIN), without applying changes to canonical data."""
+    try:
+        result = build_source_versions(db, eid, before_raw_id, after_raw_id)
+    except SQLAlchemyError as exc:
+        raise _database_unavailable(exc) from exc
+    if result is None:
+        raise APIError(status_code=404, code="PUBLICATION_NOT_FOUND",
+                       detail="Không tìm thấy công bố.")
+    return PublicationSourceVersions.model_validate(result)
 
 
 @router.get("/{eid}", response_model=PublicationDetailResponse)

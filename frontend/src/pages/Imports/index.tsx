@@ -23,6 +23,7 @@ import { ApiError } from "../../api/client";
 import { cancelLecturerDatasetImport, importLecturerDataset, type ScopusImportItem } from "../../api/lecturerImport";
 import { applyReviewedScopusImport, getPendingScopusImportReview, type ScopusImportFailure } from "../../api/lecturerScopusImport";
 import ScopusImportReview from "../../components/lecturers/ScopusImportReview";
+import ImportPublicationChanges from "./ImportPublicationChanges";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import ModalPortal from "../../components/common/ModalPortal";
 import LecturerDatasetImportCard, {
@@ -2166,6 +2167,7 @@ export default function ImportsPage() {
                       </section>
                     )}
 
+                    {detail.normalization && <ImportPublicationChanges key={detail.id} importId={detail.id} />}
                     {/* SECTION: KẾT QUẢ CHUẨN HÓA TÁC GIẢ (admin full visibility) */}
                     {detail.normalization_summary?.authors && (
                       <section className="rounded-[5px] border border-slate-200/80 bg-white p-5 shadow-xs">

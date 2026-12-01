@@ -41,6 +41,7 @@ from app.services.author_affiliation import (
     parse_scopus_author_slots,
     unresolved_no_work,
 )
+from app.services.lecturer_dataset.known_publication_ingestion import normalize_doi_n0
 from app.services.matching.candidate_persistence import canonical_json
 
 SOURCES = ("openalex", "crossref")
@@ -67,7 +68,7 @@ def sha256_file(path: Path) -> str:
 
 
 def _norm_doi(value: str | None) -> str | None:
-    return value.strip().lower() if value and value.strip() else None
+    return normalize_doi_n0(value)
 
 
 def _jsonl(path: Path) -> Iterator[dict]:
@@ -226,12 +227,12 @@ def build_inputs(
     works: dict[str, dict[str, dict]] = {s: {} for s in SOURCES}
     for rec in _jsonl(bundle_dir / "openalex_works.jsonl"):
         if rec.get("work"):
-            works["openalex"][rec["query_doi"]] = rec
+            works["openalex"][_norm_doi(rec["query_doi"])] = rec
     crossref_http: dict[str, int] = {}
     for rec in _jsonl(bundle_dir / "crossref_works.jsonl"):
-        crossref_http[rec["query_doi"]] = rec.get("http", 0)
+        crossref_http[_norm_doi(rec["query_doi"])] = rec.get("http", 0)
         if rec.get("work"):
-            works["crossref"][rec["query_doi"]] = rec
+            works["crossref"][_norm_doi(rec["query_doi"])] = rec
     orcid_records = json.loads((bundle_dir / "orcid_external_ids.json").read_text(encoding="utf-8"))
     bridge = {
         o: ids

@@ -1,6 +1,31 @@
 import { TranslationSchema } from "../types";
 
 export const vi: TranslationSchema = {
+  publicationSourceHistory: {
+    importResults: 'Kết quả chuẩn hóa theo dòng nguồn',
+    importResultsHint: 'Kết quả của lần chuẩn hóa gần nhất, chỉ gồm các dòng nguồn hợp lệ. Số liệu đếm theo dòng, có thể có EID trùng. Nhãn metadata phản ánh so sánh với canonical; mở công bố để so hai phiên bản nguồn và danh sách tác giả.',
+    noLedger: 'Đợt nhập cũ chưa lưu kết quả chi tiết theo dòng. Không suy đoán nhãn công bố mới; có thể mở công bố để xem provenance và so sánh nguồn.',
+    partial: 'Chuẩn hóa chưa hoàn tất; kết quả theo dòng hiện chỉ là một phần.',
+    publication: 'Công bố / lịch sử nguồn', fieldsChanged: 'Trường metadata khác canonical',
+    duplicate: 'Dòng trùng EID', previous: 'Trước', next: 'Tiếp',
+    title: 'Lịch sử nguồn và thay đổi metadata',
+    description: 'Chọn hai bản ghi CSV để xem khác biệt giữa các lần nhập. Cột canonical là dữ liệu đang lưu, không phải một phiên bản nguồn.',
+    retention: 'So sánh chỉ đọc, không áp dụng metadata hoặc danh sách tác giả mới. Công bố vắng trong file sau vẫn được giữ. Số công bố mới nằm trong kết quả chuẩn hóa từng đợt nhập.',
+    error: 'Không tải được lịch sử nguồn.', loading: 'Đang tải lịch sử nguồn...',
+    sources: 'Các bản ghi nguồn', row: 'dòng', importId: 'Đợt nhập', hash: 'SHA-256 dòng',
+    insufficient: 'Chưa đủ hai bản ghi nguồn có provenance để so sánh. Không suy đoán phiên bản cũ/mới từ canonical.',
+    before: 'Nguồn trước', after: 'Nguồn sau', choose: 'Chọn bản ghi nguồn', compare: 'So sánh nguồn',
+    choosePair: 'Hãy chọn hai nguồn khác nhau rồi so sánh. Các dòng trùng hoặc thời điểm nhập không xác định thứ tự cần được chọn rõ ràng.',
+    sameImport: 'Hai dòng thuộc cùng một đợt nhập, không đại diện cho hai snapshot CSV khác nhau.',
+    authorWarning: 'Danh sách hoặc thứ tự tác giả trong nguồn đã thay đổi. Cần rà soát từng vị trí; so sánh này không thay đổi quan hệ tác giả đã lưu hoặc quyết định xác minh.',
+    normalizedHint: 'Khác biểu diễn DOI, khoảng trắng hoặc số được chuẩn hóa hiển thị riêng với thay đổi nội dung. Nhãn lịch sử so với bản ghi nguồn liền trước, không phải tổng số thay đổi của cả file.',
+    field: 'Trường', beforeValue: 'Giá trị nguồn trước', afterValue: 'Giá trị nguồn sau',
+    canonical: 'Canonical hiện tại', status: 'Kết quả', empty: 'Ô trống', absent: 'Không có cột',
+    notCanonical: 'Không lưu ở metadata canonical',
+    outcomes: { NEW: 'Công bố mới', INVALID_EID: 'EID không hợp lệ', NORMALIZATION_ERROR: 'Lỗi chuẩn hóa', BASELINE_SOURCE: 'Nguồn gốc đầu tiên còn được truy vết', EXISTING_UNCHANGED: 'Không đổi nội dung', EXISTING_METADATA_CHANGED: 'Metadata thay đổi' },
+    statuses: { SAME: 'Giữ nguyên', MISSING: 'Chưa có dữ liệu', CLEANED: 'Khác biểu diễn, cùng dạng chuẩn', ADDED: 'Mới có giá trị', REMOVED: 'Không còn giá trị', CHANGED: 'Thay đổi nội dung' },
+    fields: { title: 'Tên công bố', doi: 'DOI', year: 'Năm', source_title: 'Nguồn xuất bản', document_type: 'Loại tài liệu', publication_stage: 'Giai đoạn xuất bản', cited_by_count: 'Số trích dẫn', volume: 'Tập', issue: 'Số', art_no: 'Mã bài', page_start: 'Trang đầu', page_end: 'Trang cuối', open_access_status: 'Truy cập mở', authors: 'Tác giả', author_full_names: 'Tên đầy đủ của tác giả', author_ids: 'Scopus Author IDs theo thứ tự', affiliations: 'Đơn vị trong CSV', authors_with_affiliations: 'Tác giả và đơn vị trong CSV' },
+  },
   scopusReconciliation: {
     instructions: 'Dán danh sách tham chiếu hoặc chọn TXT/CSV/TSV. Đối chiếu chỉ đọc; ID bổ sung đã duyệt khác với ứng viên chưa xác minh.',
     placeholder: 'Ví dụ tổng hợp:\nGiảng viên mẫu A sample@example.invalid 10000000001 (5) 10000000002 (2)',

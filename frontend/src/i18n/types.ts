@@ -1,6 +1,17 @@
 export type Locale = "vi" | "en";
 
 export interface TranslationSchema {
+  publicationSourceHistory: {
+    importResults: string; importResultsHint: string; noLedger: string; partial: string;
+    publication: string; fieldsChanged: string; duplicate: string; previous: string; next: string;
+    title: string; description: string; retention: string; error: string; loading: string;
+    sources: string; row: string; importId: string; hash: string; insufficient: string;
+    before: string; after: string; choose: string; compare: string; choosePair: string;
+    sameImport: string; authorWarning: string; normalizedHint: string; field: string;
+    beforeValue: string; afterValue: string; canonical: string; status: string;
+    empty: string; absent: string; notCanonical: string;
+    outcomes: Record<string, string>; statuses: Record<string, string>; fields: Record<string, string>;
+  };
   scopusReconciliation: {
     instructions: string; placeholder: string; chooseFile: string; compare: string; comparing: string;
     compareError: string; fileError: string; copyError: string; downloadInternal: string;

@@ -7,6 +7,7 @@ import { getPublicationByEid } from "../../api/publications";
 import { PublicationDetailResponse } from "../../types/publication";
 import { useAuth } from "../../contexts/AuthContext";
 import NormalizationCompareCard from "./NormalizationCompareCard";
+import PublicationSourceHistory from "./PublicationSourceHistory";
 import { useI18n } from "../../i18n";
 import { AffiliationSummaryBar, AuthorAffiliationCell } from "./AuthorAffiliations";
 import { EvidenceBasisCell, LinkStatusBadge, ReviewDecisionCell } from "./LinkEvidence";
@@ -354,6 +355,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
         )}
       </section>
 
+      {isAdmin && <PublicationSourceHistory eid={publication.eid} />}
       {user && <NormalizationCompareCard eid={publication.eid} locale={locale === "en" ? "en" : "vi"} />}
         </>
       )}
