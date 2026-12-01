@@ -46,11 +46,16 @@ def get_dashboard_summary(session: Session) -> DashboardSummaryResponse:
         select(func.count()).select_from(ScopusAuthor)
     ).scalar_one()
 
+    # Links count only for lecturers still in use, so this number matches the
+    # approved list on the review page (profiles no longer in use are hidden there).
     identity_rows = session.execute(
         select(
             LecturerScopusIdentity.status,
             func.count(LecturerScopusIdentity.id).label("cnt"),
-        ).group_by(LecturerScopusIdentity.status)
+        )
+        .join(Lecturer, Lecturer.id == LecturerScopusIdentity.lecturer_id)
+        .where(Lecturer.is_active.is_(True))
+        .group_by(LecturerScopusIdentity.status)
     ).all()
     identity_counts: dict = {s: 0 for s in _ALL_IDENTITY_STATUSES}
     for row in identity_rows:

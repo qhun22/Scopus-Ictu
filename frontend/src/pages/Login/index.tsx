@@ -1,4 +1,6 @@
+import { pickLang } from "../../utils/uiLocale";
 import React, { useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { getApiErrorCode, getApiErrorMessage } from "../../api/errors";
@@ -9,20 +11,55 @@ import PageLoadingBar from "../../components/PageLoadingBar";
 const LOGIN_TRANSITION_MS = 3500;
 const API_BASE_URL: string = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
-const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
-  denied: "Bạn đã hủy đăng nhập bằng Google.",
-  domain: "Chỉ tài khoản Google @ictu.edu.vn mới được phép đăng nhập.",
-  not_lecturer:
+const GOOGLE_ERROR_MESSAGES: Record<string, readonly [vi: string, en: string]> = {
+  denied: [
+    "Bạn đã hủy đăng nhập bằng Google.",
+    "You cancelled signing in with Google.",
+  ],
+  domain: [
+    "Chỉ tài khoản Google @ictu.edu.vn mới được phép đăng nhập.",
+    "Only @ictu.edu.vn Google accounts may sign in.",
+  ],
+  not_lecturer: [
     "Email này chưa có trong danh sách giảng viên của hệ thống. Vui lòng liên hệ quản trị viên.",
-  email_unverified: "Email Google chưa được xác minh.",
-  locked: "Tài khoản đang bị khóa. Vui lòng liên hệ quản trị viên.",
-  state: "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.",
-  token_exchange: "Không thể xác thực với Google. Vui lòng thử lại.",
-  userinfo: "Không lấy được thông tin tài khoản Google. Vui lòng thử lại.",
-  network: "Không thể kết nối tới Google. Vui lòng thử lại.",
-  database: "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
-  conflict: "Có xung đột khi tạo tài khoản. Vui lòng thử lại.",
-  missing_code: "Thiếu thông tin xác thực từ Google. Vui lòng thử lại.",
+    "This email is not in the system's lecturer list. Please contact an administrator.",
+  ],
+  email_unverified: [
+    "Email Google chưa được xác minh.",
+    "The Google email address is not verified.",
+  ],
+  locked: [
+    "Tài khoản đang bị khóa. Vui lòng liên hệ quản trị viên.",
+    "This account is locked. Please contact an administrator.",
+  ],
+  state: [
+    "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.",
+    "The Google sign-in session has expired. Please try again.",
+  ],
+  token_exchange: [
+    "Không thể xác thực với Google. Vui lòng thử lại.",
+    "Could not authenticate with Google. Please try again.",
+  ],
+  userinfo: [
+    "Không lấy được thông tin tài khoản Google. Vui lòng thử lại.",
+    "Could not read the Google account information. Please try again.",
+  ],
+  network: [
+    "Không thể kết nối tới Google. Vui lòng thử lại.",
+    "Cannot reach Google. Please try again.",
+  ],
+  database: [
+    "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+    "The server is having problems. Please try again later.",
+  ],
+  conflict: [
+    "Có xung đột khi tạo tài khoản. Vui lòng thử lại.",
+    "There was a conflict creating the account. Please try again.",
+  ],
+  missing_code: [
+    "Thiếu thông tin xác thực từ Google. Vui lòng thử lại.",
+    "Google did not return the sign-in details. Please try again.",
+  ],
 };
 
 export default function LoginPage() {
@@ -44,9 +81,12 @@ export default function LoginPage() {
   useEffect(() => {
     const googleError = searchParams.get("google_error");
     if (!googleError) return;
+    const known = GOOGLE_ERROR_MESSAGES[googleError];
     toast.error(
-      "Không thể đăng nhập bằng Google",
-      GOOGLE_ERROR_MESSAGES[googleError] ?? "Đăng nhập bằng Google thất bại. Vui lòng thử lại.",
+      pickLang("Không thể đăng nhập bằng Google", "Could not sign in with Google"),
+      known
+        ? pickLang(known[0], known[1])
+        : pickLang("Đăng nhập bằng Google thất bại. Vui lòng thử lại.", "Google sign-in failed. Please try again."),
     );
     const next = new URLSearchParams(searchParams);
     next.delete("google_error");
@@ -308,47 +348,15 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none"
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition-colors hover:text-slate-600 focus:outline-none"
                     aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    aria-pressed={showPassword}
+                    disabled={loading}
                   >
                     {showPassword ? (
-                      /* Eye Off Icon */
-                      <svg
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="1.8"
-                          d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"
-                        />
-                      </svg>
+                      <EyeOff className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                     ) : (
-                      /* Eye Icon */
-                      <svg
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="1.8"
-                          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                        />
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="1.8"
-                          d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                        />
-                      </svg>
+                      <Eye className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                     )}
                   </button>
                 </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigationType, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { getApiErrorMessage } from "../../api/errors";
@@ -15,6 +15,8 @@ import { useI18n } from "../../i18n";
 import { saveBlob } from "../../utils/saveBlob";
 import Button from "../../components/ui/Button";
 import PublicationDetailModal from "./PublicationDetailModal";
+import { getAppScrollTop, scrollAppTo } from "../../utils/appScroll";
+import { getSearch } from "../../api/search";
 
 const DEFAULT_PAGE_SIZE = 20;
 const FILTER_DELAY_MS = 350;
@@ -32,6 +34,7 @@ interface AppliedFilters {
 }
 
 interface SavedListState {
+  url: string;
   scrollTop: number;
   q: string;
   yearInput: string;
@@ -43,14 +46,12 @@ interface SavedListState {
 function readSavedListState(): SavedListState | null {
   try {
     const raw = sessionStorage.getItem(LIST_STATE_KEY);
-    return raw ? (JSON.parse(raw) as SavedListState) : null;
+    const saved = raw ? JSON.parse(raw) as SavedListState : null;
+    return saved?.url === window.location.pathname + window.location.search ? saved : null;
   } catch {
     return null;
   }
 }
-
-/** The app scrolls inside <main> (see AppLayout), never the window. */
-const scrollArea = () => document.querySelector("main");
 
 export default function PublicationsPage() {
   const navigationType = useNavigationType();
@@ -60,19 +61,39 @@ export default function PublicationsPage() {
   const [selectedEid, setSelectedEid] = useState<string | null>(null);
   const rawScopusId = searchParams.get("scopus_id") ?? "";
   const scopusIdFilter = /^\d{1,32}$/.test(rawScopusId) ? rawScopusId : undefined;
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { user: currentUser } = useAuth();
   const isAdmin = currentUser?.role === "ADMIN";
 
   // ── Data state ────────────────────────────────────────────────────────────
   const [items, setItems] = useState<PublicationListItem[]>([]);
   const [total, setTotal] = useState(0);
+  // Name of the author behind ?scopus_id=, looked up by that ID (never taken from the URL, so a
+  // crafted link cannot show a wrong name). Null while unknown: the chip then shows the ID only.
+  const [filterAuthorName, setFilterAuthorName] = useState<string | null>(null);
+  useEffect(() => {
+    setFilterAuthorName(null);
+    if (!scopusIdFilter) return;
+    const controller = new AbortController();
+    getSearch({ q: scopusIdFilter, limit: 5 }, { signal: controller.signal })
+      .then((res) => {
+        const author = res.scopus_authors.find((a) => a.scopus_id === scopusIdFilter);
+        const lecturer = res.lecturers.find((l) => (l.scopus_ids ?? []).includes(scopusIdFilter));
+        setFilterAuthorName(author?.preferred_name ?? lecturer?.full_name ?? null);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [scopusIdFilter]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
   // ── Search state (publication fields only; author lookup uses /search) ───
-  const [q, setQ] = useState(saved?.q ?? "");
-  const [qDebounced, setQDebounced] = useState(saved?.q ?? "");
+  // A `?q=` on arrival (e.g. from the Guest home search, which only searches
+  // publications) seeds the box once, exactly as if typed by hand — read
+  // only at mount, same precedent as `scopus_id` above.
+  const initialQ = saved?.q ?? searchParams.get("q") ?? "";
+  const [q, setQ] = useState(initialQ);
+  const [qDebounced, setQDebounced] = useState(initialQ);
   const qForApi = qDebounced || undefined;
   const effectiveScopusId = scopusIdFilter;
 
@@ -95,6 +116,19 @@ export default function PublicationsPage() {
   // ── Pagination state ─────────────────────────────────────────────────────
   const [page, setPage] = useState(saved?.page ?? 1);
   const [pageSize, setPageSize] = useState(saved?.pageSize ?? DEFAULT_PAGE_SIZE);
+  const [displayedPagination, setDisplayedPagination] = useState<{ page: number; pageSize: number } | null>(null);
+  const previousPaginationRef = useRef<typeof displayedPagination>(null);
+
+  // Scroll the app's content container only after the new page is rendered.
+  // The initial load is excluded so returning from a detail keeps its saved position.
+  useLayoutEffect(() => {
+    if (!displayedPagination) return;
+    const previous = previousPaginationRef.current;
+    previousPaginationRef.current = displayedPagination;
+    if (previous && (previous.page !== displayedPagination.page || previous.pageSize !== displayedPagination.pageSize)) {
+      scrollAppTo(0);
+    }
+  }, [displayedPagination]);
 
   // ── Error state ──────────────────────────────────────────────────────────
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +169,8 @@ export default function PublicationsPage() {
   const scrollRestoredRef = useRef(false);
   const saveListState = () => {
     const state: SavedListState = {
-      scrollTop: scrollArea()?.scrollTop ?? 0,
+      url: window.location.pathname + window.location.search,
+      scrollTop: getAppScrollTop(),
       q,
       yearInput,
       appliedFilters,
@@ -183,6 +218,7 @@ export default function PublicationsPage() {
 
         setItems(data.items);
         setTotal(data.total);
+        setDisplayedPagination({ page: currentPage, pageSize: currentPageSize });
       } catch (err) {
         // AbortError is silent — neither error nor state is updated.
         if ((err as Error).name === "AbortError") return;
@@ -211,9 +247,12 @@ export default function PublicationsPage() {
   useEffect(() => {
     if (loading || loadingMore || scrollRestoredRef.current) return;
     scrollRestoredRef.current = true;
-    try { sessionStorage.removeItem(LIST_STATE_KEY); } catch {}
+    // Retain a valid snapshot for repeated browser Forward/Back between list and detail.
+    if (!saved) {
+      try { sessionStorage.removeItem(LIST_STATE_KEY); } catch {}
+    }
     if (saved && saved.scrollTop > 0) {
-      scrollArea()?.scrollTo({ top: saved.scrollTop, behavior: "instant" });
+      scrollAppTo(saved.scrollTop);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, loadingMore]);
@@ -367,12 +406,12 @@ export default function PublicationsPage() {
   };
 
   return (
-    <div className="app-page-container space-y-4 sm:space-y-5">
+    <div className="publications-page app-page-container min-w-0 space-y-4 pb-24 sm:space-y-5 xl:pb-0">
       {/* ── Page Header ──────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">
-            Công bố khoa học
+      <div className="flex flex-col items-stretch justify-between gap-3 xl:flex-row xl:items-start">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold text-slate-800 sm:text-2xl">
+            {t.publicationMobile.title}
           </h1>
           <p className="mt-0.5 text-sm text-slate-500">{subtitleText}</p>
         </div>
@@ -406,31 +445,32 @@ export default function PublicationsPage() {
 
       {scopusIdFilter && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-[5px] border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"
+          className="rounded-[5px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
           data-testid="scopus-id-chip"
         >
           <span>
-            {locale === "vi" ? "Đang lọc theo tác giả Scopus ID " : "Filtered by Scopus Author ID "}
-            <b>{scopusIdFilter}</b>
+            {filterAuthorName ? (
+              <>
+                {locale === "vi" ? "Đang xem công bố của tác giả " : "Showing publications by "}
+                <b>{filterAuthorName}</b>
+                {` (Scopus ID ${scopusIdFilter})`}
+              </>
+            ) : (
+              <>
+                {locale === "vi" ? "Đang xem công bố của tác giả có Scopus ID " : "Showing publications by Scopus Author ID "}
+                <b>{scopusIdFilter}</b>
+              </>
+            )}
+            {!loading && (locale === "vi" ? ` - ${total} công bố` : ` - ${total} publications`)}
           </span>
-          <button
-            type="button"
-            className="rounded border border-sky-300 bg-white px-2 py-0.5 font-semibold text-sky-800 hover:bg-sky-100"
-            onClick={() => {
-              setSearchParams({}, { replace: true });
-              setPage(1);
-            }}
-          >
-            {locale === "vi" ? "Bỏ lọc" : "Clear"}
-          </button>
         </div>
       )}
 
       {/* ── Filter Bar: row 1 = search + reset, row 2 = filters + apply ───── */}
-      <div className="rounded-[5px] border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
+      <div className="pub-filters rounded-[5px] border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
         {/* Row 1: search + reset */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="relative min-w-0 flex-1">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -441,11 +481,7 @@ export default function PublicationsPage() {
               aria-label={locale === "vi" ? "Tìm kiếm công bố" : "Search publications"}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={
-                locale === "vi"
-                  ? "Tìm công bố, EID, DOI, năm, nguồn, loại tài liệu, giai đoạn, truy cập mở, tập..."
-                  : "Search publication, EID, DOI, year, source, document type, stage, open access, volume..."
-              }
+              placeholder={t.publicationMobile.searchPlaceholder}
               className="h-control w-full rounded-[5px] border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#3A5FC3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
             />
           </div>
@@ -453,17 +489,20 @@ export default function PublicationsPage() {
           <Button
             variant="secondary"
             onClick={handleClear}
+            aria-label={resetLabel}
+            title={resetLabel}
+            className="!h-10 !w-10 !min-w-0 !p-0 !text-[13px] sm:!h-9 sm:!w-auto sm:!px-4"
             disabled={!hasAnyInput}
           >
             <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            <span className="truncate">{resetLabel}</span>
+            <span className="hidden sm:inline">{resetLabel}</span>
           </Button>
         </div>
 
         {/* Row 2: filters — equal-width columns, apply live on change */}
-        <div className={`grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+        <div className={`grid min-w-0 grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 xl:grid-cols-3 ${isAdmin ? "xl:!grid-cols-5" : "xl:!grid-cols-4"}`}>
           {/* Year — free-text, filters live once a full 4-digit year is typed */}
           <input
             type="text"
@@ -538,14 +577,59 @@ export default function PublicationsPage() {
 
       {/* ── Table ───────────────────────────────────────────────────────── */}
       <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
-        <div className="relative overflow-x-auto">
+        <div className="relative xl:hidden" aria-busy={isFiltering}>
+          {error ? (
+            <div role="alert" className="space-y-3 p-5 text-center text-sm text-slate-600">
+              <p>{t.publicationMobile.loadError}</p>
+              <Button variant="secondary" onClick={() => { void fetchPublications(page, pageSize, ++genRef.current); }}>{t.home.retry}</Button>
+            </div>
+          ) : loading && items.length === 0 ? (
+            <div role="status" className="flex min-h-36 items-center justify-center gap-2 p-4 text-sm text-slate-500">
+              <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-slate-200 border-t-brand" />{loadingLabel}
+            </div>
+          ) : items.length === 0 ? (
+            <p className="p-6 text-center text-sm text-slate-500">{noDataLabel}</p>
+          ) : (
+            <ul className="divide-y divide-slate-200/80">
+              {items.map((pub, index) => (
+                <li key={pub.eid} className="min-w-0 space-y-3 p-3.5 sm:p-4">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
+                    <span className="font-medium">#{(page - 1) * pageSize + index + 1}</span>
+                    <span className="rounded border border-slate-200 bg-slate-50 px-2 py-1 font-semibold text-slate-700">{fmtYear(pub.year)}</span>
+                    <span className="min-w-0 break-words">{fmtField(pub.document_type)}</span>
+                  </div>
+                  <h2 className="break-words text-sm font-semibold leading-6 text-slate-800">
+                    {isAdmin ? (
+                      <button type="button" className="w-full text-left" onClick={() => setSelectedEid(pub.eid)}>{pub.title}</button>
+                    ) : (
+                      <Link className="block" to={`/publications/${encodeURIComponent(pub.eid)}`} onClick={saveListState}>{pub.title}</Link>
+                    )}
+                  </h2>
+                  <p className="break-words text-sm leading-5 text-slate-500">{fmtField(pub.source_title)}</p>
+                  <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px] leading-5">
+                    <dt className="text-slate-500">{colEid}</dt><dd className="break-all text-slate-700">{pub.eid}</dd>
+                    <dt className="text-slate-500">{colStage}</dt><dd className="break-words text-slate-700">{fmtField(pub.publication_stage)}</dd>
+                    <dt className="text-slate-500">{colOa}</dt><dd className="break-words text-slate-700">{fmtField(pub.open_access_status)}</dd>
+                  </dl>
+                  {isAdmin ? (
+                    <button type="button" onClick={() => setSelectedEid(pub.eid)} className="inline-flex h-9 min-w-24 items-center justify-center rounded-control border border-slate-300 px-4 text-xs font-semibold text-brand">{viewDetailLabel}</button>
+                  ) : (
+                    <Link to={`/publications/${encodeURIComponent(pub.eid)}`} onClick={saveListState} className="inline-flex h-9 min-w-24 items-center justify-center rounded-control border border-slate-300 px-4 text-xs font-semibold text-brand">{viewDetailLabel}</Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {loadingMore && !error && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 text-sm text-slate-600">{loadingLabel}</div>}
+        </div>
+        <div className="relative hidden overflow-x-auto xl:block">
           {/* No table-fixed/colgroup: columns size to content (whitespace-nowrap keeps the
               short ones tight) and the actions column pins to the right edge at a fixed
-              width — the same pattern already proven on the Imports history table (UI-10),
+              width - the same pattern already proven on the Imports history table (UI-10),
               so it can never get scrolled out of view regardless of window width. Only the
               long free-text columns (title, source, open access) wrap within a max-width. */}
           <table className="w-full text-left text-sm" aria-busy={isFiltering}>
-            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+            <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
               <tr>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 text-center font-medium text-slate-700 whitespace-nowrap">{colStt}</th>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{colTitle}</th>
@@ -622,7 +706,7 @@ export default function PublicationsPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedEid(pub.eid)}
-                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
+                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
                         >
                           {viewDetailLabel}
                         </button>
@@ -630,7 +714,7 @@ export default function PublicationsPage() {
                         <Link
                           to={`/publications/${encodeURIComponent(pub.eid)}`}
                           onClick={saveListState}
-                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors"
+                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors"
                         >
                           {viewDetailLabel}
                         </Link>
@@ -653,9 +737,9 @@ export default function PublicationsPage() {
         </div>
 
         {/* ── Footer: count + pagination ──────────────────────────────────── */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-sm text-slate-500">
+        <div className="pub-pagination flex flex-col items-stretch justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-3.5 py-3 text-xs text-slate-500 xl:flex-row xl:flex-wrap xl:items-center xl:px-4 xl:text-sm">
           {/* Record count */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 xl:justify-start">
             <span>
               {locale === "vi" ? "Hiển thị" : "Showing"}{" "}
               <strong>{items.length}</strong>{" "}
@@ -667,6 +751,7 @@ export default function PublicationsPage() {
             <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
               <span className="text-slate-500">{showLabel}</span>
               <select
+                aria-label={t.publicationMobile.pageSize}
                 value={pageSize}
                 onChange={(e) => handlePageSizeChange(Number(e.target.value))}
                 className="h-6.5 rounded-[5px] border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-700 focus:border-[#3A5FC3] focus:outline-none cursor-pointer"
@@ -680,15 +765,18 @@ export default function PublicationsPage() {
           </div>
 
           {/* Server-driven pagination */}
-          <nav aria-label={locale === "vi" ? "Phân trang công bố" : "Publication pagination"} className="flex items-center gap-1.5">
+          <nav aria-label={locale === "vi" ? "Phân trang công bố" : "Publication pagination"} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 xl:flex">
             <Button
               variant="secondary"
               size="sm"
+              className="!h-9 !w-9 !p-0 !text-xs sm:!w-auto sm:!px-2.5 xl:!h-7 xl:!text-[11px]"
+              aria-label={prevLabel}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={isFiltering || page <= 1}
             >
-              {prevLabel}
+              <span className="sm:hidden" aria-hidden="true">←</span><span className="hidden sm:inline">{prevLabel}</span>
             </Button>
+            <div className="flex min-w-0 items-center justify-center gap-1.5">
             <span className="px-0.5 text-slate-400">{pageLabel}</span>
             <input
               type="number"
@@ -704,13 +792,16 @@ export default function PublicationsPage() {
               className="h-8 w-14 rounded-[5px] border border-slate-200 bg-white px-2 text-center text-sm font-bold text-slate-700 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <span className="text-slate-400">/ <strong className="text-slate-600">{totalPages}</strong></span>
+            </div>
             <Button
               variant="secondary"
               size="sm"
+              className="!h-9 !w-9 !p-0 !text-xs sm:!w-auto sm:!px-2.5 xl:!h-7 xl:!text-[11px]"
+              aria-label={nextLabel}
               onClick={() => setPage((p) => p + 1)}
               disabled={isFiltering || page >= totalPages}
             >
-              {nextLabel}
+              <span className="sm:hidden" aria-hidden="true">→</span><span className="hidden sm:inline">{nextLabel}</span>
             </Button>
           </nav>
         </div>

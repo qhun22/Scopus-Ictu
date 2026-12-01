@@ -7,12 +7,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.governance import User
 from app.models.master_lecturer import Lecturer
+from app.services.chatbot import admin_tools
 from app.services.chatbot.knowledge import restriction_for, search_guide
 from app.services.dashboard_queries import get_dashboard_charts, get_dashboard_summary
 from app.services.lecturer_merge import merged_into_by_lecturer
@@ -67,6 +69,10 @@ TOOL_SPECS: list[dict[str, Any]] = [
                         "Khi hỏi DOI của giảng viên, lấy công bố qua liên kết Scopus đã duyệt."
                     ),
                 },
+                "diagnostics": {
+                    "type": "boolean",
+                    "description": "ADMIN: đọc hồ sơ nguồn và trạng thái tài khoản liên kết.",
+                },
             },
             "required": ["q"],
         },
@@ -94,10 +100,18 @@ TOOL_SPECS: list[dict[str, Any]] = [
     },
     {
         "name": "get_publication",
-        "description": "Chi tiết một công bố theo mã EID Scopus (dạng 2-s2.0-...).",
+        "description": (
+            "Chi tiết một công bố theo mã EID Scopus (dạng 2-s2.0-...). "
+            "ADMIN đặt diagnostics=true để đọc nguồn CSV và tổng hợp đơn vị. Thêm scopus_id "
+            "để xem vị trí tác giả, nguồn đối chiếu đơn vị và lý do chưa giải quyết."
+        ),
         "parameters": {
             "type": "object",
-            "properties": {"eid": {"type": "string"}},
+            "properties": {
+                "eid": {"type": "string"},
+                "diagnostics": {"type": "boolean"},
+                "scopus_id": {"type": "string"},
+            },
             "required": ["eid"],
         },
     },
@@ -140,11 +154,83 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "parameters": {"type": "object", "properties": {}},
     },
     {
+        "name": "get_review_candidates",
+        "description": (
+            "CHỈ quản trị viên và người duyệt: tra các đề xuất đối sánh (cặp giảng viên ICTU - "
+            "tác giả Scopus) theo tên hoặc email giảng viên, hoặc tên / Scopus ID của tác giả. "
+            "Trả về trạng thái, mức phù hợp và lý do, số căn cứ tên và công bố trùng, số bài của "
+            "tác giả Scopus có ghi đơn vị ICTU, giảng viên có bao nhiêu đề xuất khác, tác giả có "
+            "đang được đề xuất cho nhiều giảng viên không, có bắt buộc nhập lý do không, vài công "
+            "bố của tác giả Scopus và các ID Scopus giảng viên đã được duyệt. Dùng để PHÂN TÍCH "
+            "và tư vấn khi người duyệt cân nhắc một đề xuất; công cụ chỉ đọc, không duyệt. "
+            "Với quản trị viên, dùng candidate_id tìm được để gọi get_review_evidence."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "tên/email giảng viên hoặc tên/Scopus ID tác giả",
+                },
+                "status": {
+                    "type": "string",
+                    "description": "PENDING (mặc định), ACCEPTED, REJECTED hoặc SUPERSEDED",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "get_review_evidence",
+        "description": (
+            "ADMIN: đọc chi tiết MỘT cặp đề xuất dựa trên candidate_id từ get_review_candidates. "
+            "Trả quy tắc và chuỗi tên đã khớp, biến thể thuộc ID tác giả đang xét, bài THỰC SỰ "
+            "dùng làm căn cứ, DOI, EID, vị trí tác giả, đồng tác giả, nguồn ICTU/CSV, "
+            "ngày và phiên bản quy tắc của đề xuất. Bắt buộc dùng trước khi giải thích một ca "
+            "nhầm đồng tác giả, lệch tên, xuất xứ căn cứ hoặc còn tồn từ lượt cũ."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"candidate_id": {"type": "string"}},
+            "required": ["candidate_id"],
+        },
+    },
+    {
+        "name": "get_admin_workflow",
+        "description": (
+            "ADMIN: đọc trạng thái thực tế để chẩn đoán lỗi hoặc chênh lệch trong hệ thống. "
+            "imports: đợt JSON và CSV, xác nhận, lỗi theo dòng, trùng tệp, số thay đổi và trạng "
+            "thái chuẩn hóa/bóc tách. affiliations: tiến độ lượt thu thập, lỗi, tiếp tục, "
+            "lượt áp dụng và độ phủ. matching: phiên bản hiện có, lượt đối sánh hoàn tất gần "
+            "nhất, số cặp cũ còn chờ. audit: các sự kiện theo mã hành động hay ID đối tượng. "
+            "feedback: thống kê hoặc tình trạng một báo lỗi. Công cụ chỉ đọc."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "section": {
+                    "type": "string",
+                    "enum": ["imports", "affiliations", "matching", "audit", "feedback"],
+                },
+                "record_id": {
+                    "type": "string",
+                    "description": "UUID nếu người dùng chỉ định một đợt, đối tượng hoặc báo lỗi",
+                },
+                "query": {
+                    "type": "string",
+                    "description": "Tên tệp (imports) hoặc mã hành động chính xác (audit)",
+                },
+            },
+            "required": ["section"],
+        },
+    },
+    {
         "name": "search_guide",
         "description": (
             "Tra tài liệu của hệ thống: từng trang/menu (tên, đường dẫn, dùng để làm gì) và "
             "hướng dẫn sử dụng (nhập dữ liệu, duyệt đối sánh, vai trò, quy trình...). Dùng cho "
-            "câu hỏi 'X là gì / ở đâu / dùng để làm gì / làm thế nào'."
+            "câu hỏi 'X là gì / ở đâu / dùng để làm gì / làm thế nào'. Với ADMIN, tra thêm "
+            "mã lỗi, nguyên nhân nghiệp vụ, điều kiện và cách xử lý theo triệu chứng."
         ),
         "parameters": {
             "type": "object",
@@ -155,7 +241,95 @@ TOOL_SPECS: list[dict[str, Any]] = [
 ]
 
 
-_ROLE_ONLY = {"get_system_summary": {"ADMIN"}}
+_ROLE_ONLY = {
+    "get_system_summary": {"ADMIN"},
+    "get_review_candidates": {"ADMIN", "REVIEWER"},
+    "get_review_evidence": {"ADMIN"},
+    "get_admin_workflow": {"ADMIN"},
+}
+
+# Reason codes of candidate_fit.assess_fit, in the words a reviewer reads on the review page.
+_FIT_REASON_VI = {
+    "PUBLICATION_SUPPORT": "Có công bố trùng với công bố đã biết của giảng viên",
+    "ICTU_AFFILIATION": "Tác giả Scopus có bài ghi đơn vị ICTU",
+    "NAME_MATCH": "Tên khớp theo quy tắc chuẩn hóa",
+    "NAME_ONLY": "Chỉ trùng tên, chưa có căn cứ khác",
+    "SHARED_ID": "Tác giả Scopus này đang được đề xuất cho nhiều giảng viên",
+    "MULTIPLE_IDS_FOR_LECTURER": "Giảng viên này có nhiều đề xuất cùng lúc",
+}
+_FIT_LEVEL_VI = {"HIGH": "cao", "MEDIUM": "vừa", "LOW": "thấp", "INSUFFICIENT": "chưa đủ căn cứ"}
+
+
+def _review_candidates(ctx: ToolContext, query: str, status: str) -> dict[str, Any]:
+    """The same rows and fit the review page shows (reuses its query), plus context to judge."""
+
+    if ctx.role not in {"ADMIN", "REVIEWER"}:
+        return {"error": "Chỉ quản trị viên và người duyệt xem được đề xuất đối sánh."}
+    from app.api.v1.endpoints.reviews import list_review_candidates  # local: avoid import cycle
+    from app.models.identity import LecturerScopusIdentity
+    from app.models.publication import ScopusAuthor
+
+    status = status if status in {"PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"} else "PENDING"
+    page = list_review_candidates(
+        ctx.user, ctx.db, status=status, evidence_category=None, ambiguity=None,
+        q=query[:120], page=1, page_size=8,
+    )
+    items = []
+    for it in page.items:
+        approved = ctx.db.scalars(
+            select(ScopusAuthor.scopus_id)
+            .join(
+                LecturerScopusIdentity,
+                LecturerScopusIdentity.scopus_author_id == ScopusAuthor.id,
+            )
+            .where(
+                LecturerScopusIdentity.lecturer_id == it.lecturer.id,
+                LecturerScopusIdentity.status == "APPROVED",
+            )
+        ).all()
+        pubs = list_publications(ctx.db, page=1, page_size=3, scopus_id=it.scopus_author.scopus_id)
+        reasons = list(it.fit.reasons) if it.fit else []
+        lec = ctx.db.get(Lecturer, it.lecturer.id)
+        items.append({
+            **({"candidate_id": str(it.candidate_id)} if ctx.role == "ADMIN" else {}),
+            "lecturer": {
+                "full_name": it.lecturer.full_name, "email": it.lecturer.email,
+                "xung_ho": xung_ho(lec.gender if lec else None),
+                "academic_degree": it.lecturer.academic_degree,
+                "orcid": lec.orcid if lec else None,
+                "specialization": lec.specialization if lec else None,
+                "department": it.lecturer.department, "faculty": it.lecturer.faculty,
+            },
+            "scopus_author": {"name": it.scopus_author.preferred_name,
+                              "scopus_id": it.scopus_author.scopus_id},
+            "status": it.candidate_status,
+            "fit_level": _FIT_LEVEL_VI.get(it.fit.level, it.fit.level) if it.fit else None,
+            "fit_reasons": [_FIT_REASON_VI.get(r, r) for r in reasons],
+            "ictu_affiliation_papers": it.fit.ictu_affiliation_papers if it.fit else 0,
+            "name_evidence_count": it.name_evidence_count,
+            "matching_publications": it.publication_support_count,
+            "other_proposals_for_this_lecturer": max(it.candidate_count_for_lecturer - 1, 0),
+            # Excludes this lecturer: "đề xuất cho N giảng viên khác" must be literally true.
+            "other_lecturers_proposed_for_this_author": max(
+                it.candidate_count_for_scopus_author - 1, 0
+            ),
+            "reason_required_to_accept": bool(
+                it.publication_support_count == 0 or it.is_shared_scopus_author or it.is_ambiguous
+            ),
+            "lecturer_approved_scopus_ids": list(approved),
+            "author_publications_total": pubs.total,
+            "author_sample_publications": [
+                {"title": p.title, "year": p.year, "source_title": p.source_title}
+                for p in pubs.items
+            ],
+        })
+    return {
+        "status": status,
+        "total_matching": page.total,
+        "candidates": items,
+        "review_page": "/reviews",
+        "note": "Chỉ là căn cứ để tham khảo; quyết định chấp nhận hay từ chối thuộc người duyệt.",
+    }
 
 
 def specs_for(role: str) -> list[dict[str, Any]]:
@@ -229,6 +403,24 @@ def _statistics(ctx: ToolContext, focus: str = "overview") -> dict[str, Any]:
                     User.lecturer_id.is_not(None), User.is_active.is_(False),
                 )
             )
+            active = ctx.db.scalar(
+                select(func.count()).select_from(Lecturer).where(Lecturer.is_active.is_(True))
+            ) or 0
+            no_email = ctx.db.scalar(
+                select(func.count()).select_from(Lecturer).where(
+                    (Lecturer.email.is_(None)) | (func.trim(Lecturer.email) == "")
+                )
+            ) or 0
+            data["lecturer_profiles"] = {
+                "total_profiles": summary.total_lecturers,
+                "active_profiles": active,
+                "inactive_profiles": summary.total_lecturers - active,
+                "profiles_without_email": no_email,
+                "note": (
+                    "Hồ sơ không có email vì nguồn (trang giảng viên của trường) không ghi email; "
+                    "chưa có email thì chưa đăng nhập Google và chưa đối chiếu theo email được."
+                ),
+            }
             data["lecturer_accounts"] = {
                 "linked_profiles": linked,
                 "unlinked_profiles": summary.total_lecturers - linked,
@@ -300,6 +492,12 @@ def _my_scopus(ctx: ToolContext) -> dict[str, Any]:
     }
 
 
+def xung_ho(gender: str | None) -> str:
+    """How the assistant addresses a lecturer: from the recorded gender only, never the name."""
+
+    return {"Nam": "thầy", "Nữ": "cô"}.get((gender or "").strip(), "thầy/cô")
+
+
 def _profile_rows(ctx: ToolContext, rows: list[Lecturer]) -> list[dict[str, Any]]:
     merged = merged_into_by_lecturer(ctx.db, [row.id for row in rows if not row.is_active])
     profiles = []
@@ -307,6 +505,7 @@ def _profile_rows(ctx: ToolContext, rows: list[Lecturer]) -> list[dict[str, Any]
         profile = {
             "full_name": row.full_name, "email": row.email, "orcid": row.orcid,
             "staff_code": row.staff_code, "department": row.department, "faculty": row.faculty,
+            "xung_ho": xung_ho(row.gender),
             "profile_in_use": row.is_active,
             "detail_path": f"/lecturers?lecturer_id={row.id}",
         }
@@ -322,10 +521,15 @@ def _profile_rows(ctx: ToolContext, rows: list[Lecturer]) -> list[dict[str, Any]
 
 def _admin_lecturers(
     ctx: ToolContext, q: str, limit: int, *, include_publications: bool = False,
+    diagnostics: bool = False,
 ) -> dict[str, Any]:
-    """Private projection for the same ADMIN role that can open /lecturers."""
+    """Staff projection of lecturer profiles (with e-mail, which tells namesakes apart).
 
-    if ctx.role != "ADMIN":
+    Reviewers see the same e-mails on the review page, but not the ADMIN-only /lecturers page,
+    so their rows carry no links to it.
+    """
+
+    if ctx.role not in {"ADMIN", "REVIEWER"}:
         return {}
     escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     pattern = f"%{escaped}%"
@@ -346,6 +550,16 @@ def _admin_lecturers(
         .limit(limit)
     ).all()
     profiles = _profile_rows(ctx, rows)
+    if ctx.role != "ADMIN":
+        for profile in profiles:
+            profile.pop("detail_path", None)
+            profile.pop("staff_code", None)
+            if profile.get("merged_into"):
+                profile["merged_into"].pop("detail_path", None)
+        include_publications = False
+    elif diagnostics:
+        for row, profile in zip(rows, profiles, strict=True):
+            profile.update(admin_tools.lecturer_context(ctx.db, row))
     if include_publications:
         projection = LecturerScopusProjectionService(ctx.db)
         for row, profile in zip(rows, profiles, strict=True):
@@ -364,6 +578,21 @@ def run_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any
     """Execute one tool; never raises for bad arguments (the model gets an error object)."""
 
     try:
+        if name in {"get_review_evidence", "get_admin_workflow"}:
+            if ctx.role != "ADMIN":
+                return {"error": "Chỉ quản trị viên được dùng công cụ này."}
+            raw_id = args.get("candidate_id" if name == "get_review_evidence" else "record_id")
+            try:
+                record_id = UUID(str(raw_id)) if raw_id else None
+            except ValueError:
+                return {"error": "Mã bản ghi không hợp lệ."}
+            if name == "get_review_evidence":
+                if record_id is None:
+                    return {"error": "Cần mã đề xuất từ kết quả tra hàng chờ."}
+                return admin_tools.review_evidence(ctx.db, ctx.user, record_id)
+            return admin_tools.workflow(
+                ctx.db, str(args.get("section", "")), record_id, str(args.get("query") or "")[:160],
+            )
         if name == "get_my_account":
             return _my_account(ctx)
         if name == "get_statistics":
@@ -382,19 +611,19 @@ def run_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any
                 "scopus_authors": [a.model_dump() for a in result.scopus_authors],
             }
             if ctx.role not in {"ADMIN", "REVIEWER"}:
-                data["lecturers_hidden"] = True
-            elif ctx.role == "ADMIN":
-                data.update(_admin_lecturers(
-                    ctx, q, limit, include_publications=args.get("include_publications") is True,
-                ))
-            else:
+                # Same public academic profile the /search page shows to everyone.
                 data["lecturers"] = [
                     {
-                        "full_name": x.full_name, "staff_code": x.staff_code, "orcid": x.orcid,
-                        "department": x.department, "faculty": x.faculty,
+                        "full_name": x.full_name, "orcid": x.orcid, "department": x.department,
+                        "faculty": x.faculty, "scopus_ids": x.scopus_ids,
                     }
                     for x in result.lecturers
                 ]
+            else:
+                data.update(_admin_lecturers(
+                    ctx, q, limit, include_publications=args.get("include_publications") is True,
+                    diagnostics=args.get("diagnostics") is True,
+                ))
             return data
         if name == "list_publications":
             page = list_publications(
@@ -424,7 +653,7 @@ def run_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any
             detail = get_publication_detail(ctx.db, eid=str(args.get("eid", "")).strip())
             if detail is None:
                 return {"error": "Không tìm thấy công bố có EID này."}
-            return {
+            result = {
                 "eid": detail.eid, "title": detail.title, "year": detail.year, "doi": detail.doi,
                 "source_title": detail.source_title, "cited_by_count": detail.cited_by_count,
                 "document_type": detail.document_type,
@@ -434,6 +663,10 @@ def run_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any
                     for a in detail.authors[:30]
                 ],
             }
+            if ctx.role == "ADMIN" and args.get("diagnostics") is True:
+                scopus_id = str(args.get("scopus_id") or "")
+                result.update(admin_tools.publication_context(detail, scopus_id))
+            return result
         if name == "get_system_summary":
             if ctx.role != "ADMIN":
                 return {"error": "Chỉ quản trị viên được xem số liệu tổng quan."}
@@ -448,6 +681,11 @@ def run_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any
                 "pending_review_count": s.pending_review_count,
                 "identity_counts": {str(k): v for k, v in s.identity_counts.items()},
             }
+        if name == "get_review_candidates":
+            q = str(args.get("query", "")).strip()
+            if len(q) < 2:
+                return {"error": "Hãy nêu tên/email giảng viên hoặc Scopus ID cần xem."}
+            return _review_candidates(ctx, q, str(args.get("status") or "PENDING").upper())
         if name == "search_guide":
             query = str(args.get("query", ""))
             restricted = restriction_for(query, role=ctx.role, locale=ctx.locale)

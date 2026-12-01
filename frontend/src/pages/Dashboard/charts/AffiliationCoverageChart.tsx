@@ -104,12 +104,17 @@ export default function AffiliationCoverageChart({ data, locale }: Props) {
         </div>
         <p className="mt-1 max-w-[260px] text-sm leading-relaxed text-slate-400">
           {locale === "vi"
-            ? `${fmt(positions_with_affiliation)}/${fmt(total_author_positions)} vị trí tác giả có thông tin đơn vị từ nguồn ngoài (mức Đã xác minh định danh hoặc Đã đối chiếu) hoặc do quản trị viên rà soát thủ công — chưa phải xác nhận đơn vị công tác. Mẫu số là số vị trí tác giả trên các công bố, không phải số tác giả Scopus duy nhất.`
-            : `${fmt(positions_with_affiliation)}/${fmt(total_author_positions)} author positions have affiliation information from an external source (Identity verified or Cross-checked level) or entered by an administrator after manual review — not a confirmed employer. The denominator is author positions across publications, not unique Scopus authors.`}
+            ? `Đếm theo vị trí tác giả trên từng bài, không đếm theo người (bài có 4 tác giả tính là 4 vị trí). ${fmt(positions_with_affiliation)}/${fmt(total_author_positions)} vị trí đã có đơn vị, lấy tự động từ OpenAlex, Crossref, ORCID theo DOI của bài hoặc do quản trị viên sửa tay. Đây là đơn vị ghi trên bài báo, chưa phải xác nhận nơi công tác hiện tại của tác giả.`
+            : `Counted per author position on each paper, not per person (a paper with 4 authors counts as 4 positions). ${fmt(positions_with_affiliation)}/${fmt(total_author_positions)} positions have an affiliation, collected automatically from OpenAlex, Crossref and ORCID by the paper's DOI or corrected by an administrator. This is the affiliation printed on the paper, not a confirmation of the author's current employer.`}
         </p>
         <div className="mt-1 border-t border-line pt-2" data-testid="aff-link-status-breakdown">
           <p className="mb-1 text-sm font-semibold text-slate-500">
             {locale === "vi" ? "Mức đối chiếu theo vị trí tác giả" : "Reconciliation level per author position"}
+          </p>
+          <p className="mb-1 text-xs leading-relaxed text-slate-400">
+            {locale === "vi"
+              ? "Nguồn ngoài khớp với từng vị trí tác giả chắc chắn đến đâu: xác minh được đúng người (ví dụ qua ORCID), khớp tên và vị trí không mâu thuẫn, hoặc chưa xác định."
+              : "How surely external sources match each author position: the person is identified (e.g. via ORCID), name and position agree without conflict, or unresolved."}
           </p>
           {(["VERIFIED", "CORROBORATED", "UNRESOLVED"] as const).map((s) => (
             <div key={s} className="flex items-center gap-2 text-sm">

@@ -1,4 +1,6 @@
 import { ReviewFit } from "../../types/review";
+import { useI18n } from "../../i18n/I18nContext";
+import type { TranslationSchema } from "../../i18n/types";
 
 type Locale = "vi" | "en";
 
@@ -17,7 +19,12 @@ const LEVEL_STYLE: Record<ReviewFit["level"], string> = {
 };
 
 /** One sentence per reason code, so the reviewer reads the grounds instead of a bare label. */
-export function fitReasonText(code: string, locale: Locale, ictuPapers: number): string {
+export function fitReasonText(
+  code: string,
+  locale: Locale,
+  ictuPapers: number,
+  t: Pick<TranslationSchema["approvalQueue"], "reasonTriggerMultipleCandidates">,
+): string {
   const vi = locale === "vi";
   switch (code) {
     case "PUBLICATION_SUPPORT":
@@ -33,7 +40,7 @@ export function fitReasonText(code: string, locale: Locale, ictuPapers: number):
     case "SHARED_ID":
       return vi ? "ID này cũng được đề xuất cho giảng viên khác, nên không xếp mức cao." : "This ID is also proposed for another lecturer, so it is not rated high.";
     case "MULTIPLE_IDS_FOR_LECTURER":
-      return vi ? "Giảng viên có nhiều ID được đề xuất; có thể là cùng một người." : "The lecturer has several proposed IDs; they may be one person.";
+      return t.reasonTriggerMultipleCandidates;
     default:
       return code;
   }
@@ -44,10 +51,11 @@ export function fitLevelLabel(level: ReviewFit["level"], locale: Locale): string
 }
 
 export default function FitBadge({ fit, locale }: { fit: ReviewFit; locale: Locale }) {
+  const { t } = useI18n();
   return (
     <span
       className={`inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border bg-white px-2.5 text-center text-sm font-bold leading-none ${LEVEL_STYLE[fit.level]}`}
-      title={fit.reasons.map((r) => fitReasonText(r, locale, fit.ictu_affiliation_papers)).join("\n")}
+      title={fit.reasons.map((r) => fitReasonText(r, locale, fit.ictu_affiliation_papers, t.approvalQueue)).join("\n")}
       data-testid="fit-badge"
     >
       {fitLevelLabel(fit.level, locale)}

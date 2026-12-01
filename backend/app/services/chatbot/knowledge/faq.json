@@ -42,7 +42,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "Liên kết Scopus là xác nhận rằng một tác giả Scopus (một ID Scopus) chính là một giảng viên ICTU. Liên kết chỉ được tạo khi người duyệt hoặc quản trị viên chấp nhận một đề xuất đối sánh có căn cứ; có thể thu hồi nếu sai. Giảng viên xem liên kết của mình ở trang Liên kết Scopus (/identity)."
+   "text": "Liên kết Scopus là xác nhận rằng một tác giả Scopus (một ID Scopus) chính là một giảng viên ICTU. Liên kết chỉ được tạo khi người duyệt hoặc quản trị viên chấp nhận một đề xuất đối sánh có căn cứ; nếu sai, chỉ quản trị viên được thu hồi (kèm lý do). Giảng viên xem liên kết của mình ở trang Liên kết Scopus (/identity)."
   },
   {
    "id": "faq-eid-doi",
@@ -86,7 +86,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "Đối sánh là việc tìm tác giả Scopus nào tương ứng với giảng viên ICTU nào. Hệ thống tạo đề xuất kèm căn cứ (trùng tên, đơn vị ghi ICTU, công bố trùng với hồ sơ giảng viên) và mức phù hợp (cao, vừa, thấp) để người duyệt xem xét. Đề xuất chỉ là gợi ý, chưa phải kết luận."
+   "text": "Đối sánh là việc tìm tác giả Scopus nào tương ứng với giảng viên ICTU nào. Hệ thống tạo đề xuất kèm căn cứ (trùng tên, đơn vị ghi ICTU, công bố trùng với hồ sơ giảng viên) và mức phù hợp (cao, vừa, thấp hoặc chưa đủ căn cứ) để người duyệt xem xét. Đề xuất chỉ là gợi ý, chưa phải kết luận."
   },
   {
    "id": "faq-no-auto",
@@ -97,7 +97,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "Vì nhiều người trùng tên, và Scopus có thể tách hoặc gộp nhầm hồ sơ. Ghép sai sẽ gán nhầm công bố cho người khác. Do đó hệ thống không bao giờ tự xác nhận chỉ vì tên giống nhau: mọi liên kết phải do người duyệt xem căn cứ và chấp nhận; trường hợp thiếu căn cứ nằm trong danh sách chờ xác minh."
+   "text": "Vì nhiều người trùng tên, và Scopus có thể tách hoặc gộp nhầm hồ sơ. Ghép sai sẽ gán nhầm công bố cho người khác. Do đó hệ thống không bao giờ tự xác nhận chỉ vì tên giống nhau: mọi liên kết phải do người duyệt xem căn cứ và chấp nhận; đề xuất thiếu căn cứ vẫn ở trạng thái chờ duyệt cho tới khi có người quyết định."
   },
   {
    "id": "faq-roles",
@@ -123,14 +123,14 @@
   },
   {
    "id": "faq-account",
-   "title": "Làm sao có tài khoản, đăng ký tài khoản, quên mật khẩu hoặc lấy lại mật khẩu",
+   "title": "Làm sao có tài khoản, đăng ký tài khoản, quên mật khẩu, đổi mật khẩu hoặc lấy lại mật khẩu",
    "roles": [
     "GUEST",
     "LECTURER",
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "Hệ thống không cho tự đăng ký. Tài khoản do quản trị viên cấp, hoặc được tạo tự động khi giảng viên đăng nhập Google lần đầu. Quên mật khẩu: liên hệ quản trị viên để đặt lại, hoặc đăng nhập bằng Google."
+   "text": "Hệ thống không cho tự đăng ký. Tài khoản do quản trị viên cấp, hoặc được tạo tự động khi giảng viên đăng nhập Google lần đầu. Quên mật khẩu: liên hệ quản trị viên để đặt lại, hoặc đăng nhập bằng Google. Hệ thống chưa có chức năng tự đổi mật khẩu; muốn đổi, hãy liên hệ quản trị viên để đặt lại."
   },
   {
    "id": "faq-login-locked",
@@ -179,7 +179,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "Mình là trợ lý của hệ thống Scopus ICTU. Bạn có thể hỏi mình về số liệu (bao nhiêu công bố, tác giả, giảng viên…), nhờ mình tìm công bố hay tác giả, hoặc hỏi từng trang dùng để làm gì và thao tác ra sao theo vai trò của bạn. Mình chỉ đọc dữ liệu, không sửa hay duyệt giúp được, và chỉ trả lời chuyện liên quan đến hệ thống thôi nha."
+   "text": "Mình là trợ lý của hệ thống Scopus ICTU. Bạn có thể hỏi mình về số liệu (bao nhiêu công bố, tác giả, giảng viên...), nhờ mình tìm công bố hay tác giả, hoặc hỏi từng trang dùng để làm gì và thao tác ra sao theo vai trò của bạn. Mình chỉ đọc dữ liệu, không sửa hay duyệt giúp được, và chỉ trả lời chuyện liên quan đến hệ thống thôi nha."
   },
   {
    "id": "faq-export",
@@ -195,7 +195,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "Không. Hệ thống so mã băm SHA-256 của tệp và từ chối tệp trùng nội dung; công bố trùng giữa các tệp khác nhau được gộp theo mã EID nên không sinh bản ghi trùng."
+   "text": "Không tạo bản ghi trùng. Hệ thống so mã băm SHA-256 của tệp; nếu tệp có nội dung trùng với một đợt nhập trước, hệ thống báo và hỏi bạn có muốn nhập lại không. Dù nhập lại, công bố trùng vẫn được gộp theo mã EID nên không sinh bản ghi trùng."
   },
   {
    "id": "faq-history",
@@ -204,7 +204,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "Có. Mọi thao tác quan trọng được ghi ở Nhật ký hệ thống và Lịch sử duyệt. Đợt nhập có thể hoàn tác, liên kết đã duyệt có thể thu hồi, đề xuất đã từ chối có thể mở lại; dữ liệu gốc luôn được giữ."
+   "text": "Có. Mọi thao tác quan trọng được ghi ở Nhật ký hệ thống và Lịch sử duyệt. Đợt nhập giảng viên có thể hoàn tác, đợt nhập Scopus có thể hủy hoặc xóa khi dữ liệu chưa được dùng, liên kết đã duyệt có thể thu hồi, đề xuất đã từ chối có thể mở lại; dữ liệu gốc luôn được giữ."
   },
   {
    "id": "faq-why-lecturers-first",
@@ -295,7 +295,40 @@
     "ADMIN"
    ],
    "title": "Chưa đăng nhập (khách vãng lai) có tra cứu được công bố không, khách xem và dùng được những gì, có cần tài khoản không, tôi có thể xem bài báo không",
-   "text": "Có nhé! Bạn không cần đăng nhập vẫn tra cứu được: xem danh sách và chi tiết công bố ở trang Công bố (/publications), tìm tác giả Scopus và công bố ở trang Tra cứu tác giả (/search), xem Hướng dẫn (/guide) và hỏi trợ lý này (chính là mình) bất cứ lúc nào. Chỉ khi giảng viên muốn xem công bố, liên kết Scopus của riêng mình, hoặc người duyệt, quản trị viên làm việc thì mới cần đăng nhập thôi."
+   "text": "Có nhé! Bạn không cần đăng nhập vẫn tra cứu được: xem danh sách và chi tiết công bố ở trang Công bố (/publications), tìm tác giả Scopus, công bố và giảng viên (tên, khoa/bộ môn, ORCID, ID Scopus đã duyệt; không hiện email) ở trang Tra cứu tác giả (/search), xem Hướng dẫn (/guide) và hỏi trợ lý này (chính là mình) bất cứ lúc nào. Chỉ khi giảng viên muốn xem công bố, liên kết Scopus của riêng mình, hoặc người duyệt, quản trị viên làm việc thì mới cần đăng nhập thôi."
+  },
+  {
+   "id": "faq-about-project",
+   "title": "Ai xây dựng, ai làm ra, ai phát triển hệ thống Scopus ICTU, nguồn gốc hệ thống",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Hệ thống Scopus ICTU được xây dựng trong khuôn khổ đồ án tốt nghiệp ngành Công nghệ thông tin tại Trường Đại học Công nghệ Thông tin và Truyền thông (ICTU), nhằm hỗ trợ nhà trường quản lý, chuẩn hóa hồ sơ tác giả và công bố khoa học Scopus."
+  },
+  {
+   "id": "faq-guest-limits",
+   "title": "Khách vãng lai, chưa đăng nhập không làm được gì: không báo lỗi, không gửi báo lỗi, không duyệt, không xuất dữ liệu, không nhập dữ liệu, không xem công bố của tôi",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Khách (chưa đăng nhập) chỉ xem và tra cứu dữ liệu công khai. Khách KHÔNG gửi được báo lỗi: báo lỗi cần đăng nhập để hệ thống biết ai gửi và phản hồi đúng người; giảng viên gửi ở trang Báo lỗi (/report-issue) sau khi đăng nhập. Khách cũng không duyệt đối sánh, không nhập hay xuất dữ liệu và không có trang Công bố của tôi. Nếu thấy dữ liệu sai mà chưa có tài khoản, hãy báo cho giảng viên liên quan hoặc quản trị viên của trường."
+  },
+  {
+   "id": "faq-wrong-decision",
+   "title": "Nếu duyệt nhầm, chấp nhận nhầm, từ chối nhầm, liên kết sai thì sao, sửa sai thế nào",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Hệ thống có cách sửa sai và mọi bước đều được lưu lịch sử. Liên kết đã chấp nhận nhầm thì quản trị viên thu hồi kèm lý do; đề xuất bị từ chối nhầm thì người duyệt hoặc quản trị viên mở lại để xét lại. Giảng viên thấy liên kết hay công bố của mình bị sai thì gửi Báo lỗi để được kiểm tra."
   }
  ],
  "en": [
@@ -363,7 +396,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "There is no self-registration. Administrators create accounts and reset passwords; lecturers may also sign in with Google."
+   "text": "There is no self-registration. Administrators create accounts and reset passwords; lecturers may also sign in with Google. There is no self-service password change yet; ask an administrator to reset it."
   },
   {
    "id": "faq-chatbot",
@@ -391,6 +424,39 @@
     "ADMIN"
    ],
    "text": "Each step uses the previous one: lecturers, Scopus CSV, normalization, affiliations, match proposals, review. Skipping ahead leaves later steps short of data."
+  },
+  {
+   "id": "faq-about-project",
+   "title": "Who built or developed the Scopus ICTU system",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "The Scopus ICTU system was built as an Information Technology graduation project at the Thai Nguyen University of Information and Communication Technology (ICTU), to help the university manage and normalise Scopus author profiles and publications."
+  },
+  {
+   "id": "faq-guest-limits",
+   "title": "What guests (not signed in) cannot do: report issues, review, import or export data",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Guests can only view and search public data. They cannot send issue reports (reporting needs a sign-in so the system knows who sent it and can reply), review matches, import or export data, or open My Publications. Without an account, tell the lecturer concerned or a university administrator."
+  },
+  {
+   "id": "faq-wrong-decision",
+   "title": "What if a match was accepted or rejected by mistake",
+   "roles": [
+    "GUEST",
+    "LECTURER",
+    "REVIEWER",
+    "ADMIN"
+   ],
+   "text": "Every step is logged and can be corrected: an administrator revokes a link accepted by mistake (with a reason); a reviewer or administrator reopens a wrongly rejected proposal. Lecturers who see a wrong link or publication send an issue report."
   }
  ]
 }

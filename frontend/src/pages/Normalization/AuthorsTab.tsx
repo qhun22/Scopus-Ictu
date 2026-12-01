@@ -18,12 +18,12 @@ import { useToast } from "../../contexts/ToastContext";
 import ModalPortal from "../../components/common/ModalPortal";
 
 const badgeClassName =
-  "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-[#3A5FC3] bg-white px-2.5 text-center text-xs font-bold leading-none text-[#3A5FC3] hover:bg-blue-50";
+  "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-[#3A5FC3] bg-white px-2.5 text-center text-sm font-bold leading-none text-[#3A5FC3] hover:bg-blue-50";
 // "Basic" neutral style — same as the "Chi tiết" action button, not the blue brand badge.
 const basicBadgeClassName =
-  "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-xs font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900";
+  "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900";
 const neutralDetailButtonClassName =
-  "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-xs font-bold leading-none text-slate-700 hover:bg-slate-50";
+  "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-slate-700 hover:bg-slate-50";
 
 // Same convention as the Imports page: the full id is a 36-char UUID, too
 // long for a table cell. Show only the first 8 characters; the full value
@@ -73,10 +73,10 @@ function hasAuthorErrors(item: ScopusImport): boolean {
 }
 
 function formatDate(isoString?: string | null): string {
-  if (!isoString) return "—";
+  if (!isoString) return "-";
   try {
     const d = new Date(isoString);
-    if (isNaN(d.getTime())) return "—";
+    if (isNaN(d.getTime())) return "-";
     return d.toLocaleString("vi-VN", {
       year: "numeric",
       month: "2-digit",
@@ -85,7 +85,7 @@ function formatDate(isoString?: string | null): string {
       minute: "2-digit",
     });
   } catch {
-    return "—";
+    return "-";
   }
 }
 
@@ -430,7 +430,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
         <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+              <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">Tên tệp</th>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 text-center font-medium text-slate-700 whitespace-nowrap">Đã ghi nạp</th>
@@ -518,7 +518,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                           type="button"
                           onClick={() => void handleNormalizePublication(item)}
                           disabled={isNorm}
-                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-xs font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-slate-300/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-slate-300/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {isNorm ? (
                             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
@@ -534,7 +534,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                           type="button"
                           onClick={() => void handleNormalizeAuthors(item)}
                           disabled={isAuthorNorm}
-                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-xs font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-slate-300/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 group"
+                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-slate-300/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 group"
                         >
                           {isAuthorNorm ? (
                             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
@@ -672,7 +672,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
         <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+              <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">Tên tệp</th>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 text-center font-medium text-slate-700 whitespace-nowrap">Đã ghi nạp</th>
@@ -737,7 +737,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 text-center align-middle whitespace-nowrap"><span className={basicBadgeClassName}>Scopus</span></td>
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 text-center align-middle whitespace-nowrap"><span className={basicBadgeClassName}>{item.performed_by || (locale === "vi" ? "Không xác định" : "Unknown")}</span></td>
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 text-center align-middle whitespace-nowrap">
-                        <span className={item.normalization_summary?.authors?.status === "COMPLETED" && !hasAuthorErrors(item) ? "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-emerald-300 bg-white px-2.5 text-center text-xs font-bold leading-none text-emerald-700 hover:bg-emerald-50" : badgeClassName}>
+                        <span className={item.normalization_summary?.authors?.status === "COMPLETED" && !hasAuthorErrors(item) ? "inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-emerald-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-emerald-700 hover:bg-emerald-50" : badgeClassName}>
                           {authorStatusLabel(item.normalization_summary?.authors?.status, hasAuthorErrors(item))}
                         </span>
                       </td>
@@ -745,7 +745,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                         <button
                           type="button"
                           onClick={() => onViewDetail(item)}
-                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-xs font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
+                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
                         >
                           {t.normalization.authorsTab.actions.viewDetail}
                         </button>
@@ -855,7 +855,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
         <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+              <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="border-r border-slate-200/80 whitespace-nowrap px-2.5 py-3.5 font-medium text-slate-700">
                     {t.normalization.authorsTab.table.authorName}
@@ -924,7 +924,7 @@ export default function AuthorsTab({ scopusImports, loading, locale, onRefresh, 
                             {author.variant_count}
                           </span>
                         ) : (
-                          <span className="text-slate-300">—</span>
+                          <span className="text-slate-300">-</span>
                         )}
                       </td>
                       <td className="sticky right-0 z-[1] w-44 border-l border-b border-slate-100 bg-white px-2.5 py-3.5 text-center">

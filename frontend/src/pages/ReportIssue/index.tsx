@@ -284,7 +284,7 @@ export default function ReportIssuePage() {
       <section className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
         <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+            <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
               <tr>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.feedback.categoryLabel}</th>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700">{t.feedback.messageLabel}</th>
@@ -337,7 +337,7 @@ export default function ReportIssuePage() {
                       <button
                         type="button"
                         onClick={() => setOpenThreadFor(r)}
-                        className="relative inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                        className="relative inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
                       >
                         {r.has_unread && (
                           <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-500" />

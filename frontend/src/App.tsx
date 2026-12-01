@@ -24,7 +24,6 @@ import ProfilePage from "./pages/Profile";
 import IdentityPage from "./pages/Identity";
 import MyPublicationsPage from "./pages/MyPublications";
 import SearchPage from "./pages/Search";
-import UsersPage from "./pages/Users";
 import ChatWidget from "./components/chat/ChatWidget";
 import GuidePage from "./pages/Guide";
 import ReportIssuePage from "./pages/ReportIssue";
@@ -79,7 +78,6 @@ export default function App() {
               {/* Reviewer Routes */}
               <Route element={<RoleRoute allowedRoles={["REVIEWER", "ADMIN"]} />}>
                 <Route path="/reviews" element={<ApprovalQueuePage />} />
-                <Route path="/approval-queue" element={<ApprovalQueuePage />} />
                 <Route
                   path="/review-history"
                   element={<ReviewHistoryPage />}
@@ -94,10 +92,8 @@ export default function App() {
                 <Route path="/normalization" element={<Navigate to="/normalization/publications" replace />} />
                 <Route path="/normalization/:tab" element={<NormalizationPage />} />
                 <Route path="/lecturers" element={<LecturersPage />} />
-                <Route path="/users" element={<UsersPage />} />
                 <Route path="/audit-logs" element={<AuditLogsPage />} />
                 {/* Trang tác vụ chưa phát triển: ẩn khỏi menu, link cũ chuyển về Dashboard. */}
-                <Route path="/tasks" element={<Navigate to="/dashboard" replace />} />
               </Route>
             </Route>
           </Route>

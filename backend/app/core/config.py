@@ -88,6 +88,15 @@ class Settings(BaseSettings):
     chatbot_provider: str = Field("none", validation_alias="CHATBOT_PROVIDER")
     chatbot_api_key: str | None = Field(None, validation_alias="CHATBOT_API_KEY")
     chatbot_model: str | None = Field(None, validation_alias="CHATBOT_MODEL")
+    # Optional second provider, used only when the first one is unreachable, busy or failing
+    # (network error, 429, 5xx). Same kinds as CHATBOT_PROVIDER; leave unset for none.
+    chatbot_fallback_provider: str | None = Field(
+        None, validation_alias="CHATBOT_FALLBACK_PROVIDER"
+    )
+    chatbot_fallback_api_key: str | None = Field(
+        None, validation_alias="CHATBOT_FALLBACK_API_KEY"
+    )
+    chatbot_fallback_model: str | None = Field(None, validation_alias="CHATBOT_FALLBACK_MODEL")
     # With a real LLM provider: answer questions the rules are certain about (counts, "who am
     # I", a publication by EID, my own publications) locally and call the LLM only for the rest.
     chatbot_local_first: bool = Field(True, validation_alias="CHATBOT_LOCAL_FIRST")

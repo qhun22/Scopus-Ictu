@@ -94,6 +94,10 @@ class ScopusImportResponse(BaseModel):
     # Set when an earlier import already holds the very same file content (same SHA-256).
     # {"import_id", "file_name", "imported_at"}; the import itself is allowed, flagged "abnormal".
     duplicate_of: dict | None = None
+    # Server-side "Xác nhận nhập": set once an ADMIN confirmed the staged batch, or implied
+    # when it was already normalized / applied before confirmation was stored.
+    confirmed_at: datetime | None = None
+    confirmed: bool = False
 
 
 class UnifiedImportStats(BaseModel):

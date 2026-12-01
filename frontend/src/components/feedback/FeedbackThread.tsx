@@ -131,7 +131,7 @@ export default function FeedbackThread({
           <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
             <div className="rounded-[5px] border border-slate-100 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700">
               <p className="mb-1 text-sm font-bold text-slate-500">
-                {report.reporter_name} · {formatDateTime(report.created_at)}
+                {report.reporter_name} - {formatDateTime(report.created_at)}
               </p>
               <p className="whitespace-pre-wrap break-words">{report.message}</p>
               {report.publication_eid && (

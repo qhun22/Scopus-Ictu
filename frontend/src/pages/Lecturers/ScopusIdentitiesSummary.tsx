@@ -337,7 +337,7 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
                         <div className="flex flex-wrap items-center gap-2">
                           {row.saved ? identityLink(row.scopusId) : <span className="break-all font-semibold text-slate-700">{row.scopusId}</span>}
                         </div>
-                        {row.saved && <p className="break-words text-slate-500">{row.saved.preferredName !== row.scopusId ? row.saved.preferredName : ""}{row.saved.publicationCount !== undefined && `${row.saved.preferredName && row.saved.preferredName !== row.scopusId ? " · " : ""}${s.publications.replace("{count}", String(row.saved.publicationCount))}`}</p>}
+                        {row.saved && <p className="break-words text-slate-500">{row.saved.preferredName !== row.scopusId ? row.saved.preferredName : ""}{row.saved.publicationCount !== undefined && `${row.saved.preferredName && row.saved.preferredName !== row.scopusId ? " - " : ""}${s.publications.replace("{count}", String(row.saved.publicationCount))}`}</p>}
                       </div>
                       <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 font-medium text-slate-600">
                         <input type="checkbox" checked={selectedPrimaryId === row.scopusId} onChange={(event) => { setSelectedPrimaryId(event.target.checked ? row.scopusId : null); setError(null); }} disabled={busy || loading || Boolean(loadError)} className="h-4 w-4 rounded border-slate-300 accent-slate-600" />

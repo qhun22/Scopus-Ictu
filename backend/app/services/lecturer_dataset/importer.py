@@ -426,7 +426,7 @@ def _plan_account(
             "blocking": False,
             "reason": (
                 f"Khối account của '{record.get('full_name')}' không có password_hash "
-                "— bỏ qua tạo tài khoản. Tạo tài khoản thủ công sau khi nhập."
+                "- bỏ qua tạo tài khoản. Tạo tài khoản thủ công sau khi nhập."
             ),
         }]
     holder = index.users_by_email.get(account["email"])
@@ -435,7 +435,7 @@ def _plan_account(
             return "exists", []
         return "skip", [_account_warning(
             record, holder,
-            f"Email tài khoản {account['email']} đã được dùng bởi tài khoản khác — "
+            f"Email tài khoản {account['email']} đã được dùng bởi tài khoản khác - "
             "không ghi đè; chỉnh sửa tài khoản trong trang Giảng viên.",
         )]
     if existing is not None:
@@ -443,7 +443,7 @@ def _plan_account(
         if current is not None:
             return "skip", [_account_warning(
                 record, current,
-                "Hồ sơ này đã có tài khoản khác — không tạo thêm tài khoản từ tệp.",
+                "Hồ sơ này đã có tài khoản khác - không tạo thêm tài khoản từ tệp.",
             )]
     return "create", []
 
@@ -473,7 +473,7 @@ def _plan(index: _Index, envelope: dict) -> list[_Decision]:
                     existing.email if existing is not None else record.get("institutional_email")
                 ),
                 "blocking": False,
-                "reason": "Trùng họ tên và đơn vị — chỉ cảnh báo, không gộp hồ sơ.",
+                "reason": "Trùng họ tên và đơn vị - chỉ cảnh báo, không gộp hồ sơ.",
                 "source_id": record.get("source_id"),
             })
 

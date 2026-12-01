@@ -127,8 +127,14 @@ class LecturersWithoutCandidatesResponse(BaseModel):
 
 
 class ReviewLecturerSummary(BaseModel):
+    """Enough to tell apart lecturers who share a full name (several "Nguyễn Thị Dung")."""
+
     id: uuid.UUID
     full_name: str
+    email: str | None = None
+    faculty: str | None = None
+    department: str | None = None
+    academic_degree: str | None = None
 
 
 class ReviewAuthorSummary(BaseModel):
@@ -214,6 +220,11 @@ class ReviewNameEvidenceResponse(BaseModel):
     evidence_fingerprint: str
 
 
+class ReviewLecturerPublicationSource(BaseModel):
+    source_system: str
+    url: str | None = None
+
+
 class ReviewPublicationEvidenceResponse(BaseModel):
     evidence_id: uuid.UUID
     evidence_kind: Literal["PUBLICATION"]
@@ -227,6 +238,8 @@ class ReviewPublicationEvidenceResponse(BaseModel):
     doi: str | None = None
     eid: str | None = None
     candidate_scopus_author_id: uuid.UUID | None = None
+    lecturer_source: ReviewLecturerPublicationSource | None = None
+    scopus_author_order: int | None = None
     source_refs: list[Any] = Field(default_factory=list)
     evidence_fingerprint: str
 

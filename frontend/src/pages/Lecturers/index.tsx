@@ -30,6 +30,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
 import ScopusIdentitiesSummary, { type ScopusIdentitiesEditorHandle } from "./ScopusIdentitiesSummary";
+import ScopusMergeListModal from "./ScopusMergeListModal";
 
 export default function LecturersPage() {
   const toast = useToast();
@@ -56,7 +57,7 @@ export default function LecturersPage() {
   const [pageInputValue, setPageInputValue] = useState<string>("1");
   const [pageSize, setPageSize] = useState<number>(10);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [activeFilter, setActiveFilter] = useState<"all" | "linked" | "not_linked" | "locked" | "warning" | "manual" | null>("all");
+  const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive" | "no_email" | "linked" | "not_linked" | "locked" | "warning" | "manual" | null>("all");
 
   const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
   const hasUnappliedSearch = search !== appliedSearch;
@@ -779,6 +780,9 @@ export default function LecturersPage() {
 
   const filteredLecturers = (activeFilter && activeFilter !== "all"
     ? lecturers.filter((lec) => {
+        if (activeFilter === "active") return lec.is_active;
+        if (activeFilter === "inactive") return !lec.is_active;
+        if (activeFilter === "no_email") return !lec.institutional_email?.trim();
         if (activeFilter === "linked") return lec.account !== null;
         if (activeFilter === "not_linked") return lec.account === null;
         if (activeFilter === "locked") return lec.account !== null && !lec.account.is_active;
@@ -802,6 +806,8 @@ export default function LecturersPage() {
   const pagedLecturers = isFilterMode
     ? filteredLecturers
     : filteredLecturers.slice((page - 1) * pageSize, page * pageSize);
+
+  const [showMergeList, setShowMergeList] = useState(false);
 
   // Export JSON Handler
   const handleExportJson = async () => {
@@ -846,6 +852,16 @@ export default function LecturersPage() {
         </div>
 
         <div className="page-action-group">
+          {/* Scopus ID merge-request list */}
+          <button
+            type="button"
+            onClick={() => setShowMergeList(true)}
+            className={buttonClass("secondary", "md", true)}
+            title={locale === "vi" ? "Giảng viên có nhiều Scopus ID, để đề nghị Scopus gộp" : "Lecturers with several Scopus IDs, to ask Scopus to merge"}
+          >
+            <span className="truncate">{locale === "vi" ? "Danh sách gộp ID" : "ID merge list"}</span>
+          </button>
+
           {/* Export JSON Button */}
           <button
             type="button"
@@ -878,18 +894,18 @@ export default function LecturersPage() {
       </div>
 
       {/* KPI Stats Grid - Lecturer-Centric 5 Cards (clickable filters) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-9 gap-3 sm:gap-4">
         <button
           type="button"
           onClick={() => handleFilterCard("all")}
-          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
             activeFilter === "all"
               ? "border-slate-400 bg-slate-100 ring-2 ring-slate-300"
               : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50"
           }`}
         >
           <span className="text-xs font-medium text-slate-500">
-            {locale === "vi" ? "Tổng giảng viên" : "Total Lecturers"}
+            {locale === "vi" ? "Tổng hồ sơ" : "Total profiles"}
           </span>
           <p className="mt-1 text-2xl font-black text-slate-800">
             {stats ? stats.total_lecturers : totalRecords}
@@ -898,8 +914,59 @@ export default function LecturersPage() {
 
         <button
           type="button"
+          onClick={() => handleFilterCard("active")}
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+            activeFilter === "active"
+              ? "border-teal-500 bg-teal-50 ring-2 ring-teal-300/50"
+              : "border-slate-200/80 bg-white hover:border-teal-200 hover:shadow-sm"
+          }`}
+          title={locale === "vi" ? "Hồ sơ đang sử dụng" : "Profiles in use"}
+        >
+          <span className="text-xs font-medium text-teal-600">
+            {locale === "vi" ? "Đang công tác" : "Active"}
+          </span>
+          <p className="mt-1 text-2xl font-black text-teal-600">
+            {stats ? (stats.active_lecturers ?? 0) : 0}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleFilterCard("inactive")}
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+            activeFilter === "inactive"
+              ? "border-slate-400 bg-slate-50 ring-2 ring-slate-300/50"
+              : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50"
+          }`}
+          title={locale === "vi" ? "Hồ sơ không còn sử dụng: đã nghỉ hưu, không còn trên trang giảng viên của trường hoặc đã gộp vào hồ sơ khác" : "Profiles no longer in use: retired, removed from the faculty directory or merged"}
+        >
+          <span className="text-xs font-medium text-slate-500">
+            {locale === "vi" ? "Ngừng sử dụng" : "Inactive"}
+          </span>
+          <p className="mt-1 text-2xl font-black text-slate-500">
+            {stats ? (stats.inactive_lecturers ?? 0) : 0}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleFilterCard("no_email")}
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+            activeFilter === "no_email"
+              ? "border-orange-500 bg-orange-50 ring-2 ring-orange-300/50"
+              : "border-slate-200/80 bg-white hover:border-orange-200 hover:shadow-sm"
+          }`}
+          title={locale === "vi" ? "Chưa có email nên chưa đăng nhập Google và chưa đối chiếu theo email được" : "Without an email the lecturer cannot sign in with Google or be matched by email"}
+        >
+          <span className="text-xs font-medium text-orange-600">
+            {locale === "vi" ? "Chưa có email" : "No email"}
+          </span>
+          <p className="mt-1 text-2xl font-black text-orange-600">
+            {stats ? (stats.missing_email ?? 0) : 0}
+          </p>
+        </button>
+        <button
+          type="button"
           onClick={() => handleFilterCard("linked")}
-          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
             activeFilter === "linked"
               ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-300/50"
               : "border-slate-200/80 bg-white hover:border-emerald-200 hover:shadow-sm"
@@ -916,7 +983,7 @@ export default function LecturersPage() {
         <button
           type="button"
           onClick={() => handleFilterCard("not_linked")}
-          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
             activeFilter === "not_linked"
               ? "border-slate-400 bg-slate-50 ring-2 ring-slate-300/50"
               : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50"
@@ -933,7 +1000,7 @@ export default function LecturersPage() {
         <button
           type="button"
           onClick={() => handleFilterCard("locked")}
-          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
             activeFilter === "locked"
               ? "border-rose-500 bg-rose-50 ring-2 ring-rose-300/50"
               : "border-slate-200/80 bg-white hover:border-rose-200 hover:shadow-sm"
@@ -950,7 +1017,7 @@ export default function LecturersPage() {
         <button
           type="button"
           onClick={() => handleFilterCard("warning")}
-          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all cursor-pointer ${
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all cursor-pointer ${
             activeFilter === "warning"
               ? "border-amber-500 bg-amber-50 ring-2 ring-amber-300/50"
               : "border-slate-200/80 bg-white hover:border-amber-200 hover:shadow-sm"
@@ -960,14 +1027,14 @@ export default function LecturersPage() {
             {locale === "vi" ? "Cảnh báo" : "Warnings"}
           </span>
           <p className="mt-1 text-2xl font-black text-amber-600">
-            {stats ? stats.warning_count : "—"}
+            {stats ? stats.warning_count : "-"}
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => handleFilterCard("manual")}
-          className={`rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+          className={`flex flex-col justify-between rounded-[5px] border p-4 shadow-xs text-left transition-all duration-150 active:scale-[0.98] cursor-pointer ${
             activeFilter === "manual"
               ? "border-[#3A5FC3] bg-[#3A5FC3]/5 ring-2 ring-[#3A5FC3]/30"
               : "border-slate-200/80 bg-white hover:border-[#3A5FC3]/40 hover:shadow-sm"
@@ -1021,6 +1088,9 @@ export default function LecturersPage() {
               <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
               </svg>
+              {activeFilter === "active" && (locale === "vi" ? "Đang công tác" : "Active")}
+              {activeFilter === "inactive" && (locale === "vi" ? "Ngừng sử dụng" : "Inactive")}
+              {activeFilter === "no_email" && (locale === "vi" ? "Chưa có email" : "No email")}
               {activeFilter === "linked" && (locale === "vi" ? "Đã có tài khoản" : "Account Linked")}
               {activeFilter === "not_linked" && (locale === "vi" ? "Chưa có tài khoản" : "No Account")}
               {activeFilter === "locked" && (locale === "vi" ? "Tài khoản bị khóa" : "Locked")}
@@ -1069,7 +1139,7 @@ export default function LecturersPage() {
               <col className="w-[15%]" />
               <col className="w-[13%]" />
             </colgroup>
-            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+            <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
               <tr>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{locale === "vi" ? "Giảng viên" : "Lecturer"}</th>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.lecturers.colEmail}</th>
@@ -1104,7 +1174,7 @@ export default function LecturersPage() {
                 </tr>
               ) : (
                 pagedLecturers.map((lec) => {
-                  const degreeRank = [lec.academic_rank, lec.academic_degree].filter(Boolean).join(" / ") || "—";
+                  const degreeRank = [lec.academic_rank, lec.academic_degree].filter(Boolean).join(" / ") || "-";
                   return (
                     <tr key={lec.id} className="transition-colors duration-300 hover:bg-slate-50/50">
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 align-middle whitespace-nowrap">
@@ -1118,18 +1188,18 @@ export default function LecturersPage() {
                             <span className="block whitespace-normal break-words font-medium leading-tight text-slate-800" title={lec.full_name}>
                               {lec.full_name}
                             </span>
-                            <span className="block truncate text-[10px] text-slate-400" title={lec.position || lec.staff_code || "—"}>
+                            <span className="block truncate text-[10px] text-slate-400" title={lec.position || lec.staff_code || "-"}>
                               {lec.position
                                 ? lec.position
-                                : lec.staff_code || "—"}
+                                : lec.staff_code || "-"}
                             </span>
                           </div>
                         </div>
                       </td>
 
                       <td className="max-w-0 border-r border-b border-slate-100 px-2.5 py-3.5 font-medium text-slate-700 align-middle whitespace-nowrap">
-                        <span className="block truncate" title={lec.institutional_email || "—"}>
-                          {lec.institutional_email || "—"}
+                        <span className="block truncate" title={lec.institutional_email || "-"}>
+                          {lec.institutional_email || "-"}
                         </span>
                       </td>
 
@@ -1141,12 +1211,12 @@ export default function LecturersPage() {
                         {lec.account ? (
                           <span
                             title={getAccountRoleLabel(lec.account.role)}
-                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-violet-400 bg-white px-2.5 py-0.5 text-xs font-bold text-violet-700"
+                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-violet-400 bg-white px-2.5 py-0.5 text-sm font-bold text-violet-700"
                           >
                             {getAccountRoleLabel(lec.account.role)}
                           </span>
                         ) : (
-                          <span className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-500">
+                          <span className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-500">
                             {locale === "vi" ? "Chưa cấp" : "Not Linked"}
                           </span>
                         )}
@@ -1159,28 +1229,28 @@ export default function LecturersPage() {
                             title={lec.merged_into_id
                               ? (locale === "vi" ? `Đã gộp vào ${lec.merged_into_name ?? ""} (${lec.merged_into_email})` : `Merged into ${lec.merged_into_name ?? ""} (${lec.merged_into_email})`)
                               : t.lecturers.profileDisabledHint}
-                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600"
+                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-400 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-600"
                           >
                             <span>{lec.merged_into_id ? t.lecturers.profileMerged : t.lecturers.profileDisabled}</span>
                           </span>
                         ) : lec.account && !lec.account.is_active ? (
                           <span
                             title={locale === "vi" ? "Tài khoản đang bị khóa" : "Account locked"}
-                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-rose-300 bg-white px-2.5 py-0.5 text-xs font-bold text-rose-700"
+                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-rose-300 bg-white px-2.5 py-0.5 text-sm font-bold text-rose-700"
                           >
                             <span>{locale === "vi" ? "Đã khóa" : "Locked"}</span>
                           </span>
                         ) : lec.has_warning ? (
                           <span
                             title={lec.warning_reason || (locale === "vi" ? "Cần rà soát trùng tên" : "Review duplicate")}
-                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700"
+                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-amber-400 bg-white px-2.5 py-0.5 text-sm font-bold text-amber-700"
                           >
                             <span>{locale === "vi" ? "Cảnh báo" : "Warning"}</span>
                           </span>
                         ) : (
                           <span
                             title={lec.account ? t.lecturers.accountEnabledHint : t.lecturers.profilePresentHint}
-                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-emerald-400 bg-white px-2.5 py-0.5 text-xs font-bold text-emerald-600"
+                            className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-emerald-400 bg-white px-2.5 py-0.5 text-sm font-bold text-emerald-600"
                           >
                             <span>{lec.account ? t.lecturers.accountEnabled : t.lecturers.profilePresent}</span>
                           </span>
@@ -1192,7 +1262,7 @@ export default function LecturersPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenDetailModal(lec)}
-                          className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
+                          className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
                         >
                           {locale === "vi" ? "Chi tiết" : "Detail"}
                         </button>
@@ -1214,11 +1284,11 @@ export default function LecturersPage() {
                   {locale === "vi" ? "Kết quả lọc:" : "Filtered:"}{" "}
                   <strong>{filteredLecturers.length}</strong>
                   {" "}
-                  {locale === "vi" ? "giảng viên" : "lecturers"}
+                  {locale === "vi" ? "hồ sơ" : "profiles"}
                 </>
               ) : (
                 <>
-                  {t.lecturers.showing} <strong>{pagedLecturers.length}</strong> {t.lecturers.of} {totalRecords} {locale === "vi" ? "giảng viên" : "lecturers"}
+                  {t.lecturers.showing} <strong>{pagedLecturers.length}</strong> {t.lecturers.of} {totalRecords} {locale === "vi" ? "hồ sơ" : "profiles"}
                 </>
               )}
             </span>
@@ -1298,6 +1368,8 @@ export default function LecturersPage() {
       </div>
 
       {/* ====================================================================== */}
+      {showMergeList && <ScopusMergeListModal locale={locale} onClose={() => setShowMergeList(false)} />}
+
       {/* MODAL 1: THÊM GIẢNG VIÊN */}
       {/* ====================================================================== */}
       {isAddModalOpen && (
@@ -1393,8 +1465,8 @@ export default function LecturersPage() {
                       />
                       <p className="mt-1 text-[11px] text-slate-400">
                         {locale === "vi"
-                          ? "Để trống nếu chưa cấp tài khoản — giảng viên có thể tự đăng nhập bằng Google sau, hoặc bạn cấp mật khẩu sau trong trang Chi tiết. Nếu nhập, tối thiểu 8 ký tự."
-                          : "Leave blank to skip granting an account now — the lecturer can sign in with Google later, or you can grant a password afterwards from the Detail page. If entered, minimum 8 characters."}
+                          ? "Để trống nếu chưa cấp tài khoản - giảng viên có thể tự đăng nhập bằng Google sau, hoặc bạn cấp mật khẩu sau trong trang Chi tiết. Nếu nhập, tối thiểu 8 ký tự."
+                          : "Leave blank to skip granting an account now - the lecturer can sign in with Google later, or you can grant a password afterwards from the Detail page. If entered, minimum 8 characters."}
                       </p>
                     </div>
 
@@ -1438,7 +1510,7 @@ export default function LecturersPage() {
                       >
                         <option value="LECTURER">{locale === "vi" ? "Giảng viên" : "Lecturer"}</option>
                         <option value="ADMIN">{locale === "vi" ? "Quản trị viên" : "Administrator"}</option>
-                        <option value="REVIEWER">{locale === "vi" ? "Phê duyệt viên" : "Reviewer"}</option>
+                        <option value="REVIEWER">{locale === "vi" ? "Người duyệt" : "Reviewer"}</option>
                       </select>
                     </div>
 
@@ -1873,6 +1945,16 @@ export default function LecturersPage() {
                       </div>
                     </div>
 
+                    <dl className="mt-3">
+                      <dt className="mb-1 font-semibold text-slate-600">{t.approvalQueue.fieldUnit}</dt>
+                      <dd className="break-words text-slate-800">
+                        {Array.from(new Set([
+                          selectedLecturer.faculty?.trim(),
+                          selectedLecturer.department?.trim(),
+                        ].filter(Boolean))).join(" - ") || t.common.noData}
+                      </dd>
+                    </dl>
+
                     {selectedLecturer.profile_url && (
                       <div className="mt-3">
                         <span className="font-semibold text-slate-600 block mb-1">
@@ -1959,7 +2041,7 @@ export default function LecturersPage() {
                               >
                                 <option value="LECTURER">{locale === "vi" ? "Giảng viên" : "Lecturer"}</option>
                                 <option value="ADMIN">{locale === "vi" ? "Quản trị viên" : "Administrator"}</option>
-                                <option value="REVIEWER">{locale === "vi" ? "Phê duyệt viên" : "Reviewer"}</option>
+                                <option value="REVIEWER">{locale === "vi" ? "Người duyệt" : "Reviewer"}</option>
                               </select>
                             </div>
                           </div>
@@ -1968,12 +2050,12 @@ export default function LecturersPage() {
                             <span className="font-semibold text-slate-600">{locale === "vi" ? "Phương thức đăng nhập" : "Login method"}</span>
                             <span className="flex flex-wrap justify-end gap-1.5">
                               {selectedLecturer.account?.has_password && (
-                                <span className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-[14px] font-bold text-slate-500">
+                                <span className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-semibold text-slate-500">
                                   Email
                                 </span>
                               )}
                               {selectedLecturer.account?.google_linked && (
-                                <span className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-[14px] font-bold text-slate-500">
+                                <span className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-semibold text-slate-500">
                                   Google
                                 </span>
                               )}
@@ -2140,7 +2222,7 @@ export default function LecturersPage() {
                                 >
                                   <option value="LECTURER">{locale === "vi" ? "Giảng viên" : "Lecturer"}</option>
                                   <option value="ADMIN">{locale === "vi" ? "Quản trị viên" : "Administrator"}</option>
-                                  <option value="REVIEWER">{locale === "vi" ? "Phê duyệt viên" : "Reviewer"}</option>
+                                  <option value="REVIEWER">{locale === "vi" ? "Người duyệt" : "Reviewer"}</option>
                                 </select>
                               </div>
                             </div>

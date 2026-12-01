@@ -1,18 +1,33 @@
 /** Safe helpers for the backend's stable `{ detail, code }` error contract. */
 
 import { ApiError } from "./client";
+import { pickLang } from "../utils/uiLocale";
 
-const CODE_MESSAGES: Readonly<Record<string, string>> = {
-  INVALID_CREDENTIALS: "Email hoặc mật khẩu không đúng.",
-  TOO_MANY_LOGIN_ATTEMPTS: "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.",
-  ACCOUNT_LOCKED: "Tài khoản đang bị khóa.",
-  PASSWORD_RESET_BY_ADMIN: "Thông tin đăng nhập đã được quản trị viên thay đổi.",
-  SESSION_REVOKED: "Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.",
-  VERSION_CONFLICT: "Dữ liệu đã thay đổi. Vui lòng tải lại thông tin mới nhất.",
-  CANNOT_LOCK_CURRENT_USER: "Không thể khóa tài khoản đang sử dụng.",
-  CANNOT_RESET_CURRENT_USER:
+const CODE_MESSAGES: Readonly<Record<string, readonly [vi: string, en: string]>> = {
+  INVALID_CREDENTIALS: ["Email hoặc mật khẩu không đúng.", "Incorrect email or password."],
+  TOO_MANY_LOGIN_ATTEMPTS: [
+    "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.",
+    "Too many failed sign-in attempts. Please try again in a few minutes.",
+  ],
+  ACCOUNT_LOCKED: ["Tài khoản đang bị khóa.", "This account is locked."],
+  PASSWORD_RESET_BY_ADMIN: [
+    "Thông tin đăng nhập đã được quản trị viên thay đổi.",
+    "Your sign-in details were changed by an administrator.",
+  ],
+  SESSION_REVOKED: [
+    "Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.",
+    "Your session has changed. Please sign in again.",
+  ],
+  VERSION_CONFLICT: [
+    "Dữ liệu đã thay đổi. Vui lòng tải lại thông tin mới nhất.",
+    "The data has changed. Please reload the latest version.",
+  ],
+  CANNOT_LOCK_CURRENT_USER: ["Không thể khóa tài khoản đang sử dụng.", "You cannot lock the account you are using."],
+  CANNOT_RESET_CURRENT_USER: [
     "Không thể đặt lại mật khẩu quản trị viên đang sử dụng từ màn hình này.",
-  SYSTEM_RESET_DISABLED: "Chức năng reset đã bị tắt tạm thời.",
+    "You cannot reset the password of the administrator account you are using from this screen.",
+  ],
+  SYSTEM_RESET_DISABLED: ["Chức năng đặt lại hệ thống đang tắt.", "System reset is disabled."],
 };
 
 export function getApiErrorCode(error: unknown): string | undefined {
@@ -29,24 +44,25 @@ export function hasApiErrorCode(error: unknown, code: string): boolean {
 
 export function getApiErrorMessage(
   error: unknown,
-  fallbackMessage = "Có lỗi xảy ra. Vui lòng thử lại sau.",
+  fallbackMessage = pickLang("Có lỗi xảy ra. Vui lòng thử lại sau.", "Something went wrong. Please try again later."),
 ): string {
   if (error instanceof ApiError) {
     if (error.code && CODE_MESSAGES[error.code]) {
-      return CODE_MESSAGES[error.code];
+      const [vi, en] = CODE_MESSAGES[error.code];
+      return pickLang(vi, en);
     }
 
     if (error.status === 401) {
-      return "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.";
+      return pickLang("Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.", "Your session has expired. Please sign in again.");
     }
     if (error.status === 403) {
-      return "Bạn không có quyền thực hiện thao tác này.";
+      return pickLang("Bạn không có quyền thực hiện thao tác này.", "You do not have permission to do this.");
     }
     if (error.status === 404) {
-      return "Không tìm thấy dữ liệu yêu cầu.";
+      return pickLang("Không tìm thấy dữ liệu yêu cầu.", "The requested data was not found.");
     }
     if (error.status >= 500) {
-      return "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.";
+      return pickLang("Máy chủ đang gặp sự cố. Vui lòng thử lại sau.", "The server is having problems. Please try again later.");
     }
 
     // Validation/business details from 4xx responses are intended for users;
@@ -58,7 +74,10 @@ export function getApiErrorMessage(
 
   if (error instanceof Error) {
     if (error.name === "TypeError" && error.message.includes("fetch")) {
-      return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng.";
+      return pickLang(
+        "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng.",
+        "Cannot reach the server. Please check your network connection.",
+      );
     }
   }
 

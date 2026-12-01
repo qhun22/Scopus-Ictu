@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -22,7 +23,10 @@ from app.models.candidate import (
     LecturerScopusCandidateEvidence,
     LecturerScopusCandidateObservation,
 )
+from app.models.master_lecturer import LecturerSourceSnapshot
+from app.models.publication import Publication, PublicationAuthor
 from app.schemas.review_api import (
+    ReviewLecturerPublicationSource,
     ReviewNameEvidenceResponse,
     ReviewPublicationEvidenceResponse,
     ReviewSourceClaimEvidenceResponse,
@@ -78,7 +82,73 @@ def source_ref_ids(source_refs):
     return result
 
 
-def serialize_review_evidence(evidence_rows, publications):
+def _public_source_url(value: str | None) -> str | None:
+    if not value:
+        return None
+    value = value.strip()
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return None
+    if url.scheme in {"http", "https"} and url.hostname and url.username is None:
+        return value
+    return None
+
+
+def read_review_evidence(
+    db: Session,
+    evidence_rows: list[LecturerScopusCandidateEvidence],
+    *,
+    lecturer_id: uuid.UUID,
+    scopus_author_id: uuid.UUID,
+) -> tuple[list[ReviewNameEvidenceResponse], list[ReviewPublicationEvidenceResponse]]:
+    references = [
+        source_ref_ids(ev.source_refs or []) for ev in evidence_rows
+        if ev.evidence_kind == "PUBLICATION"
+    ]
+    publication_ids = {ref["publication"] for ref in references if "publication" in ref}
+    snapshot_ids = {
+        ref["lecturer_source_snapshot"] for ref in references if "lecturer_source_snapshot" in ref
+    }
+
+    publications = {}
+    author_orders = {}
+    if publication_ids:
+        publications = {
+            row.id: row
+            for row in db.scalars(select(Publication).where(Publication.id.in_(publication_ids)))
+        }
+        author_orders = dict(db.execute(
+            select(PublicationAuthor.publication_id, PublicationAuthor.author_order).where(
+                PublicationAuthor.publication_id.in_(publication_ids),
+                PublicationAuthor.scopus_author_id == scopus_author_id,
+            )
+        ).all())
+
+    lecturer_sources = {}
+    if snapshot_ids:
+        snapshot = LecturerSourceSnapshot
+        lecturer_sources = {
+            snapshot_id: ReviewLecturerPublicationSource(
+                source_system=source_system,
+                url=_public_source_url(profile_url) or _public_source_url(source_url),
+            )
+            for snapshot_id, source_system, source_url, profile_url in db.execute(
+                select(
+                    snapshot.id, snapshot.source_system, snapshot.source_url,
+                    snapshot.raw_payload["canonical"]["profile_url"].as_string(),
+                ).where(
+                    snapshot.id.in_(snapshot_ids), snapshot.lecturer_id == lecturer_id,
+                )
+            )
+        }
+
+    return serialize_review_evidence(
+        evidence_rows, publications, lecturer_sources=lecturer_sources, author_orders=author_orders,
+    )
+
+
+def serialize_review_evidence(evidence_rows, publications, *, lecturer_sources=None, author_orders=None):
     """Existing live contract: NAME/PUBLICATION only; SOURCE_CLAIM remains gated."""
     names, papers = [], []
     for ev in evidence_rows:
@@ -101,17 +171,20 @@ def serialize_review_evidence(evidence_rows, publications):
         elif ev.evidence_kind == "PUBLICATION":
             ids = source_ref_ids(refs)
             canonical_id = ids.get("publication")
+            snapshot_id = ids.get("lecturer_source_snapshot")
             publication = publications.get(canonical_id)
             papers.append(ReviewPublicationEvidenceResponse(
                 **common, reconciliation=payload.get("reconciliation"),
                 known_publication_id=ids.get("lecturer_known_publication"),
-                lecturer_source_snapshot_id=ids.get("lecturer_source_snapshot"),
+                lecturer_source_snapshot_id=snapshot_id,
                 canonical_publication_id=canonical_id,
                 title=(publication.title if publication
                        else payload.get("canonical_publication_title")),
                 doi=publication.doi if publication else payload.get("canonical_publication_doi"),
                 eid=publication.eid if publication else payload.get("canonical_publication_eid"),
                 candidate_scopus_author_id=_uuid(payload.get("candidate_scopus_author_id")),
+                lecturer_source=lecturer_sources.get(snapshot_id) if lecturer_sources else None,
+                scopus_author_order=author_orders.get(canonical_id) if author_orders else None,
             ))
     return names, papers
 

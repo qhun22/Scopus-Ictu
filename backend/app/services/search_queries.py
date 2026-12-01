@@ -226,7 +226,11 @@ def _search_scopus_authors(
     rows = session.scalars(
         select(ScopusAuthor)
         .where(
-            or_(*conditions)
+            or_(*conditions),
+            # Placeholder rows from manual ID registration carry the ID as their "name" until a
+            # CSV import brings the real one; showing "60320483500" as a name reads as broken
+            # data (same rule as the admin author list in endpoints/authors.py).
+            ScopusAuthor.preferred_name != ScopusAuthor.scopus_id,
         )
         .order_by(
             ScopusAuthor.preferred_name.asc(),

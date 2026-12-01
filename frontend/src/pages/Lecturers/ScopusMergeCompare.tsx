@@ -1,0 +1,175 @@
+import { useState } from "react";
+import { getApiErrorMessage } from "../../api/errors";
+import { compareScopusMergeList, type MergeCompareResult, type MergeIdView } from "../../api/lecturers";
+import { buttonClass } from "../../components/ui/Button";
+import { useToast } from "../../contexts/ToastContext";
+
+const VERDICT_STYLE: Record<string, string> = {
+  "Khớp": "border-emerald-400 text-emerald-700",
+  "Hệ thống tìm thêm ID mới": "border-[#3A5FC3] text-[#3A5FC3]",
+  "Có ID mới và có ID chưa liên kết": "border-amber-400 text-amber-700",
+  "Có ID trong danh sách chưa liên kết": "border-amber-400 text-amber-700",
+  "Chưa khớp được hồ sơ giảng viên": "border-rose-300 text-rose-700",
+};
+
+function idText(v: MergeIdView, vi: boolean): string {
+  const who = v.approved_for.length
+    ? (vi ? `đã gắn: ${v.approved_for.join(", ")}` : `linked: ${v.approved_for.join(", ")}`)
+    : v.pending_for.length
+      ? (vi ? `chờ duyệt: ${v.pending_for.join(", ")}` : `pending: ${v.pending_for.join(", ")}`)
+      : v.in_data
+        ? (vi ? "có trong dữ liệu, chưa gắn" : "in data, not linked")
+        : (vi ? "không có trong dữ liệu đã nhập" : "not in imported data");
+  return `${v.scopus_id} (${v.publication_count})${v.preferred_name ? ` ${v.preferred_name}` : ""} - ${who}`;
+}
+
+/** Paste the lecturer's (GVHD) list and see what the system confirms or adds. Read-only. */
+export default function ScopusMergeCompare({ locale }: { locale: string }) {
+  const vi = locale === "vi";
+  const toast = useToast();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<MergeCompareResult | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      setResult(await compareScopusMergeList(text));
+    } catch (err) {
+      toast.error(vi ? "Không đối chiếu được" : "Compare failed", getApiErrorMessage(err, vi ? "Lỗi máy chủ." : "Server error."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadFile = async (file: File | undefined) => {
+    if (file) setText(await file.text());
+  };
+
+  const copyEnriched = async () => {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.text);
+      toast.success(vi ? "Đã sao chép" : "Copied", vi ? "Danh sách đã bổ sung ID hệ thống tìm thêm." : "List with the extra IDs found.");
+    } catch {
+      toast.error(vi ? "Không sao chép được" : "Copy failed", "");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="text-slate-600">
+        {vi
+          ? "Dán danh sách thầy gửi (dạng \"Tên ID (số bài) ID (số bài)\", bảng copy từ trang Hướng dẫn gộp tài khoản Scopus, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
+          : "Paste the list (\"Name ID (papers) ...\", a table copied from the merge guide page, or \"Scopus name  ID  papers\" rows) or pick a .txt/.csv file. Compare only; nothing is changed."}
+      </p>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={8}
+        className="w-full rounded-[5px] border border-slate-300 p-3 font-mono text-xs focus:border-[#3A5FC3] focus:outline-none"
+        placeholder="Đặng Quang Á 36852696600 (5) 55331947800 (2)"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={buttonClass("secondary", "md")}>
+          {vi ? "Chọn tệp" : "Choose file"}
+          <input type="file" accept=".txt,.csv,.tsv" className="hidden" onChange={(e) => loadFile(e.target.files?.[0])} />
+        </label>
+        <button type="button" className={buttonClass("primary", "md")} disabled={busy || !text.trim()} onClick={run}>
+          {busy ? (vi ? "Đang đối chiếu..." : "Comparing...") : (vi ? "Đối chiếu" : "Compare")}
+        </button>
+        {result && (
+          <button type="button" className={buttonClass("secondary", "md")} onClick={copyEnriched}>
+            {vi ? "Sao chép danh sách đã bổ sung" : "Copy enriched list"}
+          </button>
+        )}
+      </div>
+
+      {result && (
+        <>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {Object.entries(result.summary).map(([k, n]) => (
+              <span key={k} className="rounded-[5px] border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700">
+                {k}: {n}
+              </span>
+            ))}
+          </div>
+
+          {result.people.length > 0 && (
+            <div className="overflow-x-auto rounded-[5px] border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Trong danh sách" : "In the list"}</th>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Kết quả" : "Result"}</th>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Chi tiết ID" : "ID details"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.people.map((p, n) => (
+                    <tr key={`${p.name}-${n}`} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-2">
+                        <div className="font-semibold text-slate-800">{p.name}</div>
+                        <div className="text-xs text-slate-500">
+                          {p.lecturer
+                            ? `${vi ? "Hồ sơ" : "Profile"}: ${p.lecturer.full_name} (${p.lecturer.email ?? "-"}) · ${vi ? "khớp theo" : "by"} ${p.matched_by}`
+                            : p.matched_by}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-flex whitespace-nowrap rounded-[5px] border bg-white px-2 py-0.5 text-xs font-bold ${VERDICT_STYLE[p.verdict] ?? "border-slate-300 text-slate-600"}`}>
+                          {p.verdict}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs leading-relaxed">
+                        {p.matched_ids.map((v) => <div key={v.scopus_id} className="text-emerald-700">= {idText(v, vi)}</div>)}
+                        {p.new_ids.map((v) => <div key={v.scopus_id} className="font-bold text-[#3A5FC3]">+ {idText(v, vi)}</div>)}
+                        {p.unlinked_ids.map((v) => <div key={v.scopus_id} className="text-amber-700">? {idText(v, vi)}</div>)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {result.scopus_ids.length > 0 && (
+            <div className="overflow-x-auto rounded-[5px] border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Tên trên Scopus" : "Scopus name"}</th>
+                    <th className="px-3 py-2 font-semibold">Scopus ID</th>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Hệ thống" : "System"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.scopus_ids.map((x, n) => (
+                    <tr key={`${x.scopus_id}-${n}`} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-2">{x.name}</td>
+                      <td className="px-3 py-2 font-mono text-xs">{x.scopus_id} ({x.publication_count})</td>
+                      <td className="px-3 py-2 text-xs">
+                        <div className="font-semibold text-slate-700">{x.verdict}</div>
+                        {x.approved_for.length > 0 && (
+                          <div className="text-slate-600">{vi ? "Đã gắn" : "Linked"}: {x.approved_for.join("; ")}</div>
+                        )}
+                        {x.pending_for.length > 0 && (
+                          <div className="text-amber-700">{vi ? "Chờ duyệt" : "Pending"}: {x.pending_for.join("; ")}</div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-xs text-slate-500">
+            {vi
+              ? "Ký hiệu: = ID có ở cả hai bên; + ID hệ thống tìm thêm; ? ID trong danh sách nhưng chưa liên kết trong hệ thống. Số trong ngoặc là số bài trong dữ liệu đã nhập."
+              : "= in both; + found by the system; ? listed but not linked here. Number in brackets = papers in imported data."}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

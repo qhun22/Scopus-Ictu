@@ -112,6 +112,17 @@ def ictu_affiliation_paper_counts(
     Looks at the affiliation text the sources reported and at the units an ADMIN recorded by hand.
     """
 
+    return {
+        author_id: len(positions) for author_id, positions in
+        ictu_affiliation_positions(session, scopus_author_ids).items()
+    }
+
+
+def ictu_affiliation_positions(
+    session: Session, scopus_author_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, set[uuid.UUID]]:
+    """The author positions behind the corresponding ICTU fit signal."""
+
     ids = set(scopus_author_ids)
     if not ids:
         return {}
@@ -159,4 +170,4 @@ def ictu_affiliation_paper_counts(
         if is_ictu_affiliation(text):
             papers.setdefault(author_id, set()).add(position_id)
 
-    return {author_id: len(positions) for author_id, positions in papers.items()}
+    return papers

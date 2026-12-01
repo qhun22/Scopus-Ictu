@@ -14,7 +14,7 @@ function activeLocale(): string {
 }
 
 export function formatTimestamp(raw: string | null | undefined): string {
-  if (!raw) return "—";
+  if (!raw) return "-";
   const d = new Date(raw);
   if (isNaN(d.getTime())) return raw;
   return new Intl.DateTimeFormat(activeLocale(), {

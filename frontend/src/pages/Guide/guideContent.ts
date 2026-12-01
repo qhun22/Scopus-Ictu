@@ -52,10 +52,10 @@ const vi: GuideSection[] = [
         kind: "table",
         head: ["Vai trò", "Làm được gì", "Trang"],
         rows: [
-          ["Khách (chưa đăng nhập)", "Xem công bố công khai, chi tiết công bố, tra cứu tác giả", "Trang chủ, Công bố, Tra cứu tác giả"],
-          ["Giảng viên", "Xem công bố và định danh Scopus đã được duyệt của chính mình (chỉ đọc)", "Công bố của tôi, Liên kết Scopus, Hồ sơ cá nhân"],
-          ["Người duyệt", "Duyệt các cặp giảng viên – tác giả Scopus", "Duyệt đối sánh, Lịch sử duyệt"],
-          ["Quản trị (ADMIN)", "Toàn bộ: nhập dữ liệu, chuẩn hoá, thu thập đơn vị, người dùng, nhật ký, xuất dữ liệu", "Tất cả các mục trong menu"],
+          ["Khách (chưa đăng nhập)", "Xem công bố công khai, chi tiết công bố; tra cứu tác giả Scopus và giảng viên (tên, khoa/bộ môn, ORCID, ID Scopus đã duyệt; không hiện email)", "Trang chủ, Công bố, Tra cứu tác giả"],
+          ["Giảng viên", "Xem công bố và liên kết Scopus đã được duyệt của chính mình, tự sửa một số thông tin hồ sơ, gửi báo lỗi", "Công bố của tôi, Liên kết Scopus, Hồ sơ cá nhân, Báo lỗi"],
+          ["Người duyệt", "Duyệt các cặp giảng viên - tác giả Scopus, chọn ID Scopus chính, xử lý báo lỗi", "Duyệt đối sánh, Lịch sử duyệt, Báo lỗi"],
+          ["Quản trị (ADMIN)", "Toàn bộ: nhập dữ liệu, chuẩn hoá, thu thập đơn vị, hồ sơ giảng viên và tài khoản, thu hồi liên kết, nhật ký, xuất dữ liệu", "Tất cả các mục trong menu"],
         ],
       },
       {
@@ -96,7 +96,7 @@ const vi: GuideSection[] = [
       {
         kind: "steps",
         items: [
-          "Vào Duyệt đối sánh. Mỗi dòng là một cặp \"giảng viên – tác giả Scopus\" do hệ thống đề xuất.",
+          "Vào Duyệt đối sánh. Mỗi dòng là một cặp \"giảng viên - tác giả Scopus\" do hệ thống đề xuất.",
           "Mở chi tiết cặp để xem căn cứ (tên, công bố chung, đơn vị ICTU) và mức phù hợp (Cao, Vừa, Thấp, Chưa đủ căn cứ).",
           "Bấm Chấp nhận hoặc Từ chối. Khi chỉ có bằng chứng tên, tác giả dùng chung, hoặc nhiều đề xuất cho một giảng viên, hệ thống bắt buộc nhập lý do.",
           "Quyết định được ghi vào Lịch sử duyệt. Cặp đã từ chối có thể Mở lại để xét lại; việc Thu hồi một cặp đã chấp nhận do quản trị viên thực hiện.",
@@ -119,10 +119,10 @@ const vi: GuideSection[] = [
         kind: "steps",
         items: [
           "Nhập dữ liệu → ô Tải tệp Giảng viên: chọn tệp .json, xem kết quả kiểm tra rồi Xác nhận nhập.",
-          "Nhập dữ liệu → ô Tải tệp Scopus: kéo thả tệp .csv (tối đa 20 MB). Hệ thống báo lỗi theo từng dòng và từ chối tệp trùng nội dung. Có thể Hủy tiến trình; dữ liệu đã ghi được giữ để truy vết.",
+          "Nhập dữ liệu → ô Tải tệp Scopus (chỉ làm được sau bước 1): kéo thả tệp .csv (tối đa 20 MB). Hệ thống báo lỗi theo từng dòng; nếu tệp trùng nội dung với một đợt nhập trước, hệ thống hỏi bạn có muốn nhập lại không. Sau đó bấm Chi tiết ở đợt nhập để Xác nhận nhập hoặc Hủy tiến trình; dữ liệu đã ghi được giữ để truy vết.",
           "Chuẩn hóa công bố: chuyển dòng thô thành công bố chuẩn, gộp trùng theo mã EID, không ghi đè dữ liệu gốc.",
-          "Đơn vị tác giả → mục 3 Bắt đầu thu thập trực tuyến (tra OpenAlex, Crossref, ORCID theo DOI; chạy nền, tạm dừng và tiếp tục được) → mục 4 Xem trước (chỉ tính thử) → Xác nhận áp dụng.",
-          "Đơn vị tác giả → mục 5 Rà soát và hiệu chỉnh thủ công: lọc Chưa có đơn vị, Nguồn mâu thuẫn, Chỉ đối chiếu chưa xác minh; thêm, sửa, thu hồi đơn vị kèm nguồn và lý do.",
+          "Đơn vị tác giả → mục 2 Thu thập đơn vị trực tuyến: bấm Bắt đầu thu thập trực tuyến (tra OpenAlex, Crossref, ORCID theo DOI; chạy nền, tạm dừng và tiếp tục được) → mục 3 Xem trước và áp dụng (chỉ tính thử) → Xác nhận áp dụng.",
+          "Đơn vị tác giả → mục 4 Rà soát và hiệu chỉnh thủ công: lọc Chưa có đơn vị, Nguồn mâu thuẫn, Chỉ đối chiếu chưa xác minh; thêm, sửa, thu hồi đơn vị kèm nguồn và lý do.",
           "Đối sánh dữ liệu → Tạo danh sách đề xuất. Chạy lại an toàn, không ghi đè quyết định đã duyệt.",
           "Duyệt đối sánh (xem mục dành cho người duyệt).",
         ],
@@ -164,7 +164,7 @@ const vi: GuideSection[] = [
           ["Chấp nhận nhầm một cặp", "Quản trị viên: Duyệt đối sánh → Thu hồi (kèm lý do)"],
           ["Từ chối nhầm một cặp", "Người duyệt hoặc quản trị: Mở lại để xét lại"],
           ["Nhập nhầm danh sách giảng viên", "Nhập dữ liệu → Chi tiết đợt nhập → hoàn tác (rollback)"],
-          ["Nhập nhầm tệp Scopus", "Hủy tiến trình khi đang chạy; đợt đã ẩn khỏi lịch sử có thể khôi phục lại"],
+          ["Nhập nhầm tệp Scopus", "Hủy tiến trình khi đang chạy hoặc chờ xác nhận; Xóa đợt nhập khi dữ liệu của đợt chưa được dùng; có thể ẩn đợt khỏi lịch sử và Khôi phục hiển thị lại. Đợt nhập Scopus không có nút hoàn tác"],
           ["Cần xem ai đã làm gì", "Nhật ký hệ thống (ADMIN) hoặc Lịch sử duyệt"],
         ],
       },
@@ -255,10 +255,10 @@ const en: GuideSection[] = [
         kind: "table",
         head: ["Role", "What it can do", "Pages"],
         rows: [
-          ["Guest (not signed in)", "View public publications, publication details, author lookup", "Home, Publications, Author Lookup"],
-          ["Lecturer", "View own publications and approved Scopus identities (read-only)", "My Publications, Scopus Identity, My Profile"],
-          ["Reviewer", "Review lecturer – Scopus author pairs", "Review Matches, Review Log"],
-          ["Administrator (ADMIN)", "Everything: import, normalization, affiliation collection, users, audit log, export", "All menu items"],
+          ["Guest (not signed in)", "View public publications and details; look up Scopus authors and lecturers (name, unit, ORCID, approved Scopus IDs; no e-mail)", "Home, Publications, Author Lookup"],
+          ["Lecturer", "View own publications and approved Scopus links, edit some profile details, send issue reports", "My Publications, Scopus Identity, My Profile, Report Issue"],
+          ["Reviewer", "Review lecturer - Scopus author pairs, choose the main Scopus ID, handle issue reports", "Review Matches, Review Log, Issue Reports"],
+          ["Administrator (ADMIN)", "Everything: import, normalization, affiliation collection, lecturer profiles and accounts, revoking links, system log, export", "All menu items"],
         ],
       },
       {
@@ -299,7 +299,7 @@ const en: GuideSection[] = [
       {
         kind: "steps",
         items: [
-          "Open Review Matches. Each row is a \"lecturer – Scopus author\" pair suggested by the system.",
+          "Open Review Matches. Each row is a \"lecturer - Scopus author\" pair suggested by the system.",
           "Open the pair's details to see the evidence (name, shared publications, ICTU affiliation) and the fit level (High, Medium, Low, Not enough evidence).",
           "Click Accept or Reject. When the evidence is name-only, the Scopus author is shared, or several suggestions exist for one lecturer, a reason is required.",
           "Decisions are recorded in the Review Log. A rejected pair can be Reopened for another look; revoking an accepted pair is done by an administrator.",
@@ -322,10 +322,10 @@ const en: GuideSection[] = [
         kind: "steps",
         items: [
           "Data Import → Lecturer file box: choose a .json file, review the check result, then Confirm import.",
-          "Data Import → Scopus file box: drop a .csv (max 20 MB). The system reports errors per row and rejects files with duplicate content. You can cancel the run; data already written is kept for traceability.",
+          "Data Import → Scopus file box (only after step 1): drop a .csv (max 20 MB). The system reports errors per row; if the file has the same content as an earlier import, it asks whether to import it again. Then open Details on the batch to Confirm import or Cancel; data already written is kept for traceability.",
           "Normalize publications: turns raw rows into canonical publications, merges duplicates by EID, never overwrites raw data.",
-          "Author Affiliations → section 3 Start online collection (looks up OpenAlex, Crossref, ORCID by DOI; runs in the background, can pause and resume) → section 4 Preview (dry run) → Confirm apply.",
-          "Author Affiliations → section 5 Manual review: filter No affiliation, Conflicting sources, Matched only (unverified); add, edit or revoke affiliations with source and reason.",
+          "Author Affiliations → section 2 Online affiliation collection: click Start online collection (looks up OpenAlex, Crossref, ORCID by DOI; runs in the background, can pause and resume) → section 3 Preview and apply (dry run) → Confirm apply.",
+          "Author Affiliations → section 4 Manual review: filter No affiliation, Conflicting sources, Matched only (unverified); add, edit or revoke affiliations with source and reason.",
           "Data Matching → Generate suggestion list. Safe to re-run; it never overwrites decisions already made.",
           "Review Matches (see the reviewer section).",
         ],
@@ -367,7 +367,7 @@ const en: GuideSection[] = [
           ["A pair was accepted by mistake", "Administrator: Review Matches → Revoke (with a reason)"],
           ["A pair was rejected by mistake", "Reviewer or administrator: Reopen to look again"],
           ["Wrong lecturer list imported", "Data Import → import Details → roll back"],
-          ["Wrong Scopus file imported", "Cancel while running; an import hidden from history can be restored"],
+          ["Wrong Scopus file imported", "Cancel while running or awaiting confirmation; Delete import when its data is not in use yet; a batch can be hidden from history and its visibility restored. Scopus batches have no rollback"],
           ["Who did what", "Audit Log (ADMIN) or Review Log"],
         ],
       },

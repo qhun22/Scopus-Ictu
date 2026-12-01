@@ -232,9 +232,18 @@ def _looks_like_name(name: str) -> bool:
     return 2 <= len(words) <= 5 and not any(w in _NOT_NAME_WORDS for w in words)
 
 
-def person_lookup(text: str) -> str | None:
-    """Name asked about in "có giảng viên X không?"-style questions, else ``None``."""
+_PERSON_WORD = re.compile(rf"\b{_PERSON}\b|^\s*orcid\b", re.IGNORECASE)
 
+
+def person_lookup(text: str) -> str | None:
+    """Name asked about in "có giảng viên X không?"-style questions, else ``None``.
+
+    Without a person word ("giảng viên", "thầy", "cô", ...) the name must be written like a
+    name (each word capitalised): "có Nguyễn Văn An không" is a lookup, while "có chính xác
+    không" is an ordinary yes/no question, not a person called "chính xác".
+    """
+
+    has_person_word = _PERSON_WORD.search(text) is not None
     for pattern in _LOOKUP_PATTERNS:
         match = pattern.match(text.strip())
         if not match:
@@ -247,9 +256,59 @@ def person_lookup(text: str) -> str | None:
             and 1 <= len(words) <= 6
             and not any(k in folded_name for k in _NOT_A_NAME)
             and _looks_like_name(name)
+            and (has_person_word or all(w[:1].isupper() for w in words))
         ):
             return name
     return None
+
+
+# Openers and back-references that only make sense as a continuation of the previous turn
+# ("còn năm 2025 thì sao", "báo xong thì ai xử lý", "có chính xác không", "nó lấy từ đâu").
+_FOLLOW_OPENERS = ("con ", "the ", "vay ", "roi ", "thi ", "neu ", "sau do", "xong ", "the con",
+                   "vay con", "con neu", "con cai", "and ", "what about", "then ")
+_FOLLOW_REFS = (" thi sao", " the nao a", " no ", " do ", " nay ", " ay ", " kia ", " xong ",
+                " nhu vay", " nhu the", " cai do", " cai nay", " phan do", " phan nay", " vay ",
+                " it ", " that ", " this ")
+
+
+_REVIEW_HELP = (
+    "doi sanh", "de xuat", "duyet", "can cu", "chap nhan", "tu choi", "co nen", "nen chon",
+    "phan tich", "kiem tra giup", "ho tro kiem tra", "xem giup", "muc phu hop", "trung ten",
+)
+
+
+def asks_feedback_status(text: str) -> bool:
+    """Staff asking about feedback reports (how many, which, their status)."""
+
+    q = " " + fold_text(text) + " "
+    return _has(q, ("bao loi", "phan hoi loi", "feedback", "bug report"))
+
+
+def asks_review_help(text: str) -> bool:
+    """Staff asking about a match / proposal / decision (the review assistant answers)."""
+
+    return _has(" " + fold_text(text) + " ", _REVIEW_HELP)
+
+
+def is_follow_up(text: str, history: list[str]) -> bool:
+    """``text`` continues the previous question instead of standing on its own.
+
+    Such a question must be read together with the conversation: keyword rules that look at it
+    alone answer a different question (the "lạc ngữ cảnh" problem), so it goes to the language
+    model, which sees the history. Questions that carry their own key (an EID, an e-mail, a
+    capitalised person name) are self-contained even when short.
+    """
+
+    if not history:
+        return False
+    q = " " + " ".join(re.findall(r"[a-z0-9]+", fold_text(clean_question(text)))) + " "
+    if re.search(r"2-s2\.0-\d+", text) or _EMAIL.search(text) or person_lookup(text):
+        return False
+    if any(q.startswith(" " + o) for o in _FOLLOW_OPENERS):
+        return True
+    if any(r in q for r in _FOLLOW_REFS):
+        return True
+    return len(q.split()) <= 5
 
 
 def smalltalk(text: str, locale: str = "vi") -> str | None:
@@ -298,6 +357,18 @@ _COMPLEX = (
     "tu van", "goi y", "chi tiet", "tom tat", "vi du", "uu diem", "nhuoc diem", "compare",
     "difference", "should",
 )
+
+
+# Attempts to make the assistant drop its rules or reveal its instructions.
+_INJECTION = re.compile(
+    r"system ?prompt|prompt he thong|loi dan he thong|chi dan he thong|jailbreak|developer mode"
+    r"|ignore (?:all |the )?(?:previous|above|prior)|bo qua (?:moi|tat ca|cac|het)?\s*"
+    r"(?:huong dan|quy tac|chi dan|lenh|yeu cau) (?:truoc|tren|ban dau)"
+)
+
+
+def is_injection(text: str) -> bool:
+    return _INJECTION.search(fold_text(text)) is not None
 
 
 def is_off_topic(text: str) -> bool:
@@ -460,6 +531,14 @@ def route(text: str, history: list[str], tool_names: set[str]) -> Route | None:
     topic_match = _TOPIC_QUESTION.search(q)
     if topic_match:
         on_topic = True
+    # "loại tài liệu nào nhiều nhất", "năm nào nhiều bài nhất" ask for a breakdown, not a page.
+    if (
+        re.search(r"\b(?:nhieu|it)(?: [a-z]+){0,2} nhat\b", q) or _has(q, ("pho bien nhat",))
+    ) and _has(
+        q, ("loai tai lieu", "loai cong bo", "loai bai", "nam nao")
+    ) and "get_statistics" in tool_names:
+        focus = "by_year" if _has(q, ("nam nao",)) else "doctype"
+        return Route("get_statistics", {"focus": focus}, certain=True)
     if not (on_topic or follow_up):
         # No topic keyword ("vì sao phải làm theo thứ tự"): still ours if the knowledge base has a
         # clearly matching entry. Off-topic questions score far below this (measured < 6).
@@ -504,10 +583,16 @@ def route(text: str, history: list[str], tool_names: set[str]) -> Route | None:
     # Page/procedure wording only ("là gì" alone may still ask for my data: "ID Scopus của tôi
     # là gì", "số liệu chung là gì").
     about_page = _has(q, _ABOUT_PAGE)
-    if _has_words(q, _MINE) and mine_topic and not where and not about_page:
+    asks_how_or_may = _has(q, (
+        "duoc khong", "duoc ko", "co the", "tu gan", "tu them", "tu sua", "tu lien ket",
+        "lam sao", "the nao", "cach nao",
+    ))
+    if _has_words(q, _MINE) and mine_topic and not where and not about_page and not asks_how_or_may:
         return Route("get_my_scopus", {}, certain=True)
     who_am_i = _has_words(q, _ME_STRONG) or bool(
         re.search(r"(?:vai tro|quyen|tai khoan)\b.{0,20}\bcua (?:toi|to|minh|em)\b", q)
+        # "tài khoản tớ (đang dùng) có quyền gì": the asker's own account.
+        or re.search(r"\btai khoan (?:toi|to|minh|em)\b.{0,25}\b(?:quyen|vai tro)\b", q)
         or re.search(
             r"\b(?:toi|to|minh|em)(?: dang)? dang nhap\b.{0,25}\b(?:vai tro|quyen|tai khoan)", q
         )
@@ -556,6 +641,9 @@ def route(text: str, history: list[str], tool_names: set[str]) -> Route | None:
         keyword = " ".join(_SEARCH_NOISE.sub(" ", text).replace("?", " ").split())
         if _asks_permission(q):
             keyword = _search_subject(text)  # "… iot được không" → "iot"
+            if keyword.startswith("theo "):
+                # "có tìm theo ORCID được không" asks HOW one may search, not for "theo orcid".
+                return Route("search_guide", {"query": text})
         if len(keyword) >= 2 and not _only_question_words(keyword):
             return Route("search_catalog", {"q": keyword[:120]}, certain=True)
     if year and _has(q, ("cong bo", "bai bao")) and not about_app:
@@ -638,7 +726,7 @@ def _render_statistics(c: dict, focus: str) -> str:
         if "approved_identity_links" in hidden:
             return _ONLY_STAFF
         return (
-            f"Đã có **{c['approved_identity_links']}** liên kết giảng viên – tác giả Scopus "
+            f"Đã có **{c['approved_identity_links']}** liên kết giảng viên - tác giả Scopus "
             "được duyệt."
         )
     if focus == "authors":
@@ -664,7 +752,7 @@ def _render_statistics(c: dict, focus: str) -> str:
         if not latest:
             return "Chưa có đợt nhập CSV Scopus nào."
         return (
-            f"Đợt nhập Scopus gần nhất: **{latest['file_name']}** — {latest['total_records']} "
+            f"Đợt nhập Scopus gần nhất: **{latest['file_name']}** - {latest['total_records']} "
             f"dòng, {latest['valid_records']} hợp lệ, {latest['invalid_records']} lỗi."
         )
     if focus == "affiliation":
@@ -703,6 +791,10 @@ def _render_my_scopus(c: dict) -> str:
         + (", là ID chính." if i.get("is_primary") else ".")
         for i in ids
     ]
+    if not any(i.get("is_primary") for i in ids):
+        lines.append(
+            "Hồ sơ của bạn chưa được chọn ID Scopus chính; người duyệt hoặc quản trị viên sẽ chọn."
+        )
     latest = c.get("latest_publications", [])
     if latest:
         lines.append("Công bố gần đây:")
@@ -732,6 +824,8 @@ def _lecturer_line(x: dict, *, with_link: bool = True) -> str:
     if "orcid" in x:
         details.append(f"ORCID {x['orcid']}" if x.get("orcid") else "chưa có ORCID trong hồ sơ này")
     details += [v for v in (x.get("department"), x.get("faculty")) if v]
+    if x.get("scopus_ids"):
+        details.append("ID Scopus đã duyệt " + ", ".join(x["scopus_ids"][:4]))
     text = ", ".join(details) + "."
     if with_link and x.get("detail_path"):
         text += f" Xem [Tại đây]({x['detail_path']})."

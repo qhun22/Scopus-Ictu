@@ -3,6 +3,7 @@ import ModalPortal from "../../components/common/ModalPortal";
 import { useI18n } from "../../i18n";
 import { buttonClass } from "../../components/ui/Button";
 import PublicationDetailBody from "./PublicationDetailBody";
+import { lockAppScroll } from "../../utils/appScroll";
 
 export interface PublicationDetailModalProps {
   /** EID of the publication to show; the modal renders nothing when null. */
@@ -25,11 +26,7 @@ export default function PublicationDetailModal({ eid, onClose }: PublicationDeta
   // looks like the modal is spilling out past the screen.
   useEffect(() => {
     if (!eid) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
+    return lockAppScroll();
   }, [eid]);
 
   if (!eid) return null;
@@ -39,7 +36,7 @@ export default function PublicationDetailModal({ eid, onClose }: PublicationDeta
   return (
     <ModalPortal>
       <div
-        className="fixed inset-x-0 top-16 bottom-0 md:left-[var(--app-sidebar-w)] z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 modal-backdrop-in transition-[left] duration-200 ease-out"
+        className="fixed inset-x-0 top-16 bottom-0 md:left-[var(--app-sidebar-w)] z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-2 sm:p-4 modal-backdrop-in transition-[left] duration-200 ease-out"
         onClick={onClose}
       >
         <div
@@ -58,7 +55,7 @@ export default function PublicationDetailModal({ eid, onClose }: PublicationDeta
             </button>
           </div>
 
-          <div className="px-5 py-4">
+          <div className="px-3 py-3 sm:px-5 sm:py-4">
             <PublicationDetailBody eid={eid} onNavigateAway={onClose} />
           </div>
         </div>

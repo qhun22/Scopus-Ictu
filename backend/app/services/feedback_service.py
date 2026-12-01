@@ -331,5 +331,5 @@ def has_unread(db: Session, user: User) -> bool:
 
 def reporter_display_name(user: User | None) -> str:
     if user is None:
-        return "—"
+        return "-"
     return user.display_name or user.email

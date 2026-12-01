@@ -249,11 +249,30 @@ class MockProvider:
         )
 
 
-def build_provider() -> Provider | None:
-    kind = (settings.chatbot_provider or "none").strip().lower()
+def _make(kind: str | None, key: str | None, model: str | None) -> Provider | None:
+    kind = (kind or "none").strip().lower()
     if kind == "mock":
         return MockProvider()
-    if kind in DEFAULT_MODELS and settings.chatbot_api_key:
+    if kind in DEFAULT_MODELS and key:
         cls = ClaudeProvider if kind == "claude" else GeminiProvider
-        return cls(settings.chatbot_api_key, settings.chatbot_model or DEFAULT_MODELS[kind])
+        return cls(key, model or DEFAULT_MODELS[kind])
     return None
+
+
+def build_provider() -> Provider | None:
+    return _make(settings.chatbot_provider, settings.chatbot_api_key, settings.chatbot_model)
+
+
+def build_fallback_provider() -> Provider | None:
+    """The second real LLM tried when the first one fails (never a mock, never the same kind)."""
+
+    fallback = _make(
+        settings.chatbot_fallback_provider,
+        settings.chatbot_fallback_api_key,
+        settings.chatbot_fallback_model,
+    )
+    primary = (settings.chatbot_provider or "").strip().lower()
+    kind = (settings.chatbot_fallback_provider or "").strip().lower()
+    if fallback is None or isinstance(fallback, MockProvider) or kind == primary:
+        return None
+    return fallback

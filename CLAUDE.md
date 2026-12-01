@@ -108,7 +108,7 @@ app/
 
 ## Database and migrations
 
-Migrations live in `backend/alembic/versions/`. **Append-only — never rewrite a published migration.** Current head: `e8b2c6a94f17` (users.has_password / users.google_linked; single head; confirm with `python -m alembic heads`).
+Migrations live in `backend/alembic/versions/`. **Append-only — never rewrite a published migration.** Current head: `b3d9e1f7a2c4` (scopus_imports.confirmed_at, server-side "Xác nhận nhập"; single head; confirm with `python -m alembic heads`).
 
 ```bash
 cd backend

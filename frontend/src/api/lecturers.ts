@@ -20,6 +20,9 @@ export interface LecturerStats {
   account_locked: number;
   warning_count: number;
   manually_added?: number;
+  active_lecturers?: number;
+  inactive_lecturers?: number;
+  missing_email?: number;
 }
 
 export interface LecturerUser {
@@ -212,4 +215,70 @@ export async function exportLecturersJson(
   }
 
   return { blob, filename, recordCount };
+}
+
+export interface ScopusMergeListItem {
+  lecturer_id: string;
+  full_name: string;
+  email: string | null;
+  faculty: string | null;
+  keep_scopus_id: string;
+  chosen_primary_scopus_id: string | null;
+  ids: { scopus_id: string; publication_count: number }[];
+  total_publications: number;
+  pending_scopus_ids: string[];
+  line: string;
+  note: string;
+}
+
+export interface ScopusMergeList {
+  total: number;
+  items: ScopusMergeListItem[];
+  /** One line per lecturer, the exact form sent to Scopus. */
+  text: string;
+}
+
+export function getScopusMergeList(options: ApiRequestOptions = {}): Promise<ScopusMergeList> {
+  return apiGet<ScopusMergeList>("/api/v1/lecturers/scopus-merge-list", options);
+}
+
+export function downloadScopusMergeList(
+  format: "csv" | "txt",
+  options: ApiRequestOptions = {},
+): Promise<{ blob: Blob; filename: string }> {
+  return apiDownload(`/api/v1/lecturers/scopus-merge-list?format=${format}`, options);
+}
+
+export interface MergeIdView {
+  scopus_id: string;
+  publication_count: number;
+  preferred_name: string | null;
+  in_data: boolean;
+  approved_for: string[];
+  pending_for: string[];
+}
+
+export interface MergeComparePerson {
+  name: string;
+  email: string | null;
+  lecturer: { id: string; full_name: string; email: string | null; is_active: boolean } | null;
+  matched_by: string;
+  verdict: string;
+  matched_ids: MergeIdView[];
+  new_ids: MergeIdView[];
+  unlinked_ids: MergeIdView[];
+  line: string;
+}
+
+export interface MergeCompareResult {
+  people: MergeComparePerson[];
+  scopus_ids: (MergeIdView & { name: string; verdict: string })[];
+  summary: Record<string, number>;
+  parsed_lines: number;
+  /** Enriched merge lines (system + list), ready to send back. */
+  text: string;
+}
+
+export function compareScopusMergeList(text: string, options: ApiRequestOptions = {}): Promise<MergeCompareResult> {
+  return apiPost<MergeCompareResult, { text: string }>("/api/v1/lecturers/scopus-merge-list/compare", { text }, options);
 }

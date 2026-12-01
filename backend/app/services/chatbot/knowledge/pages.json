@@ -27,7 +27,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "Trang Nhập dữ liệu ở /imports: tải tệp CSV xuất từ Scopus (tối đa 20 MB, báo lỗi theo từng dòng, từ chối tệp trùng nội dung) và tải tệp JSON danh sách giảng viên (xem trước kết quả kiểm tra rồi xác nhận). Trang liệt kê các đợt nhập cần xử lý và đã xử lý; có thể hủy, hoàn tác hoặc lưu trữ một đợt nhập.\nCách nhập tệp CSV Scopus (tải lên, nạp dữ liệu Scopus): mở Nhập dữ liệu, kéo thả tệp .csv vào ô Tải tệp Scopus, xem kết quả kiểm tra và lỗi theo dòng, rồi sang Dữ liệu công bố để chuẩn hóa.\nCách nhập danh sách giảng viên (nạp từ tệp JSON): mở Nhập dữ liệu, chọn tệp .json ở ô Tải tệp Giảng viên, xem trước kết quả kiểm tra rồi bấm Xác nhận nhập.\nCách hoàn tác một đợt nhập Scopus: ở danh sách đợt nhập, mở đợt cần hoàn tác và chọn Hoàn tác; dữ liệu gốc vẫn được giữ để truy vết."
+   "text": "Trang Nhập dữ liệu ở /imports: tải tệp CSV xuất từ Scopus (tối đa 20 MB, báo lỗi theo từng dòng, phát hiện tệp trùng nội dung và hỏi trước khi nhập lại) và tải tệp JSON danh sách giảng viên (xem trước kết quả kiểm tra rồi xác nhận). Trang liệt kê các đợt nhập cần xử lý và đã xử lý. Đợt nhập Scopus có thể Hủy tiến trình (khi đang chạy hoặc chờ xác nhận), Xóa (chỉ khi dữ liệu của đợt chưa được dùng) hoặc ẩn khỏi lịch sử; đợt nhập giảng viên thì Hoàn tác được.\nCách nhập tệp CSV Scopus (tải lên, nạp dữ liệu Scopus), làm đúng thứ tự: 1. BẮT BUỘC nhập danh sách giảng viên (tệp JSON) trước; khi chưa có giảng viên nào, hệ thống chặn nhập tệp Scopus và báo cần nhập tệp JSON trước. 2. Mở Nhập dữ liệu, kéo thả tệp .csv (tối đa 20 MB) vào ô Tải tệp Scopus. 3. Xem kết quả kiểm tra và lỗi theo từng dòng; nếu tệp trùng nội dung với đợt nhập trước, hệ thống hỏi có muốn nhập lại không. 4. Bấm Chi tiết ở đợt nhập vừa tải, chọn Xác nhận nhập (hoặc Hủy tiến trình). 5. Sang Dữ liệu công bố để chuẩn hóa, rồi tiếp tục Dữ liệu tác giả, Đơn vị tác giả, Đối sánh dữ liệu.\nCách nhập danh sách giảng viên (nạp từ tệp JSON): mở Nhập dữ liệu, chọn tệp .json ở ô Tải tệp Giảng viên, xem trước kết quả kiểm tra rồi bấm Xác nhận nhập.\nCách gỡ một đợt nhập Scopus bị nhầm: đợt nhập Scopus KHÔNG có nút Hoàn tác. Mở Chi tiết đợt đó: nếu đang chạy hoặc chờ xác nhận thì bấm Hủy tiến trình; nếu đã xong và dữ liệu chưa được dùng thì bấm Xóa đợt nhập; dữ liệu đã được dùng thì không xóa được. Đợt nhập giảng viên nhầm thì mở Chi tiết và chọn Hoàn tác đợt nhập."
   },
   {
    "id": "page-publications-data",
@@ -45,7 +45,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "Trang Dữ liệu tác giả ở /normalization/authors: danh sách tác giả Scopus đã chuẩn hóa từ các công bố, gồm mã Scopus Author ID, tên hiển thị và các biến thể tên.\nCách chuẩn hóa tác giả: mở Dữ liệu tác giả và chạy chuẩn hóa tác giả cho đợt nhập đã chuẩn hóa công bố."
+   "text": "Trang Dữ liệu tác giả ở /normalization/authors: danh sách tác giả Scopus đã chuẩn hóa từ các công bố, gồm mã Scopus Author ID, tên hiển thị và các biến thể tên.\nCách chuẩn hóa tác giả: mở Dữ liệu tác giả, ở đợt nhập đã chuẩn hóa công bố bấm Bóc tách tác giả (đợt chưa chuẩn hóa công bố thì nút ở đó là Chuẩn hóa)."
   },
   {
    "id": "page-affiliations",
@@ -54,7 +54,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "Trang Đơn vị tác giả ở /normalization/affiliations: thu thập trực tuyến đơn vị công tác của từng tác giả theo DOI (OpenAlex, Crossref, ORCID), xem trước rồi xác nhận áp dụng, rà soát và hiệu chỉnh thủ công kèm nguồn và lý do, xuất CSV các trường hợp còn thiếu đơn vị. Nên làm trước bước tạo đề xuất đối sánh.\nCách thu thập đơn vị tác giả (lấy đơn vị công tác của tác giả): mở Đơn vị tác giả, bấm Bắt đầu thu thập trực tuyến (chạy nền, tạm dừng và tiếp tục được), sau đó Xem trước rồi Xác nhận áp dụng.\nCách sửa đơn vị của một tác giả: ở mục Rà soát và hiệu chỉnh thủ công, mở dòng cần sửa, thêm hoặc sửa đơn vị kèm nguồn và lý do."
+   "text": "Trang Đơn vị tác giả ở /normalization/affiliations: thu thập trực tuyến đơn vị công tác của từng tác giả theo DOI (OpenAlex, Crossref, ORCID), xem trước rồi xác nhận áp dụng, rà soát và hiệu chỉnh thủ công kèm nguồn và lý do, xuất CSV các trường hợp còn thiếu đơn vị. Nên làm trước bước tạo đề xuất đối sánh.\nCách thu thập đơn vị tác giả (lấy đơn vị công tác của tác giả): mở Đơn vị tác giả, ở mục 2 Thu thập đơn vị trực tuyến bấm Bắt đầu thu thập trực tuyến (chạy nền, tạm dừng và tiếp tục được), sau đó ở mục 3 Xem trước và áp dụng bấm Xem trước rồi Xác nhận áp dụng.\nCách sửa đơn vị của một tác giả: ở mục 4 Rà soát và hiệu chỉnh thủ công, mở dòng cần sửa, thêm hoặc sửa đơn vị kèm nguồn và lý do."
   },
   {
    "id": "page-matching",
@@ -67,13 +67,13 @@
   },
   {
    "id": "page-reviews",
-   "title": "Trang Duyệt đối sánh",
+   "title": "Trang Duyệt đối sánh (duyệt đề xuất, chấp nhận hoặc từ chối đề xuất, chọn ID Scopus chính)",
    "path": "/reviews",
    "roles": [
     "ADMIN",
     "REVIEWER"
    ],
-   "text": "Trang Duyệt đối sánh ở /reviews: hàng chờ các cặp giảng viên – tác giả Scopus được đề xuất; xem căn cứ (tên, đơn vị, công bố trùng) và mức phù hợp rồi Chấp nhận hoặc Từ chối kèm lý do.\nCách duyệt một đề xuất (xác nhận một cặp giảng viên – tác giả): mở Duyệt đối sánh, bấm Xem chi tiết ở dòng cần duyệt, xem căn cứ và mức phù hợp, rồi bấm Chấp nhận hoặc Từ chối và nhập lý do khi được yêu cầu.\nCách sửa khi duyệt nhầm, hủy liên kết đã chấp nhận sai: cặp đã chấp nhận nhầm thì quản trị viên Thu hồi kèm lý do; cặp từ chối nhầm thì Mở lại để xét lại."
+   "text": "Trang Duyệt đối sánh ở /reviews: hàng chờ các cặp giảng viên - tác giả Scopus được đề xuất; xem căn cứ (tên, đơn vị, công bố trùng) và mức phù hợp rồi Chấp nhận hoặc Từ chối kèm lý do.\nCách duyệt một đề xuất (xác nhận một cặp giảng viên - tác giả): mở Duyệt đối sánh, bấm Xem chi tiết ở dòng cần duyệt, xem căn cứ và mức phù hợp, rồi bấm Chấp nhận hoặc Từ chối và nhập lý do khi được yêu cầu.\nCách sửa khi duyệt nhầm, hủy liên kết đã chấp nhận sai: cặp đã chấp nhận nhầm thì quản trị viên Thu hồi kèm lý do; cặp từ chối nhầm thì Mở lại để xét lại.\nCách chọn ID Scopus chính của một giảng viên: ở trang Duyệt đối sánh, mở chi tiết đề xuất của giảng viên đó, ở phần ID Scopus đã duyệt bấm Đặt làm ID chính và nhập lý do. Quản trị viên còn chọn được ở trang Hồ sơ giảng viên."
   },
   {
    "id": "page-lecturers",
@@ -116,7 +116,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "Trang Tra cứu tác giả ở /search: tìm nhanh theo từ khóa trong công bố và tác giả Scopus (người duyệt và quản trị viên thấy thêm giảng viên)."
+   "text": "Trang Tra cứu tác giả ở /search: tìm nhanh theo từ khóa trong công bố, tác giả Scopus và giảng viên ICTU. Với giảng viên, mọi người (kể cả khách) thấy tên, khoa/bộ môn, ORCID và các ID Scopus đã được duyệt; email không hiển thị."
   },
   {
    "id": "page-my-publications",
@@ -143,7 +143,7 @@
    "roles": [
     "LECTURER"
    ],
-   "text": "Trang Hồ sơ cá nhân ở /profile: xem và sửa hồ sơ của bạn, cập nhật một số thông tin cá nhân, học thuật.\nCách sửa hồ sơ cá nhân: mở Hồ sơ cá nhân, sửa các trường được phép rồi lưu. Muốn sửa ID Scopus đã liên kết thì gửi Báo lỗi."
+   "text": "Trang Hồ sơ cá nhân ở /profile: xem và sửa hồ sơ của bạn, cập nhật một số thông tin cá nhân, học thuật. Được tự sửa: học hàm, học vị, chức vụ, chuyên ngành, số điện thoại, giới tính, ngày sinh, ORCID, đường dẫn hồ sơ kho lưu trữ; không tự sửa được họ tên, email, khoa/bộ môn, vai trò và ID Scopus.\nCách sửa hồ sơ cá nhân: mở Hồ sơ cá nhân, bấm Chỉnh sửa, sửa các trường được phép rồi lưu. Giảng viên tự sửa được: học hàm, học vị, chức vụ, chuyên ngành, số điện thoại, giới tính, ngày sinh, ORCID và đường dẫn hồ sơ kho lưu trữ. KHÔNG tự sửa được: họ tên, email, khoa/bộ môn, vai trò tài khoản và các ID Scopus đã liên kết (những mục này do nhà trường quản lý; muốn sửa thì gửi Báo lỗi)."
   },
   {
    "id": "page-feedback-admin",
@@ -162,7 +162,7 @@
    "roles": [
     "LECTURER"
    ],
-   "text": "Trang Báo lỗi ở /report-issue: gửi báo lỗi hoặc đề nghị sửa dữ liệu, theo dõi phản hồi của quản trị viên.\nCách báo sai công bố hoặc đề nghị sửa ID Scopus của mình: mở Báo lỗi, mô tả nội dung cần sửa và gửi; quản trị viên sẽ phản hồi tại đó."
+   "text": "Trang Báo lỗi ở /report-issue: gửi báo lỗi hoặc đề nghị sửa dữ liệu, theo dõi phản hồi. Báo lỗi được quản trị viên hoặc người duyệt tiếp nhận và xử lý.\nCách báo sai công bố hoặc đề nghị sửa ID Scopus của mình: mở Báo lỗi, mô tả nội dung cần sửa và gửi; quản trị viên hoặc người duyệt sẽ phản hồi tại đó."
   },
   {
    "id": "page-guide",
@@ -214,7 +214,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "The Import data page at /imports: upload a Scopus CSV export (up to 20 MB, row-level errors, duplicate files rejected) and the lecturer JSON file (preview, then confirm). Lists pending and processed import batches; a batch can be cancelled, rolled back or archived.\nHow to import a Scopus CSV: open Import data, drop the .csv into Upload Scopus file, check row errors, then normalize under Publication data.\nHow to import lecturers: open Import data, choose the .json under Upload Lecturer file, preview, then confirm."
+   "text": "The Import data page at /imports: upload a Scopus CSV export (up to 20 MB, row-level errors; a file with the same content as an earlier import is detected and you are asked before importing it again) and the lecturer JSON file (preview, then confirm). Lists pending and processed import batches. A Scopus batch can be cancelled (while running or awaiting confirmation), deleted (only while its data is not in use) or hidden from history; a lecturer batch can be rolled back.\nHow to import a Scopus CSV, in this order: 1. REQUIRED: import the lecturer list (JSON file) first; with no lecturers the system blocks Scopus uploads and asks for the JSON file first. 2. Open Import data and drop the .csv (max 20 MB) into Upload Scopus file. 3. Check the row errors; if the file duplicates an earlier import you are asked whether to import it again. 4. Click Details on the new batch and Confirm import (or Cancel). 5. Normalize under Publication data, then continue with Author data, Author affiliations and Data matching.\nHow to import lecturers: open Import data, choose the .json under Upload Lecturer file, preview, then confirm."
   },
   {
    "id": "page-publications-data",
@@ -232,7 +232,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "The Author data page at /normalization/authors: normalized Scopus authors with Scopus Author ID, display name and name variants."
+   "text": "The Author data page at /normalization/authors: normalized Scopus authors with Scopus Author ID, display name and name variants.\nHow to normalize authors: open Author data and click Extract authors on a batch whose publications are already normalized (a batch not yet normalized shows Normalize instead)."
   },
   {
    "id": "page-affiliations",
@@ -260,7 +260,7 @@
     "ADMIN",
     "REVIEWER"
    ],
-   "text": "The Match review page at /reviews: queue of proposed lecturer–Scopus author pairs with evidence and match level; accept or reject with a reason.\nHow to review a proposal: open Match review, click View details on the row, check the evidence and match level, then Accept or Reject and give a reason when asked.\nHow to fix a wrong decision: an administrator revokes a wrongly accepted pair; a wrongly rejected pair is reopened."
+   "text": "The Match review page at /reviews: queue of proposed lecturer-Scopus author pairs with evidence and match level; accept or reject with a reason.\nHow to review a proposal: open Match review, click View details on the row, check the evidence and match level, then Accept or Reject and give a reason when asked.\nHow to fix a wrong decision: an administrator revokes a wrongly accepted pair; a wrongly rejected pair is reopened."
   },
   {
    "id": "page-lecturers",
@@ -303,7 +303,7 @@
     "REVIEWER",
     "ADMIN"
    ],
-   "text": "The Author search page at /search: keyword search over publications and Scopus authors (reviewers and administrators also see lecturers)."
+   "text": "The Author search page at /search: keyword search over publications, Scopus authors and ICTU lecturers. For lecturers everyone (guests included) sees the name, unit, ORCID and approved Scopus IDs; e-mail is never shown."
   },
   {
    "id": "page-my-publications",
@@ -330,7 +330,7 @@
    "roles": [
     "LECTURER"
    ],
-   "text": "The Personal profile page at /profile: view and update some of your personal and academic details."
+   "text": "The Personal profile page at /profile: view and update some of your details. Lecturers may edit: academic rank, degree, position, specialization, phone, gender, date of birth, ORCID and the repository profile link. Not editable: name, e-mail, faculty/department, account role and linked Scopus IDs (send an issue report)."
   },
   {
    "id": "page-feedback-admin",

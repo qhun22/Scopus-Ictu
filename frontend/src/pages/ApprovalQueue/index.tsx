@@ -24,13 +24,12 @@ const ANTD_THEME = {
 
 import {
   decideReviewCandidate,
-  getLecturersWithoutCandidates,
   getReviewCandidate,
   getReviewCandidates,
   reopenRejectedCandidate,
   revokeReviewCandidate,
 } from "../../api/reviews";
-import type { LecturerWithoutCandidateItem } from "../../types/review";
+import type { ReviewLecturerSummary } from "../../types/review";
 import { ApiError } from "../../api/client";
 import { getApiErrorMessage } from "../../api/errors";
 import { useToast } from "../../contexts/ToastContext";
@@ -39,7 +38,6 @@ import { useI18n } from "../../i18n/I18nContext";
 import Badge, { type BadgeTone } from "../../components/ui/Badge";
 import UiButton from "../../components/ui/Button";
 import ModalPortal from "../../components/common/ModalPortal";
-import FullModal from "../../components/common/FullModal";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import FitBadge, { fitLevelLabel, fitReasonText } from "./FitBadge";
 import PrimaryIdPanel from "./PrimaryIdPanel";
@@ -130,6 +128,17 @@ function sharedAuthorText(t: T, count: number | undefined): string {
   return format(t.sharedAuthorText, { count: count ?? t.sharedAuthorMany });
 }
 
+/** Faculty / department of a lecturer, joined; null when neither is known. */
+function unitOf(lecturer: ReviewLecturerSummary): string | null {
+  const parts = [lecturer.faculty, lecturer.department].filter((p): p is string => Boolean(p && p.trim()));
+  return parts.length ? Array.from(new Set(parts)).join(" - ") : null;
+}
+
+/** Second line under a lecturer's name in the queue: e-mail and unit, so namesakes differ. */
+function lecturerHint(lecturer: ReviewLecturerSummary): string {
+  return [lecturer.email, unitOf(lecturer)].filter(Boolean).join(" - ");
+}
+
 function displayValue(t: T, value: string | null | undefined): string {
   const normalized = value?.trim();
   return normalized ? normalized : t.noData;
@@ -140,7 +149,7 @@ function provenanceText(t: T, ref: unknown): string {
   const values = Object.entries(ref as Record<string, unknown>)
     .filter(([, value]) => value !== null && value !== undefined)
     .map(([key, value]) => `${key}: ${String(value)}`);
-  return values.length > 0 ? values.join(" · ") : t.sourceNoDescription;
+  return values.length > 0 ? values.join(" - ") : t.sourceNoDescription;
 }
 
 /** One titled card per section of the review detail, so every block reads the same way. */
@@ -194,22 +203,18 @@ function PairSummary({ t, detail }: { t: T; detail: ReviewCandidateDetail }) {
   );
 }
 
-/** Raw provenance (ids, kinds) is for audit, not for deciding: keep it folded away. */
-function TechnicalSources({ t, locale, refs, keyPrefix }: { t: T; locale: "vi" | "en"; refs: unknown[]; keyPrefix: string }) {
+function TechnicalSources({ t, refs, keyPrefix }: { t: T; refs: unknown[]; keyPrefix: string }) {
   if (refs.length === 0) return null;
   return (
     <details className="mt-3 border-t border-slate-100 pt-2">
       <summary className="cursor-pointer select-none text-sm font-medium text-slate-500 hover:text-slate-700">
-        {locale === "en" ? "Technical source data" : "Dữ liệu nguồn (kỹ thuật)"}
+        {t.technicalSources}
       </summary>
-      <div className="mt-2 break-all text-xs leading-relaxed text-slate-500">
+      <ul className="mt-2 space-y-1 break-words text-xs leading-relaxed text-slate-500">
         {refs.map((ref, index) => (
-          <span key={`${keyPrefix}-source-${index}`}>
-            {index > 0 && " | "}
-            {provenanceText(t, ref)}
-          </span>
+          <li key={`${keyPrefix}-source-${index}`}>{provenanceText(t, ref)}</li>
         ))}
-      </div>
+      </ul>
     </details>
   );
 }
@@ -241,14 +246,14 @@ function NameEvidenceCard({ t, locale, evidence }: { t: T; locale: "vi" | "en"; 
             {evidence.scopus_surface_type && `${t.typeLabel}: ${surfaceLabel(evidence.scopus_surface_type, locale)}`}
             {evidence.scopus_comparison_value && (
               <>
-                {evidence.scopus_surface_type ? " · " : ""}
+                {evidence.scopus_surface_type ? " - " : ""}
                 {t.comparisonValueLabel}: <span className="font-mono">{evidence.scopus_comparison_value}</span>
               </>
             )}
           </div>
         </div>
       </div>
-      <TechnicalSources t={t} locale={locale} refs={evidence.source_refs} keyPrefix={evidence.evidence_id} />
+      <TechnicalSources t={t} refs={evidence.source_refs} keyPrefix={evidence.evidence_id} />
     </div>
   );
 }
@@ -291,13 +296,6 @@ export default function ApprovalQueuePage() {
   const [reopenReason, setReopenReason] = useState("");
   const [reopenSubmitting, setReopenSubmitting] = useState(false);
   const [reopenError, setReopenError] = useState<string | null>(null);
-
-  const [gapsOpen, setGapsOpen] = useState(false);
-  const [gapsSearch, setGapsSearch] = useState("");
-  const [gapsLoading, setGapsLoading] = useState(false);
-  const [gapsItems, setGapsItems] = useState<LecturerWithoutCandidateItem[]>([]);
-  const [gapsTotal, setGapsTotal] = useState(0);
-
 
   const loadQueue = useCallback(async () => {
     setQueueLoading(true);
@@ -454,26 +452,6 @@ export default function ApprovalQueuePage() {
     }
   };
 
-  const loadGaps = useCallback(async (search: string) => {
-    setGapsLoading(true);
-    try {
-      const res = await getLecturersWithoutCandidates({ search: search || undefined, page_size: 20 });
-      setGapsItems(res.items);
-      setGapsTotal(res.total);
-    } catch {
-      setGapsItems([]);
-      setGapsTotal(0);
-    } finally {
-      setGapsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!gapsOpen) return;
-    const timer = setTimeout(() => void loadGaps(gapsSearch), 300);
-    return () => clearTimeout(timer);
-  }, [gapsOpen, gapsSearch, loadGaps]);
-
   const refreshQueueAndDetail = useCallback(async () => {
     const requests: Promise<unknown>[] = [loadQueue()];
     if (selectedCandidateId) requests.push(loadDetail(selectedCandidateId));
@@ -564,84 +542,10 @@ export default function ApprovalQueuePage() {
     <ConfigProvider theme={ANTD_THEME}>
     <div className="app-page-container space-y-4 sm:space-y-5">
       {/* ── Page Header ──────────────────────────────────────────────────── */}
-      <div className="space-y-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">{t.title}</h1>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            {t.subtitle}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {/* No "Tổng số" here: the table footer already reads "Hiển thị X trong Y cặp đề xuất". */}
-          <div className="flex flex-wrap items-center justify-end gap-3">
-          {(user?.role === "ADMIN" || user?.role === "REVIEWER") && (
-            <UiButton
-              variant="secondary"
-              size="md"
-              onClick={() => setGapsOpen(true)}
-            >
-              <span className="truncate">{locale === "en" ? "Lecturers the system missed" : "Giảng viên bị hệ thống bỏ sót"}</span>
-            </UiButton>
-          )}
-          </div>
-        </div>
+      <div>
+        <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">{t.title}</h1>
+        <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{t.subtitle}</p>
       </div>
-
-      <FullModal
-        open={gapsOpen}
-        title={locale === "en" ? "Lecturers the system missed" : "Giảng viên bị hệ thống bỏ sót"}
-        description={
-          locale === "en"
-            ? "The system has never proposed a Scopus account for these lecturers (not even one that was later rejected). If you find their Scopus ID yourself, add it from their profile in \"Hồ sơ giảng viên\"."
-            : "Hệ thống chưa từng đề xuất tài khoản Scopus nào cho các giảng viên này (kể cả đề xuất đã bị từ chối). Nếu bạn tự tìm được Scopus ID của họ, vào \"Hồ sơ giảng viên\" của người đó để gán trực tiếp."
-        }
-        onClose={() => setGapsOpen(false)}
-        footerStart={
-          <>
-            {locale === "en" ? "Total" : "Tổng"}: <strong className="text-slate-700">{gapsTotal}</strong>
-          </>
-        }
-        footerActions={
-          <UiButton variant="secondary" onClick={() => setGapsOpen(false)}>
-            {locale === "en" ? "Close" : "Đóng"}
-          </UiButton>
-        }
-      >
-        <div className="space-y-3">
-          <Input
-            value={gapsSearch}
-            onChange={(e) => setGapsSearch(e.target.value)}
-            placeholder={locale === "en" ? "Search by name, email or staff code…" : "Tìm theo tên, email hoặc mã cán bộ…"}
-            allowClear
-          />
-          <div className="rounded-[5px] border border-slate-200">
-            {gapsLoading ? (
-              <div className="flex items-center justify-center gap-2 py-12 text-sm font-medium text-slate-400">
-                <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
-                <span>{locale === "en" ? "Loading data..." : "Đang tải dữ liệu..."}</span>
-              </div>
-            ) : gapsItems.length === 0 ? (
-              <Empty
-                description={locale === "en" ? "No gaps found" : "Không có giảng viên nào bị bỏ sót"}
-                className="py-8"
-              />
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {gapsItems.map((lec) => (
-                  <li key={lec.id} className="px-3 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-slate-800">{lec.full_name}</div>
-                      <div className="truncate text-sm text-slate-500">
-                        {[lec.staff_code, lec.department, lec.email].filter(Boolean).join(" · ") || "—"}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </FullModal>
 
       {/* ── Filter Bar ──────────────────────────────────────────────────── */}
       <div className="rounded-[5px] border border-slate-200/80 bg-white p-3.5 shadow-xs">
@@ -663,8 +567,8 @@ export default function ApprovalQueuePage() {
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={
                   locale === "en"
-                    ? "Lecturer name or e-mail, Scopus name or ID…"
-                    : "Tên hoặc email giảng viên, tên hoặc ID tác giả Scopus…"
+                    ? "Lecturer name or e-mail, Scopus name or ID..."
+                    : "Tên hoặc email giảng viên, tên hoặc ID tác giả Scopus..."
                 }
                 className="h-8 w-full rounded-[5px] border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
                 data-testid="review-queue-search"
@@ -751,7 +655,7 @@ export default function ApprovalQueuePage() {
         ) : (
           <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+              <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.colLecturer}</th>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.colScopusAuthor}</th>
@@ -796,6 +700,11 @@ export default function ApprovalQueuePage() {
                     >
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 align-middle whitespace-nowrap">
                         <span className="font-medium text-slate-800">{item.lecturer.full_name}</span>
+                        {lecturerHint(item.lecturer) && (
+                          <div className="mt-0.5 max-w-[16rem] truncate text-xs font-medium text-slate-500" title={lecturerHint(item.lecturer)}>
+                            {lecturerHint(item.lecturer)}
+                          </div>
+                        )}
                       </td>
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 align-middle">
                         <div className="font-medium text-slate-900">{item.scopus_author.preferred_name}</div>
@@ -822,7 +731,7 @@ export default function ApprovalQueuePage() {
                         )}
                       </td>
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 text-center align-middle">
-                        {item.fit ? <FitBadge fit={item.fit} locale={locale === "en" ? "en" : "vi"} /> : <span className="text-slate-300">—</span>}
+                        {item.fit ? <FitBadge fit={item.fit} locale={locale === "en" ? "en" : "vi"} /> : <span className="text-slate-300">-</span>}
                       </td>
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 align-middle">
                         <div className="flex flex-col items-center gap-1">
@@ -844,7 +753,7 @@ export default function ApprovalQueuePage() {
                         <button
                           type="button"
                           onClick={() => openDetail(item.candidate_id)}
-                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-slate-700 transition-colors hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 cursor-pointer"
+                          className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 transition-colors hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 cursor-pointer"
                         >
                           <span>{t.viewDetail}</span>
                         </button>
@@ -961,6 +870,10 @@ export default function ApprovalQueuePage() {
                 <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2.5 text-sm">
                   <dt className="text-slate-500">{t.fieldFullName}</dt>
                   <dd className="font-semibold text-slate-900">{detail.lecturer.full_name}</dd>
+                  <dt className="text-slate-500">{t.fieldEmail}</dt>
+                  <dd className="break-all text-slate-800">{displayValue(t, detail.lecturer.email ?? null)}</dd>
+                  <dt className="text-slate-500">{t.fieldUnit}</dt>
+                  <dd className="text-slate-800">{displayValue(t, unitOf(detail.lecturer))}</dd>
                   <dt className="text-slate-500">{t.fieldAcademicDegree}</dt>
                   <dd className="text-slate-800">{displayValue(t, detail.lecturer.academic_degree)}</dd>
                   <dt className="text-slate-500">{t.fieldAcademicRank}</dt>
@@ -996,6 +909,12 @@ export default function ApprovalQueuePage() {
               </DetailSection>
             </div>
 
+            {detail.name_evidence.length === 0 && detail.publication_evidence.length > 0 && (
+              <Notice tone="warning" title={t.nameMismatchWarningTitle}>
+                {t.nameMismatchWarningDescription}
+              </Notice>
+            )}
+
             {detail.fit && (
               <DetailSection
                 testId="fit-section"
@@ -1004,13 +923,13 @@ export default function ApprovalQueuePage() {
               >
                 <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
                   {detail.fit.reasons.map((code) => (
-                    <li key={code}>{fitReasonText(code, locale === "en" ? "en" : "vi", detail.fit?.ictu_affiliation_papers ?? 0)}</li>
+                    <li key={code}>{fitReasonText(code, locale, detail.fit?.ictu_affiliation_papers ?? 0, t)}</li>
                   ))}
                 </ul>
                 <p className="mt-3 text-sm text-slate-500">
                   {locale === "en"
-                    ? `"${fitLevelLabel(detail.fit.level, "en")}" is only a hint for the reviewer — not a probability, and it confirms nothing. The decision stays with you.`
-                    : `"${fitLevelLabel(detail.fit.level, "vi")}" chỉ là gợi ý cho người duyệt — không phải xác suất và không tự xác nhận. Quyết định vẫn thuộc về bạn.`}
+                    ? `"${fitLevelLabel(detail.fit.level, "en")}" is only a hint for the reviewer - not a probability, and it confirms nothing.`
+                    : `"${fitLevelLabel(detail.fit.level, "vi")}" chỉ là gợi ý cho người duyệt - không phải xác suất và không tự xác nhận.`}
                 </p>
               </DetailSection>
             )}
@@ -1018,8 +937,6 @@ export default function ApprovalQueuePage() {
             <DetailSection title={t.sectionNameEvidence} count={detail.name_evidence.length}>
               {detail.name_evidence.length > 0 ? (
                 <div className="space-y-3">{detail.name_evidence.map((evidence) => <NameEvidenceCard key={evidence.evidence_id} t={t} locale={locale} evidence={evidence} />)}</div>
-              ) : detail.publication_evidence.length > 0 ? (
-                <Notice tone="warning" title={t.nameMismatchWarningTitle}>{t.nameMismatchWarningDescription}</Notice>
               ) : (
                 <p className="py-2 text-sm text-slate-500">{t.noNameEvidence}</p>
               )}
@@ -1048,10 +965,44 @@ export default function ApprovalQueuePage() {
                         </div>
                         <div>
                           <span className="text-slate-500">{t.eidLabel}: </span>
-                          <span className="font-medium text-slate-800">{displayValue(t, evidence.eid)}</span>
+                          {evidence.eid ? (
+                            <a href={`/publications/${encodeURIComponent(evidence.eid)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-[#3A5FC3] hover:underline">
+                              {evidence.eid}
+                            </a>
+                          ) : <span className="text-slate-800">{t.noData}</span>}
                         </div>
                       </div>
-                      <TechnicalSources t={t} locale={locale} refs={evidence.source_refs} keyPrefix={evidence.evidence_id} />
+                      <dl className="mt-3 grid gap-3 border-t border-slate-100 pt-3 text-sm md:grid-cols-2">
+                        <div>
+                          <dt className="text-slate-500">{t.publicationLecturerSource}</dt>
+                          <dd className="mt-0.5 font-medium text-slate-800">
+                            {evidence.lecturer_source?.source_system === "ictu_dspace_archive"
+                              ? t.publicationSourceIctuArchive
+                              : evidence.lecturer_source?.source_system === "ictu_craw"
+                                ? t.publicationSourceIctuCraw
+                                : t.sourceNoDescription}
+                            {evidence.lecturer_source?.url && (
+                              <a href={evidence.lecturer_source.url} target="_blank" rel="noopener noreferrer" className="ml-2 inline-block text-[#3A5FC3] hover:underline">
+                                {t.openPublicationSource}
+                              </a>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">
+                            {evidence.scopus_author_order != null ? t.publicationScopusAuthor : t.fieldScopusAuthor}
+                          </dt>
+                          <dd className="mt-0.5 font-medium text-slate-800">
+                            {displayValue(t, detail.scopus_author.preferred_name)} ({t.fieldScopusId} {detail.scopus_author.scopus_id})
+                            {evidence.scopus_author_order != null && (
+                              <span className="block font-normal text-slate-500">
+                                {format(t.publicationAuthorPosition, { position: evidence.scopus_author_order })}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                      </dl>
+                      <TechnicalSources t={t} refs={evidence.source_refs} keyPrefix={evidence.evidence_id} />
                     </div>
                   ))}
                 </div>

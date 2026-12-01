@@ -28,6 +28,7 @@ from app.services.scopus_import_service import (
     ImportStorageError,
     archive_import_history,
     cancel_import,
+    confirm_import,
     create_import_job,
     delete_scopus_import,
     get_import,
@@ -300,6 +301,35 @@ def cancel_import_endpoint(
         raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Không thể hủy phiên nhập dữ liệu.",
+            code="DATABASE_UNAVAILABLE",
+        ) from exc
+    if item is None:
+        raise APIError(
+            status_code=404, detail="Không tìm thấy phiên nhập dữ liệu.", code="IMPORT_NOT_FOUND"
+        )
+    return item
+
+
+@router.post("/{import_id}/confirm", response_model=ScopusImportResponse)
+def confirm_import_endpoint(
+    import_id: uuid.UUID,
+    admin: AdminUser,
+    db: DatabaseSession,
+) -> ScopusImportResponse:
+    """ADMIN: confirm a STAGED Scopus import ("Xác nhận nhập"), stored for every browser."""
+    try:
+        item = confirm_import(db, import_id, admin)
+    except ImportAlreadyFinished as exc:
+        raise APIError(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Chỉ xác nhận được đợt nhập đang chờ xử lý.",
+            code="IMPORT_NOT_CONFIRMABLE",
+            data={"status": exc.status},
+        ) from exc
+    except (SQLAlchemyError, ImportStorageError) as exc:
+        raise APIError(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Không thể lưu xác nhận đợt nhập dữ liệu.",
             code="DATABASE_UNAVAILABLE",
         ) from exc
     if item is None:

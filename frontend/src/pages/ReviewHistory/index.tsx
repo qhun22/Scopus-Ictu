@@ -357,7 +357,7 @@ export default function ReviewHistoryPage() {
         <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
           <div className="relative overflow-x-auto">
             <table className="w-full text-left text-xs" aria-busy={loading}>
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+              <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">{copy.colTime}</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">{copy.colAction}</th>
@@ -394,7 +394,7 @@ export default function ReviewHistoryPage() {
             <div className="flex items-center gap-3">
               <span>
                 {copy.page} <strong className="text-slate-700">{page}</strong> / {totalPages}
-                <span className="mx-2 text-slate-300">·</span>
+                <span className="mx-2 text-slate-300">-</span>
                 <strong className="text-slate-700">{total}</strong> {copy.records}
               </span>
               <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">

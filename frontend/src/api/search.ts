@@ -4,8 +4,8 @@ import { apiGet } from "./client";
 import { SearchQuery, SearchResponse } from "../types/search";
 
 /**
- * Search lecturers and Scopus authors for the author lookup page.
- * Only ADMIN and REVIEWER roles are authorised by the backend.
+ * Search lecturers, publications and Scopus authors (public: guests may call it too; guests get
+ * the public academic profile of lecturers, without e-mail or staff code).
  *
  * The query is trimmed before being sent; the caller is responsible for
  * enforcing the minimum length so no request is issued for a short term.

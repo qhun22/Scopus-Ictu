@@ -25,7 +25,7 @@ type Locale = "vi" | "en";
 const SOURCE_LABEL: Record<string, string> = { openalex: "OpenAlex", crossref: "Crossref" };
 const STATUS_LABEL: Record<string, Record<Locale, string>> = {
   VERIFIED: { vi: "Đã xác minh định danh", en: "Identity verified" },
-  CORROBORATED: { vi: "Đã đối chiếu · Chưa xác minh", en: "Cross-checked · Not verified" },
+  CORROBORATED: { vi: "Đã đối chiếu - Chưa xác minh", en: "Cross-checked - Not verified" },
   UNRESOLVED: { vi: "Chưa xác định", en: "Unresolved" },
 };
 const OUTCOME_LABEL: Record<string, Record<Locale, string>> = {
@@ -86,7 +86,7 @@ const ERROR_LABEL: Record<string, Record<Locale, string>> = {
 };
 const ENRICHMENT_STATUS_LABEL: Record<string, Record<Locale, string>> = {
   RECEIVED: { vi: "Đã nhận, chuẩn bị chạy", en: "Received, about to start" },
-  RUNNING: { vi: "Đang thu thập…", en: "Collecting…" },
+  RUNNING: { vi: "Đang thu thập...", en: "Collecting..." },
   COMPLETED: { vi: "Hoàn tất", en: "Completed" },
   FAILED: { vi: "Đã dừng", en: "Stopped" },
   CANCELLED: { vi: "Đã tạm dừng", en: "Paused" },
@@ -318,7 +318,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
 
       <Card title={vi ? "1. Hiện trạng trong hệ thống" : "1. Current state"} testId="aff-state-card">
           {!db ? (
-            <p className="text-sm text-slate-500">{vi ? "Đang tải dữ liệu..." : "Loading…"}</p>
+            <p className="text-sm text-slate-500">{vi ? "Đang tải dữ liệu..." : "Loading..."}</p>
           ) : (
             <div className="grid gap-4 text-sm text-slate-700 lg:grid-cols-2">
               <div className="rounded-[5px] border border-slate-200/80 p-4">
@@ -354,7 +354,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
                       .sort()
                       .map(([key, n]) => (
                         <li key={key}>
-                          {sourceOf(key)} · {statusOf(key, locale)}: <b>{fmt(n)}</b>
+                          {sourceOf(key)} - {statusOf(key, locale)}: <b>{fmt(n)}</b>
                         </li>
                       ))}
                   </ul>
@@ -419,7 +419,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
               disabled={starting || resuming}
               data-testid="aff-online-start-btn"
             >
-              {starting ? (vi ? "Đang khởi tạo…" : "Starting…") : vi ? "Bắt đầu thu thập trực tuyến" : "Start online collection"}
+              {starting ? (vi ? "Đang khởi tạo..." : "Starting...") : vi ? "Bắt đầu thu thập trực tuyến" : "Start online collection"}
             </Button>
             {job?.resumable && (
               <Button
@@ -430,10 +430,10 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
                 data-testid="aff-online-resume-btn"
               >
                 {resuming
-                  ? (vi ? "Đang khởi động…" : "Starting…")
+                  ? (vi ? "Đang khởi động..." : "Starting...")
                   : vi
-                    ? `Tiếp tục · còn ${fmt(job.total_dois - job.processed_dois)} DOI`
-                    : `Resume · ${fmt(job.total_dois - job.processed_dois)} DOIs left`}
+                    ? `Tiếp tục - còn ${fmt(job.total_dois - job.processed_dois)} DOI`
+                    : `Resume - ${fmt(job.total_dois - job.processed_dois)} DOIs left`}
               </Button>
             )}
           </div>
@@ -444,7 +444,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
             </Button>
             <span className="text-sm font-medium text-sky-700">
               {job.processed_dois >= job.total_dois
-                ? (vi ? "Đang hoàn tất…" : "Finishing…")
+                ? (vi ? "Đang hoàn tất..." : "Finishing...")
                 : `${ENRICHMENT_STATUS_LABEL[job.status]?.[locale] ?? job.status} (${fmt(job.processed_dois)}/${fmt(job.total_dois)} DOI)`}
             </span>
           </div>
@@ -457,11 +457,11 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
               </span>
               {job.status === "COMPLETED" && (
                 <>
-                  {" · "}
+                  {" - "}
                   {fmt(job.openalex_found)} {vi ? "bài OpenAlex" : "OpenAlex works"}
-                  {" · "}
+                  {" - "}
                   {fmt(job.crossref_found)} {vi ? "bài Crossref" : "Crossref works"}
-                  {" · "}
+                  {" - "}
                   {fmt(job.orcid_fetched)} ORCID
                 </>
               )}
@@ -506,12 +506,12 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
       <Card title={vi ? "3. Xem trước và áp dụng" : "3. Preview and apply"} testId="aff-preview-card">
         <p className="mb-3 text-sm leading-relaxed text-slate-600">
           {vi
-            ? "Bước cuối gồm 2 lượt bấm: \"Xem trước\" chỉ tính thử, không ghi gì vào hệ thống — cho biết đơn vị công tác nào sẽ được gán cho tác giả nào. Xem kỹ kết quả rồi mới nhấn \"Xác nhận áp dụng\" để lưu chính thức."
-            : "Two clicks: \"Preview\" only computes the result, writing nothing yet — it shows which affiliation would be assigned to which author. Review it, then click \"Confirm and apply\" to save for real."}
+            ? "Bước cuối gồm 2 lượt bấm: \"Xem trước\" chỉ tính thử, không ghi gì vào hệ thống - cho biết đơn vị công tác nào sẽ được gán cho tác giả nào. Xem kỹ kết quả rồi mới nhấn \"Xác nhận áp dụng\" để lưu chính thức."
+            : "Two clicks: \"Preview\" only computes the result, writing nothing yet - it shows which affiliation would be assigned to which author. Review it, then click \"Confirm and apply\" to save for real."}
         </p>
         <div className="mb-3 space-y-1.5">
           <Button type="button" variant="secondary" onClick={runPreview} disabled={previewing || applying} loading={previewing} data-testid="aff-preview-btn">
-            {previewing ? (vi ? "Đang tính…" : "Computing…") : vi ? "Xem trước" : "Preview"}
+            {previewing ? (vi ? "Đang tính..." : "Computing...") : vi ? "Xem trước" : "Preview"}
           </Button>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-sm text-slate-500" data-testid="aff-preview-source-mode">
@@ -635,7 +635,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
                               , <b>{fmt(preview.input.cross_check_links_not_covered)}</b> {vi ? "không có trong tệp (chỉ tính lại từ metadata gốc)" : "not in the file (recomputed from raw metadata only)"}
                             </>
                           )}
-                          {preview.source_mismatches > 0 && <b className="text-rose-600"> · {fmt(preview.source_mismatches)} {vi ? "lệch" : "mismatches"}</b>}
+                          {preview.source_mismatches > 0 && <b className="text-rose-600"> - {fmt(preview.source_mismatches)} {vi ? "lệch" : "mismatches"}</b>}
                         </>
                       ) : (
                         <b>{vi ? "Không có tệp" : "No file"}</b>
@@ -656,7 +656,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
                 <div className="overflow-hidden rounded-[5px] border border-slate-200/80">
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[32rem] text-left text-sm" data-testid="aff-preview-table">
-                      <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+                      <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                         <tr>
                           <th className="px-2.5 py-3.5 font-bold whitespace-nowrap">{vi ? "Nguồn" : "Source"}</th>
                           <th className="px-2.5 py-3.5 font-bold whitespace-nowrap">{vi ? "Mức" : "Level"}</th>
@@ -690,7 +690,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
                 {preview.report.conflict_reasons && Object.keys(preview.report.conflict_reasons).length > 0 && (
                   <p className="mt-1 text-sm text-slate-500">
                     {vi ? "Xung đột được giữ lại an toàn: " : "Conflicts safely withheld: "}
-                    {Object.entries(preview.report.conflict_reasons).map(([k, n]) => `${k} (${fmt(n)})`).join(" · ")}
+                    {Object.entries(preview.report.conflict_reasons).map(([k, n]) => `${k} (${fmt(n)})`).join(" - ")}
                   </p>
                 )}
               </section>
@@ -723,7 +723,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
                   loading={applying}
                   data-testid="aff-apply-btn"
                 >
-                  {applying ? (vi ? "Đang áp dụng…" : "Applying…") : vi ? "Xác nhận áp dụng" : "Confirm and apply"}
+                  {applying ? (vi ? "Đang áp dụng..." : "Applying...") : vi ? "Xác nhận áp dụng" : "Confirm and apply"}
                 </Button>
                 <button
                   type="button"

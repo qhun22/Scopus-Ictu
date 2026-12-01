@@ -21,7 +21,7 @@ const STATUS: Record<string, { label: Record<Locale, string>; style: string }> =
 };
 
 const Cell = ({ value }: { value: string | null }) =>
-  value ? <span className="break-words text-slate-800">{value}</span> : <span className="text-slate-300">—</span>;
+  value ? <span className="break-words text-slate-800">{value}</span> : <span className="text-slate-300">-</span>;
 
 /**
  * Raw CSV value ↔ stored value ↔ canonical form, field by field. Read-only: the imported row is
@@ -60,12 +60,12 @@ export default function NormalizationCompareCard({ eid, locale }: { eid: string;
       {data.sources.length > 0 && (
         <p className="mb-3 text-xs text-slate-500">
           {vi ? "Nguồn: " : "Source: "}
-          {data.sources.map((s) => `${s.file_name} · ${vi ? "dòng" : "row"} ${s.row_number}`).join("; ")}
+          {data.sources.map((s) => `${s.file_name} - ${vi ? "dòng" : "row"} ${s.row_number}`).join("; ")}
         </p>
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-xs text-slate-600">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
             <tr>
               <th className="px-3 py-2 font-semibold">{vi ? "Trường" : "Field"}</th>
               <th className="px-3 py-2 font-semibold">{vi ? "Giá trị gốc (CSV)" : "Raw (CSV)"}</th>
@@ -85,7 +85,7 @@ export default function NormalizationCompareCard({ eid, locale }: { eid: string;
                   <td className="px-3 py-2"><Cell value={f.canonical} /></td>
                   <td className="px-3 py-2 text-center">
                     <span
-                      className={`inline-flex h-badge w-32 items-center justify-center whitespace-nowrap rounded-[5px] border bg-white px-2 text-xs font-bold leading-none ${status.style}`}
+                      className={`inline-flex h-badge w-32 items-center justify-center whitespace-nowrap rounded-[5px] border bg-white px-2 text-sm font-bold leading-none ${status.style}`}
                     >
                       {status.label[locale]}
                     </span>

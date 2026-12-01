@@ -169,6 +169,11 @@ class LecturerStats(BaseModel):
     account_locked: int
     warning_count: int = 0
     manually_added: int = 0
+    # Profile status (Lecturer.is_active): in use vs. no longer used (e.g. left the
+    # faculty directory, retired, merged); and profiles without an institutional email.
+    active_lecturers: int = 0
+    inactive_lecturers: int = 0
+    missing_email: int = 0
 
 
 class LecturerListItem(BaseModel):

@@ -235,8 +235,20 @@ def _get_lecturer_stats(db: Session) -> LecturerStats:
         )
     ) or 0
 
+    active_lecturers = db.scalar(
+        select(func.count(Lecturer.id)).where(Lecturer.is_active.is_(True))
+    ) or 0
+    missing_email = db.scalar(
+        select(func.count(Lecturer.id)).where(
+            (Lecturer.email.is_(None)) | (func.trim(Lecturer.email) == "")
+        )
+    ) or 0
+
     return LecturerStats(
         total_lecturers=total_lecturers,
+        active_lecturers=active_lecturers,
+        inactive_lecturers=max(0, total_lecturers - active_lecturers),
+        missing_email=missing_email,
         account_linked=account_linked,
         account_not_linked=account_not_linked,
         account_locked=linked_locked,
@@ -514,6 +526,71 @@ def list_lecturers(
             detail="Không thể truy vấn danh sách giảng viên.",
             code="DATABASE_UNAVAILABLE",
         ) from exc
+
+
+@router.get("/scopus-merge-list", summary="Lecturers with several approved Scopus IDs")
+def scopus_merge_list(
+    admin: Annotated[User, Depends(require_role("ADMIN"))],
+    db: Annotated[Session, Depends(get_session)],
+    format: Annotated[str, Query(pattern="^(json|csv|txt)$")] = "json",
+) -> Any:
+    """Read-only list for asking Scopus to merge author profiles: one row per active lecturer
+    with 2+ approved IDs, the ID with the most publications first (the one to keep). csv/txt
+    downloads are audited; nothing is merged or changed."""
+    from datetime import UTC, datetime
+
+    from app.models.governance import AuditEvent
+    from app.services.scopus_merge_list import build_merge_list, to_csv, to_text
+
+    rows = build_merge_list(db)
+    if format == "json":
+        return {"total": len(rows), "items": [{
+            "lecturer_id": str(r.lecturer_id), "full_name": r.full_name, "email": r.email,
+            "faculty": r.faculty, "keep_scopus_id": r.keep_scopus_id,
+            "chosen_primary_scopus_id": r.chosen_primary_scopus_id,
+            "ids": [{"scopus_id": i.scopus_id, "publication_count": i.publication_count}
+                    for i in r.ids],
+            "total_publications": r.total_publications, "pending_scopus_ids": r.pending_scopus_ids,
+            "line": r.line, "note": r.note,
+        } for r in rows], "text": to_text(rows)}
+    now = datetime.now(UTC)
+    db.add(AuditEvent(
+        entity_type="lecturer", entity_id=admin.id, action="SCOPUS_MERGE_LIST_EXPORTED",
+        actor_type="USER", actor_user_id=admin.id,
+        event_metadata={"record_count": len(rows), "format": format.upper(),
+                        "exported_at": now.isoformat()},
+    ))
+    db.commit()
+    stamp = now.strftime("%Y%m%d_%H%M%S")
+    if format == "csv":
+        body, media, ext = to_csv(rows), "text/csv; charset=utf-8", "csv"
+    else:
+        body, media, ext = to_text(rows).encode("utf-8"), "text/plain; charset=utf-8", "txt"
+    return Response(content=body, media_type=media, headers={
+        "Content-Disposition": f'attachment; filename="de_nghi_gop_scopus_id_{stamp}.{ext}"'})
+
+
+class ScopusMergeCompareRequest(BaseModel):
+    text: str
+
+
+@router.post("/scopus-merge-list/compare", summary="Compare a list of lecturers and Scopus IDs")
+def compare_scopus_merge_list(
+    payload: ScopusMergeCompareRequest,
+    _admin: Annotated[User, Depends(require_role("ADMIN"))],
+    db: Annotated[Session, Depends(get_session)],
+) -> dict:
+    """Read-only: match each line of a pasted list (merge lines, a table copied from the
+    repository page, or "Scopus name / ID / papers" rows) against the system and report IDs
+    that match, IDs the system found in addition, and listed IDs not linked here."""
+    from app.services.scopus_merge_list import MAX_COMPARE_TEXT, compare_list
+
+    if not payload.text.strip():
+        raise APIError(status_code=422, detail="Danh sách trống.", code="MERGE_LIST_EMPTY")
+    if len(payload.text) > MAX_COMPARE_TEXT:
+        raise APIError(status_code=413, detail="Danh sách quá dài (tối đa 200.000 ký tự).",
+                       code="MERGE_LIST_TOO_LARGE")
+    return compare_list(db, payload.text)
 
 
 @router.get("/export", summary="Export the ICTU lecturer dataset (verified source identities) as importable JSON")

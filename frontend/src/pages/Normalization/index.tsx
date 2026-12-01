@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
   ScopusImport,
-  getConfirmedImportIds,
   getImportHistory,
   isImportConfirmed,
   isSupersededByNewerConfirmedDuplicate,
@@ -39,19 +38,19 @@ function shortId(id: string): string {
 }
 
 function formatDate(isoString?: string | null): string {
-  if (!isoString) return "—";
+  if (!isoString) return "-";
   try {
     const d = new Date(isoString);
-    if (isNaN(d.getTime())) return "—";
+    if (isNaN(d.getTime())) return "-";
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   } catch {
-    return "—";
+    return "-";
   }
 }
 
 function formatDuration(seconds: number): string {
-  if (!seconds || seconds <= 0) return "—";
+  if (!seconds || seconds <= 0) return "-";
   if (seconds < 60) return `${seconds}s`;
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -100,14 +99,17 @@ export default function NormalizationPage() {
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
   const [reNormalizeTarget, setReNormalizeTarget] = useState<ScopusImport | null>(null);
 
-  const [confirmedIds, setConfirmedIds] = useState<string[]>(getConfirmedImportIds());
+  // Server-side "Xác nhận nhập" state (ScopusImport.confirmed).
+  const confirmedIds = useMemo(
+    () => history.filter((item) => item.confirmed).map((item) => item.id),
+    [history],
+  );
 
   const highlightedRef = useRef<HTMLTableRowElement | null>(null);
 
   const fetchImports = async () => {
     try {
       setLoading(true);
-      setConfirmedIds(getConfirmedImportIds());
       const res = await getImportHistory(true);
       setHistory(res.items || []);
     } catch (err: unknown) {
@@ -125,14 +127,15 @@ export default function NormalizationPage() {
   }, []);
 
   useEffect(() => {
-    const handleStorageChange = () => {
-      setConfirmedIds(getConfirmedImportIds());
+    // Back on this tab: pick up imports confirmed elsewhere (quietly, no loading state).
+    const handleFocus = () => {
+      getImportHistory(true)
+        .then((res) => setHistory(res.items || []))
+        .catch(() => undefined);
     };
-    window.addEventListener("storage", handleStorageChange);
-    window.addEventListener("focus", handleStorageChange);
+    window.addEventListener("focus", handleFocus);
     return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("focus", handleStorageChange);
+      window.removeEventListener("focus", handleFocus);
     };
   }, []);
 
@@ -441,7 +444,7 @@ export default function NormalizationPage() {
             <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+                  <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                     <tr>
                       <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.normalization.table.fileName}</th>
                       <th className="border-r border-slate-200/80 px-2.5 py-3.5 text-center font-medium text-slate-700 whitespace-nowrap">{locale === "vi" ? "Đã ghi nạp" : "Imported / Total"}</th>
@@ -558,7 +561,7 @@ export default function NormalizationPage() {
                                           : "This import was superseded by a newer, confirmed duplicate.")
                                       : undefined
                                   }
-                                  className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-slate-300/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 group"
+                                  className="inline-flex h-badge w-32 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-slate-300/40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 group"
                                 >
                                   {normalizingId === item.id ? (
                                     <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
@@ -699,7 +702,7 @@ export default function NormalizationPage() {
             <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+                  <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                     <tr>
                       <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.normalization.table.fileName}</th>
                       <th className="border-r border-slate-200/80 px-2.5 py-3.5 text-center font-medium text-slate-700 whitespace-nowrap">{locale === "vi" ? "Đã ghi nạp" : "Imported / Total"}</th>
@@ -805,7 +808,7 @@ export default function NormalizationPage() {
                               <button
                                 type="button"
                                 onClick={() => handleOpenDetailModal(item)}
-                                className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-bold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
+                                className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center text-sm font-semibold leading-none text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
                               >
                                 <span>{t.normalization.actions.viewDetail}</span>
                               </button>
@@ -1034,7 +1037,7 @@ export default function NormalizationPage() {
                     <ul className="max-h-28 space-y-1 overflow-y-auto text-amber-900">
                       {detailModalItem.row_errors.map((rowError, idx) => (
                         <li key={idx}>
-                          {locale === "vi" ? "Dòng" : "Row"} {rowError.row_number ?? "—"}: {rowError.message ?? rowError.code ?? "Lỗi"}
+                          {locale === "vi" ? "Dòng" : "Row"} {rowError.row_number ?? "-"}: {rowError.message ?? rowError.code ?? "Lỗi"}
                         </li>
                       ))}
                     </ul>

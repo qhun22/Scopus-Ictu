@@ -66,4 +66,12 @@ def global_search_endpoint(
             code="DATABASE_UNAVAILABLE",
         ) from exc
 
+    if reader is None:
+        # Guests see the public academic profile only (name, unit, ORCID, approved Scopus IDs);
+        # the internal staff code stays with signed-in users.
+        result = result.model_copy(update={
+            "lecturers": [
+                item.model_copy(update={"staff_code": None}) for item in result.lecturers
+            ],
+        })
     return result

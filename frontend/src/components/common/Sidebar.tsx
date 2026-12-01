@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
+import { lockAppScroll } from "../../utils/appScroll";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFeedbackUnread } from "../../contexts/FeedbackUnreadContext";
@@ -74,9 +75,12 @@ function GroupHeading({ label, collapsed }: { label: string; collapsed: boolean 
 }
 
 export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: SidebarProps) {
-  const { user } = useAuth();
+  useLayoutEffect(() => {
+    if (isMobileOpen) return lockAppScroll();
+  }, [isMobileOpen]);
+  const { user, isLoading } = useAuth();
   const { hasUnread: feedbackUnread } = useFeedbackUnread();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [logoSrc, setLogoSrc] = useState("/assets/ictu.png");
 
   const role = user?.role?.toUpperCase() || "GUEST";
@@ -175,8 +179,37 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
     },
   ];
 
+  // ── GUEST nav groups ───────────────────────────────────────────
+  // Only the routes a signed-out visitor can actually use (CLAUDE.md: public
+  // routes "/", "/search", "/publications", "/publications/:eid", "/guide").
+  // Deliberately its own group, not a fallback shared with LECTURER — an
+  // account-scoped item (My Publications, Identity, Profile, Report Issue)
+  // must never even render disabled for a visitor who has no account to log
+  // into for those pages.
+  const guestGroups: NavGroup[] = [
+    {
+      items: [{ to: "/", label: t.nav.home, icon: ICONS.home }],
+    },
+    {
+      heading: t.nav.groupLookup,
+      items: [
+        { to: "/publications", label: t.nav.publications, icon: ICONS.publications },
+        { to: "/search",       label: t.nav.search,        icon: ICONS.search },
+      ],
+    },
+    {
+      heading: t.nav.groupHelp,
+      items: [
+        { to: "/guide", label: t.nav.guide, icon: ICONS.guide },
+      ],
+    },
+  ];
+
   const groups =
-    role === "ADMIN" ? adminGroups : role === "REVIEWER" ? reviewerGroups : lecturerGroups;
+    role === "ADMIN" ? adminGroups
+      : role === "REVIEWER" ? reviewerGroups
+      : role === "GUEST" ? guestGroups
+      : lecturerGroups;
 
   // ── Render a single NavLink ────────────────────────────────────
   const renderLink = (item: NavItem, isMobile = false) => {
@@ -186,7 +219,7 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
           key={item.to}
           type="button"
           disabled
-          title={`${item.label} — ${t.nav.loginRequired}`}
+          title={`${item.label} - ${t.nav.loginRequired}`}
           className={`relative flex w-full cursor-not-allowed items-center gap-3 rounded-[5px] px-3.5 py-2.5 text-left text-sm font-semibold text-slate-600 opacity-50 ${
             isCollapsed && !isMobile ? "justify-center px-2" : ""
           }`}
@@ -241,7 +274,33 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
   };
 
   // ── Render all groups ─────────────────────────────────────────
-  const renderGroups = (isMobile = false) => (
+  // The initial session check hasn't resolved yet (`AuthContext.tsx` starts
+  // both `user` and `isLoading` from scratch on every load) — `role` reads
+  // as GUEST whether or not a real session is about to come back, so a
+  // signed-in Lecturer/Reviewer/Admin reloading a public route (the Guest
+  // routes are not behind ProtectedRoute) would otherwise see the Guest-only
+  // menu flash before snapping to their real one. Show neither menu yet.
+  const renderGroups = (isMobile = false) => {
+    if (isLoading) {
+      return (
+        <nav className="flex-1 overflow-y-auto px-3 py-2" aria-hidden="true">
+          <div className="space-y-0.5">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className={`flex h-10 animate-pulse items-center gap-3 rounded-[5px] px-3.5 ${
+                  isCollapsed && !isMobile ? "justify-center px-2" : ""
+                }`}
+              >
+                <span className="h-5 w-5 shrink-0 rounded bg-slate-100" />
+                {(!isCollapsed || isMobile) && <span className="h-3 w-24 rounded bg-slate-100" />}
+              </div>
+            ))}
+          </div>
+        </nav>
+      );
+    }
+    return (
     <nav className="flex-1 overflow-y-auto py-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
       {groups.map((group, gi) => (
         <div key={gi}>
@@ -254,14 +313,15 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
         </div>
       ))}
     </nav>
-  );
+    );
+  };
 
   return (
     <>
       {/* ── Desktop / Tablet sidebar ─────────────────────────────── */}
       <aside
         className={`fixed top-0 bottom-0 left-0 z-40 hidden flex-col border-r border-slate-200/80 bg-white transition-all duration-200 ease-out md:flex ${
-          isCollapsed ? "w-20" : "w-64"
+          isCollapsed ? "w-20" : "w-52"
         }`}
       >
         {/* Brand */}
@@ -281,7 +341,7 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
                   SCOPUS ICTU
                 </span>
                 <span className="mt-1 text-[12px] font-medium leading-none text-slate-400 truncate">
-                  Cổng thông tin Scopus
+                  {locale === "en" ? "Scopus Portal" : "Cổng thông tin Scopus"}
                 </span>
               </div>
             )}
@@ -326,7 +386,7 @@ export default function Sidebar({ isCollapsed, isMobileOpen, onCloseMobile }: Si
                     SCOPUS ICTU
                   </span>
                   <span className="mt-1 text-[12px] font-medium leading-none text-slate-400">
-                    Cổng thông tin Scopus
+                    {locale === "en" ? "Scopus Portal" : "Cổng thông tin Scopus"}
                   </span>
                 </div>
               </div>

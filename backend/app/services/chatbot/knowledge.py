@@ -22,6 +22,7 @@ _KNOWLEDGE_DIR = Path(__file__).parent / "knowledge"
 # menu page to its address and purpose, so "what/where is X" questions get the right page.
 _KNOWLEDGE_FILES = ("pages.json", "faq.json", "guide.json")
 _WORD = re.compile(r"[a-z0-9]+")
+_ERROR_CODE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 _STOP = frozenset(
     "la va cua cho cac mot nhung trong khi voi de duoc co khong the nay do thi ma tu nao gi "
     "lam sao the and of to is in for on a an or how what where".split()
@@ -86,10 +87,20 @@ def _load() -> dict[str, list[dict]]:
     return merged
 
 
-@lru_cache(maxsize=2)
-def _index(locale: str) -> tuple[list[tuple[dict, str, Counter, int]], Counter, float]:
+@lru_cache(maxsize=1)
+def _admin_sections() -> dict[str, list[dict]]:
+    return json.loads((_KNOWLEDGE_DIR / "admin.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=4)
+def _index(
+    locale: str, include_admin: bool,
+) -> tuple[list[tuple[dict, str, Counter, int]], Counter, float]:
     rows = []
-    for section in _load().get(locale, []):
+    sections = _load().get(locale, [])
+    if include_admin:
+        sections = sections + _admin_sections().get(locale, [])
+    for section in sections:
         for chunk in _chunks(section):
             terms = _terms(chunk)
             passage = chunk.split("\n", 1)[-1]
@@ -174,10 +185,11 @@ def correct_typos(text: str) -> str:
     return " ".join(tokens)
 
 
-def _rank(query: str, locale: str) -> list[tuple[float, dict, str]]:
+def _rank(query: str, locale: str, *, include_admin: bool = False) -> list[tuple[float, dict, str]]:
     """Every section's best-passage score for ``query`` (no role filter), highest first."""
 
-    rows, df, avg = _index("en" if locale == "en" else "vi")
+    rows, df, avg = _index("en" if locale == "en" else "vi", include_admin)
+    codes = set(_ERROR_CODE.findall(query.upper())) if include_admin else set()
     q_terms = set(_terms(correct_typos(query)))
     # "hướng dẫn X" / "guide to X" is about X, not about the Guide page itself.
     topic = q_terms - _META_TERMS
@@ -207,6 +219,12 @@ def _rank(query: str, locale: str) -> list[tuple[float, dict, str]]:
             "chua co tai khoan", "khong co tai khoan",
         ))
     )
+    asks_view = bool(
+        re.search(r"\b(?:tra cuu|tim|xem|kiem|search|view|browse)\b", folded_query)
+    ) and not any(
+        k in folded_query
+        for k in ("bao loi", "duyet", "xuat", "nhap du lieu", "sua ", "thu hoi", "report")
+    )
     where = any(k in folded_query for k in ("o dau", "vao dau", "cho nao", "where"))
     # "Công bố của tôi có chức năng gì": what a page is for is told by the page itself.
     page_purpose = any(k in folded_query for k in ("chuc nang", "tac dung", "de lam gi"))
@@ -218,7 +236,15 @@ def _rank(query: str, locale: str) -> list[tuple[float, dict, str]]:
             if tf:
                 idf = math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5))
                 score += idf * tf * (_K1 + 1) / (tf + _K1 * (1 - _B + _B * length / avg))
-        if can_i and section["id"] == "faq-guest":
+        if codes.intersection(section.get("codes", [])):
+            score += 100
+        if include_admin and any(
+            f" {keyword} " in f" {folded_query} " for keyword in section.get("keywords", [])
+        ):
+            score += 12
+        # "khách có xem/tìm … được không" is answered by what guests MAY do; "khách có báo lỗi /
+        # duyệt / xuất … được không" by what they may NOT do (otherwise both got "Có nhé!").
+        if can_i and section["id"] == ("faq-guest" if asks_view else "faq-guest-limits"):
             score *= 2.5
         if why and (
             section["id"].startswith("faq-why")
@@ -280,6 +306,7 @@ _RELATED = (
      "faq-why-no-link"},
     {"page-publications", "faq-export", "export"},
     {"faq-guest", "page-publications", "page-search", "roles", "faq-roles"},
+    {"faq-guest-limits", "page-report-issue", "faq-roles", "roles"},
     {"page-my-publications", "lecturer", "faq-missing-publication"},
     {"page-report-issue", "faq-wrong-data"},
     {"backup", "faq-history"},
@@ -297,7 +324,9 @@ def confident_match(query: str, *, role: str, locale: str) -> bool:
     the runner-up by >= 30%; vaguer or two-sided questions fall below and go to the LLM.
     """
 
-    ranked = [r for r in _rank(query, locale) if role in r[1]["roles"]]
+    ranked = [
+        r for r in _rank(query, locale, include_admin=role == "ADMIN") if role in r[1]["roles"]
+    ]
     if not ranked:
         return False
     top = ranked[0][0]
@@ -315,7 +344,9 @@ def confident_match(query: str, *, role: str, locale: str) -> bool:
 def search_guide(query: str, *, role: str, locale: str, limit: int = 3) -> list[dict]:
     """Best guide sections for ``query`` that ``role`` may see (GUEST for anonymous)."""
 
-    ranked = [r for r in _rank(query, locale) if role in r[1]["roles"]][:limit]
+    ranked = [
+        r for r in _rank(query, locale, include_admin=role == "ADMIN") if role in r[1]["roles"]
+    ][:limit]
     return [
         {
             "id": s["id"],
@@ -344,7 +375,7 @@ def restriction_for(query: str, *, role: str, locale: str) -> dict | None:
     The restricted content itself is never returned.
     """
 
-    ranked = _rank(query, locale)
+    ranked = _rank(query, locale, include_admin=role == "ADMIN")
     if not ranked:
         return None
     top_score, top_section, _ = ranked[0]

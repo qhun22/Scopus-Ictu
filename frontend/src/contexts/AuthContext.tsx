@@ -1,3 +1,4 @@
+import { pickLang } from "../utils/uiLocale";
 import React, {
   createContext,
   useCallback,
@@ -67,16 +68,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (reason === "ACCOUNT_LOCKED") {
           warning(
-            "Tài khoản đang bị khóa",
-            "Quản trị viên đã khóa tài khoản của bạn. Vui lòng liên hệ quản trị viên.",
+            pickLang("Tài khoản đang bị khóa", "Account locked"),
+            pickLang("Quản trị viên đã khóa tài khoản của bạn. Vui lòng liên hệ quản trị viên.", "An administrator has locked your account. Please contact an administrator."),
           );
         } else if (reason === "PASSWORD_RESET_BY_ADMIN") {
           warning(
-            "Mật khẩu đã được thay đổi",
-            "Quản trị viên vừa cập nhật mật khẩu của bạn. Vui lòng liên hệ quản trị viên để nhận mật khẩu mới.",
+            pickLang("Mật khẩu đã được thay đổi", "Password changed"),
+            pickLang("Quản trị viên vừa cập nhật mật khẩu của bạn. Vui lòng liên hệ quản trị viên để nhận mật khẩu mới.", "An administrator has just changed your password. Please contact an administrator for the new password."),
           );
         } else {
-          warning("Phiên đăng nhập đã thay đổi", "Vui lòng đăng nhập lại.");
+          warning(pickLang("Phiên đăng nhập đã thay đổi", "Session changed"), pickLang("Vui lòng đăng nhập lại.", "Please sign in again."));
         }
       }
 

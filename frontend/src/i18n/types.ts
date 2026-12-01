@@ -1,6 +1,7 @@
 export type Locale = "vi" | "en";
 
 export interface TranslationSchema {
+  publicationMobile: { title: string; searchPlaceholder: string; loadError: string; pageSize: string };
   personalProfile: {
     account: string;
     accountName: string;
@@ -213,12 +214,12 @@ export interface TranslationSchema {
     notLinked: string;
     showingCount: string;
     of: string;
-    users: string;
     lecturers: string;
     close: string;
     typeToConfirmPrefix: string;
     typeToConfirmSuffix: string;
     clickToAutofill: string;
+    backToTop: string;
   };
   roles: {
     ADMIN: string;
@@ -234,7 +235,6 @@ export interface TranslationSchema {
     dashboard: string;
     imports: string;
     lecturers: string;
-    users: string;
     normalization: string;
     normalizationPublications: string;
     normalizationAuthors: string;
@@ -334,6 +334,27 @@ export interface TranslationSchema {
     actionMyPubsDesc: string;
     actionIdentityDesc: string;
   };
+  guestHome: {
+    heroTitle: string;
+    heroTitleMobileFirstLine: string;
+    heroTitleMobileSecondLine: string;
+    heroSubtitle: string;
+    heroSearchPlaceholder: string;
+    exploreTitle: string;
+    copyright: string;
+    welcomeNotice: string;
+    publicationsCardTitle: string;
+    publicationsCardDesc: string;
+    searchCardTitle: string;
+    searchCardDesc: string;
+    guideLinkLabel: string;
+    recentSectionTitle: string;
+    recentSectionSubtitle: string;
+    totalPublicationsLabel: string;
+    viewAllPublications: string;
+    publicationsEmpty: string;
+    publicationsError: string;
+  };
   lecturers: {
     title: string;
     detailLoadErrorTitle: string;
@@ -432,18 +453,6 @@ export interface TranslationSchema {
       revokeSuccess: string;
       revokeError: string;
     };
-  };
-  users: {
-    title: string;
-    subtitle: string;
-    searchPlaceholder: string;
-    totalUsers: string;
-    colUser: string;
-    colEmail: string;
-    colRole: string;
-    colLecturerLink: string;
-    colUserId: string;
-    notLinked: string;
   };
   imports: {
     title: string;
@@ -589,6 +598,9 @@ export interface TranslationSchema {
     accountsSkippedWarning: string;
   };
   normalization: {
+    matchingRunPairs: string;
+    matchingUnattributedPositions: string;
+    matchingRunSummary: string;
     title: string;
     subtitle: string;
     tabs: {
@@ -730,6 +742,11 @@ export interface TranslationSchema {
     faculty: string;
     orcid: string;
     scopusId: string;
+    publicationsTitle: string;
+    noPublications: string;
+    publicationYear: string;
+    publicationSource: string;
+    publicationEid: string;
   };
   reviewHistory: {
     title: string;
@@ -783,6 +800,7 @@ export interface TranslationSchema {
     allActors: string;
     userActor: string;
     systemActor: string;
+    userActorShort: string;
     dateFrom: string;
     dateTo: string;
     applyFilters: string;
@@ -898,6 +916,8 @@ export interface TranslationSchema {
     fieldFullName: string;
     fieldAcademicDegree: string;
     fieldAcademicRank: string;
+    fieldEmail: string;
+    fieldUnit: string;
     fieldSourceProfile: string;
     openIctuProfile: string;
     fieldPreferredName: string;
@@ -914,6 +934,13 @@ export interface TranslationSchema {
     typeLabel: string;
     sourceLabel: string;
     sourceNoDescription: string;
+    technicalSources: string;
+    publicationLecturerSource: string;
+    publicationSourceIctuArchive: string;
+    publicationSourceIctuCraw: string;
+    openPublicationSource: string;
+    publicationScopusAuthor: string;
+    publicationAuthorPosition: string;
     reconciliationUnknown: string;
     doiLabel: string;
     eidLabel: string;
@@ -1091,6 +1118,7 @@ export interface TranslationSchema {
     notConfigured: string;
     clear: string;
     errorGeneric: string;
-    examples: string[];
+    /** Suggested first questions, per role: each one is something that role may do or see. */
+    examples: Record<"GUEST" | "LECTURER" | "REVIEWER" | "ADMIN", string[]>;
   };
 }

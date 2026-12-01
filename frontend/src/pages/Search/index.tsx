@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { getApiErrorMessage } from "../../api/errors";
 import { getSearch } from "../../api/search";
@@ -17,6 +17,7 @@ export default function SearchPage() {
   // Giảng viên công khai hiển thị cho tất cả người dùng (kể cả khách)
   const showLecturers = true;
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const urlQuery = searchParams.get("q") ?? "";
 
@@ -89,7 +90,7 @@ export default function SearchPage() {
       setIsLoading(false);
       setErrorMessage("");
       setValidationError("");
-      setSearchParams({}, { replace: true });
+      if (searchParams.has("q")) setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete("q"); return next; }, { replace: true, state: location.state });
       return;
     }
 
@@ -101,18 +102,18 @@ export default function SearchPage() {
       setIsLoading(false);
       setErrorMessage("");
       setValidationError(t.search.tooShort);
-      setSearchParams({}, { replace: true });
+      if (searchParams.has("q")) setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete("q"); return next; }, { replace: true, state: location.state });
       return;
     }
 
     setValidationError("");
     const timer = window.setTimeout(() => {
-      setSearchParams({ q: trimmed }, { replace: true });
+      if (urlQuery !== trimmed) setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("q", trimmed); return next; }, { replace: true, state: location.state });
       void runSearch(trimmed);
     }, 350);
 
     return () => window.clearTimeout(timer);
-  }, [inputValue, runSearch, setSearchParams, t.search.tooShort]);
+  }, [inputValue, runSearch, setSearchParams, urlQuery, location.state, t.search.tooShort]);
 
   useEffect(() => {
     return () => {
@@ -129,7 +130,7 @@ export default function SearchPage() {
     }
 
     setValidationError("");
-    setSearchParams({ q: trimmed }, { replace: true });
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("q", trimmed); return next; }, { replace: true, state: location.state });
     void runSearch(trimmed);
   };
 
@@ -142,7 +143,7 @@ export default function SearchPage() {
     setIsLoading(false);
     setErrorMessage("");
     setValidationError("");
-    setSearchParams({}, { replace: true });
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete("q"); return next; }, { replace: true, state: location.state });
   };
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -230,7 +231,7 @@ export default function SearchPage() {
                         </div>
                         <div className="flex items-baseline gap-1.5">
                           <dt className="font-medium text-slate-400">{t.search.orcid}:</dt>
-                          <dd className="text-slate-600">{item.orcid || "—"}</dd>
+                          <dd className="text-slate-600">{item.orcid || "-"}</dd>
                         </div>
                         <div className="flex items-baseline gap-1.5">
                           <dt className="font-medium text-slate-400">{t.search.lecturerId}:</dt>
@@ -244,7 +245,7 @@ export default function SearchPage() {
                               >
                                 {sid}
                               </Link>
-                            )) : "—"}
+                            )) : "-"}
                           </dd>
                         </div>
                       </dl>
@@ -253,6 +254,7 @@ export default function SearchPage() {
               </ul>
             </ResultSection>
           )}
+
 
           <div>
             <ResultSection title={t.search.scopusAuthorsTitle} empty={t.search.noScopusAuthors} count={results.scopus_authors.length}>

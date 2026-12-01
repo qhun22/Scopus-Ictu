@@ -87,7 +87,7 @@ from app.services.candidate_review_service import (
     StaleCandidateObservationError,
     StaleCandidateVersionError,
 )
-from app.services.candidate_evidence_read import serialize_review_evidence
+from app.services.candidate_evidence_read import read_review_evidence
 from app.services.candidate_group_review import (
     GroupDuplicateError,
     GroupItem,
@@ -186,6 +186,10 @@ def _queue_statement(
             reviewable.c.current_observation_id.label("current_observation_id"),
             Lecturer.id.label("lecturer_id"),
             Lecturer.full_name.label("lecturer_full_name"),
+            Lecturer.email.label("lecturer_email"),
+            Lecturer.faculty.label("lecturer_faculty"),
+            Lecturer.department.label("lecturer_department"),
+            Lecturer.academic_degree.label("lecturer_academic_degree"),
             ScopusAuthor.id.label("scopus_author_id"),
             ScopusAuthor.scopus_id.label("scopus_id"),
             ScopusAuthor.preferred_name.label("preferred_name"),
@@ -288,27 +292,6 @@ def _domain_error_response(exc: CandidateReviewError) -> APIError:
         code=exc.code,
         data=data,
     )
-
-
-def _serialize_uuid(value: Any) -> uuid.UUID | None:
-    if value is None:
-        return None
-    try:
-        return uuid.UUID(str(value))
-    except (TypeError, ValueError, AttributeError):
-        return None
-
-
-def _source_ref_ids(source_refs: list[Any]) -> dict[str, uuid.UUID]:
-    result: dict[str, uuid.UUID] = {}
-    for ref in source_refs:
-        if not isinstance(ref, dict):
-            continue
-        ref_id = _serialize_uuid(ref.get("id"))
-        kind = ref.get("kind")
-        if ref_id is not None and isinstance(kind, str):
-            result.setdefault(kind, ref_id)
-    return result
 
 
 @router.get(
@@ -496,7 +479,12 @@ def list_review_candidates(
             candidate_version=row["candidate_version"],
             current_observation_id=row["current_observation_id"],
             lecturer=ReviewLecturerSummary(
-                id=row["lecturer_id"], full_name=row["lecturer_full_name"]
+                id=row["lecturer_id"],
+                full_name=row["lecturer_full_name"],
+                email=row["lecturer_email"],
+                faculty=row["lecturer_faculty"],
+                department=row["lecturer_department"],
+                academic_degree=row["lecturer_academic_degree"],
             ),
             scopus_author=ReviewAuthorSummary(
                 id=row["scopus_author_id"],
@@ -614,23 +602,9 @@ def review_candidate_detail(
         .order_by(LecturerScopusCandidate.created_at, LecturerScopusCandidate.id)
     ).mappings().all()
 
-    publication_ids = {
-        ref_id
-        for ev in evidence_rows
-        if ev.evidence_kind == "PUBLICATION"
-        for ref_kind, ref_id in _source_ref_ids(list(ev.source_refs or [])).items()
-        if ref_kind == "publication"
-    }
-    publications = {}
-    if publication_ids:
-        publications = {
-            publication.id: publication
-            for publication in db.scalars(
-                select(Publication).where(Publication.id.in_(publication_ids))
-            ).all()
-        }
-
-    name_evidence, publication_evidence = serialize_review_evidence(evidence_rows, publications)
+    name_evidence, publication_evidence = read_review_evidence(
+        db, evidence_rows, lecturer_id=lecturer.id, scopus_author_id=author.id,
+    )
 
     candidate_count = len(other_candidates) + 1
     reason_policy = accept_reason_policy(
@@ -660,6 +634,9 @@ def review_candidate_detail(
         lecturer=ReviewLecturerDetail(
             id=lecturer.id,
             full_name=lecturer.full_name,
+            email=lecturer.email,
+            faculty=lecturer.faculty,
+            department=lecturer.department,
             repository_profile_url=lecturer.repository_profile_url,
             academic_degree=lecturer.academic_degree,
             academic_rank=lecturer.academic_rank,

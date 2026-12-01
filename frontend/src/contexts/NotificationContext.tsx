@@ -1,3 +1,4 @@
+import { pickLang } from "../utils/uiLocale";
 import React, { useCallback, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import {
@@ -65,29 +66,29 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       switch (type) {
         case "PROFILE_UPDATED":
           info(
-            "Thông tin tài khoản đã được cập nhật",
-            "Quản trị viên vừa cập nhật thông tin của bạn.",
+            pickLang("Thông tin tài khoản đã được cập nhật", "Account details updated"),
+            pickLang("Quản trị viên vừa cập nhật thông tin của bạn.", "An administrator has just updated your details."),
           );
           return true;
 
         case "ROLE_CHANGED":
           info(
-            "Quyền tài khoản đã thay đổi",
-            "Vai trò tài khoản của bạn vừa được quản trị viên cập nhật.",
+            pickLang("Quyền tài khoản đã thay đổi", "Account permissions changed"),
+            pickLang("Vai trò tài khoản của bạn vừa được quản trị viên cập nhật.", "An administrator has just changed your account role."),
           );
           return true;
 
         case "ACCOUNT_UNLOCKED":
           success(
-            "Tài khoản đã được mở khóa",
-            "Tài khoản của bạn hiện đã hoạt động trở lại.",
+            pickLang("Tài khoản đã được mở khóa", "Account unlocked"),
+            pickLang("Tài khoản của bạn hiện đã hoạt động trở lại.", "Your account is active again."),
           );
           return false;
 
         case "PASSWORD_RESET":
           info(
-            "Mật khẩu tài khoản đã được cập nhật",
-            "Quản trị viên đã thay đổi mật khẩu đăng nhập của bạn.",
+            pickLang("Mật khẩu tài khoản đã được cập nhật", "Account password updated"),
+            pickLang("Quản trị viên đã thay đổi mật khẩu đăng nhập của bạn.", "An administrator has changed your sign-in password."),
           );
           return false;
 
@@ -97,7 +98,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           return false;
 
         default:
-          info(notification.title || "Thông báo", notification.message);
+          info(notification.title || pickLang("Thông báo", "Notification"), notification.message);
           return false;
       }
     },
