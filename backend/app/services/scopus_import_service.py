@@ -234,6 +234,47 @@ def cancel_import(db: Session, import_id: uuid.UUID, actor: User) -> ScopusImpor
     raise ImportStorageError("The cancellation could not be stored.")
 
 
+def confirm_import(db: Session, import_id: uuid.UUID, actor: User) -> ScopusImportResponse | None:
+    """ADMIN confirms a STAGED Scopus import ("Xác nhận nhập"); stored server-side and audited.
+
+    Idempotent: confirming an already confirmed batch returns it unchanged.
+    """
+
+    for retry in range(2):
+        item = db.query(ScopusImport).filter(ScopusImport.id == import_id).first()
+        if item is None:
+            return None
+        if item.confirmed_at is not None:
+            return get_import(db, import_id)
+        if item.status != "STAGED":
+            raise ImportAlreadyFinished(item.status)
+        now = datetime.now(UTC)
+        item.confirmed_at = now
+        item.updated_at = now
+        db.add(
+            _user_audit(
+                item,
+                actor.id,
+                "SCOPUS_IMPORT_CONFIRMED",
+                {"confirmed_at": None},
+                {"confirmed_at": now.isoformat()},
+                {"total_records": item.total_records, "valid_records": item.valid_records},
+            )
+        )
+        try:
+            db.commit()
+            return get_import(db, import_id)
+        except StaleDataError:
+            db.rollback()
+            if retry == 0:
+                continue
+            raise
+        except SQLAlchemyError:
+            db.rollback()
+            raise
+    raise ImportStorageError("The confirmation could not be stored.")
+
+
 def recover_interrupted_imports() -> int:
     """Fail active jobs whose in-memory upload disappeared during restart."""
     with get_session_factory()() as db:
@@ -1190,6 +1231,12 @@ def to_import_response(
         scopus_summary=item.error_summary,
         normalization_summary=item.normalization_summary,
         duplicate_of=duplicate_of,
+        confirmed_at=item.confirmed_at,
+        confirmed=bool(
+            item.confirmed_at is not None
+            or item.normalization_summary
+            or item.status == "APPLIED"
+        ),
     )
 
 

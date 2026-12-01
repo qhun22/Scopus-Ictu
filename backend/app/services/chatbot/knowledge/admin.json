@@ -1,0 +1,658 @@
+{
+ "vi": [
+  {
+   "id": "admin-import-confirm",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "CSV đã tải lên nhưng chưa xác nhận nhập hoặc nút Xác nhận nhập bị chặn",
+   "text": "Mở Chi tiết đợt CSV và kiểm tra trạng thái cùng cờ đã xác nhận. Đợt STAGED có dữ liệu đã kiểm tra và chờ thao tác của Admin. Đợt còn xử lý, thất bại hoặc đã kết thúc cần xem trạng thái và lỗi trước khi thao tác tiếp. Khi đã lưu xác nhận trên máy chủ, đổi trình duyệt hay tải lại trang vẫn đọc cùng trạng thái.",
+   "codes": [
+    "IMPORT_NOT_CONFIRMABLE",
+    "IMPORT_ALREADY_FINISHED"
+   ]
+  },
+  {
+   "id": "admin-import-first",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "CSV báo cần nhập JSON hồ sơ giảng viên trước",
+   "text": "Kiểm tra danh sách hồ sơ giảng viên đang sử dụng và đợt JSON gần nhất. Xem trước JSON chỉ là kiểm tra. Bấm Xác nhận nhập để ghi hồ sơ, sau đó mới tải CSV. Số hồ sơ, số tài khoản được tạo và số tài khoản được liên kết là ba số khác nhau.",
+   "codes": [
+    "LECTURER_DATA_REQUIRED",
+    "LECTURER_PROFILE_REQUIRED"
+   ]
+  },
+  {
+   "id": "admin-import-errors",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "CSV hoặc JSON sai định dạng, thiếu cột, lệch dòng, lỗi nhập",
+   "text": "Mở chi tiết đợt nhập, xem mã lỗi chung và số dòng bị lỗi. Dùng CSV xuất từ Scopus cho công bố và JSON đúng mẫu cho hồ sơ giảng viên. Với lệch cột, đối chiếu dấu phân cách, dấu ngoặc kép và tiêu đề cột ở dòng được báo. Với lỗi máy chủ, xem thời điểm và mã lỗi trong đợt, không suy ra tệp hỏng từ mã lỗi chung.",
+   "codes": [
+    "EMPTY_IMPORT_FILE",
+    "INVALID_IMPORT_FILE",
+    "UNSUPPORTED_IMPORT_FORMAT",
+    "IMPORT_FILE_TOO_LARGE",
+    "COLUMN_COUNT_MISMATCH",
+    "EMPTY_TITLE",
+    "INVALID_YEAR",
+    "INVALID_RAW_PAYLOAD",
+    "IMPORT_FAILED",
+    "IMPORT_PROCESSING_FAILED",
+    "IMPORT_INTERRUPTED"
+   ]
+  },
+  {
+   "id": "admin-import-duplicates",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "Nhập trùng CSV hoặc đang có đợt xử lý",
+   "text": "CSV trùng được phát hiện theo nội dung tệp, kể cả khi đổi tên. Xem đợt trùng và dữ liệu đã chuẩn hóa trước khi quyết định xác nhận nhập lại. Khi cùng nội dung đang được xử lý, theo dõi đợt hiện tại. Công bố chuẩn được gộp theo EID.",
+   "codes": [
+    "DUPLICATE_IMPORT_CONFIRMATION_REQUIRED",
+    "IMPORT_ALREADY_PROCESSING"
+   ]
+  },
+  {
+   "id": "admin-import-history",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "Không xóa được đợt nhập, ẩn lịch sử và hoàn tác JSON",
+   "text": "CSV đang làm nguồn cho công bố hoặc biến thể tác giả thì không xóa được. Ẩn/khôi phục lịch sử chỉ đổi khả năng hiển thị. Hoàn tác dữ liệu giảng viên áp dụng cho đợt JSON theo điều kiện hiển thị trong chi tiết; đợt CSV có luồng hủy hoặc xóa theo trạng thái và mức sử dụng.",
+   "codes": [
+    "IMPORT_IN_USE",
+    "LECTURER_IMPORT_NOT_ROLLED_BACK",
+    "LECTURER_IMPORT_NOT_FOUND",
+    "IMPORT_NOT_FOUND"
+   ]
+  },
+  {
+   "id": "admin-normalize",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/authors",
+   "title": "Chuẩn hóa công bố, bóc tách tác giả bị chặn hoặc thiếu biến thể tên",
+   "text": "Kiểm tra riêng trạng thái nhập CSV, chuẩn hóa công bố và bóc tách tác giả. Hồ sơ tác giả Scopus được tổ chức theo Scopus ID. Khi nghi sai tác giả, mở công bố theo EID để kiểm tra vị trí và dòng CSV gốc; so tên và ID trong cùng một vị trí, không lấy tên đồng tác giả làm biến thể chỉ vì chung bài.",
+   "codes": [
+    "IMPORT_NOT_ELIGIBLE_FOR_NORMALIZATION",
+    "IMPORT_NOT_ELIGIBLE_FOR_AUTHOR_NORMALIZATION",
+    "AUTHOR_NORMALIZATION_NOT_ELIGIBLE",
+    "AUTHOR_NORMALIZATION_FAILED",
+    "AUTHOR_NORMALIZATION_ERROR"
+   ]
+  },
+  {
+   "id": "admin-enrichment-ready",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Không bắt đầu hoặc không áp dụng được lượt thu thập đơn vị trực tuyến",
+   "text": "Kiểm tra đã có công bố đủ điều kiện và có DOI. Xem đúng lượt thu thập. Lượt mới hoặc đang chạy chưa cung cấp gói sẵn sàng để xem trước; lượt hoàn tất vẫn cần Xem trước và áp dụng. Nếu báo thiếu cấu hình vùng lưu kết quả, quản trị máy chủ cần kiểm tra cấu hình dịch vụ.",
+   "codes": [
+    "NO_PUBLICATIONS",
+    "ONLINE_CACHE_NOT_CONFIGURED",
+    "ENRICHMENT_JOB_NOT_READY",
+    "ENRICHMENT_JOB_NOT_FOUND"
+   ]
+  },
+  {
+   "id": "admin-enrichment-progress",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Thu thập bị treo, gián đoạn, lỗi hoặc không tiếp tục được",
+   "text": "Xem trạng thái mới nhất và số DOI đã xử lý. Khi một lượt đang chạy, theo dõi lượt đó. Lượt lỗi hoặc bị dừng chỉ tiếp tục được khi còn DOI chưa xử lý trong danh sách. Số DOI xử lý xong khác số bài có đơn vị và chưa chứng minh dữ liệu đã áp dụng.",
+   "codes": [
+    "ENRICHMENT_ALREADY_RUNNING",
+    "ENRICHMENT_INTERRUPTED",
+    "ENRICHMENT_NOT_RESUMABLE",
+    "ENRICHMENT_PROCESSING_FAILED"
+   ]
+  },
+  {
+   "id": "admin-preview-stale",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Xem trước hết hiệu lực, không có gì để áp dụng, nguồn đơn vị mâu thuẫn",
+   "text": "Xem đúng tab và đúng lượt vừa thao tác. Nếu dữ liệu hoặc nguồn đổi sau lần xem trước, chạy Xem trước lại trước khi xác nhận. Khi không có gì mới để ghi, xem số thay đổi ở màn xem trước. Với nguồn mâu thuẫn, đối chiếu đúng bài và vị trí tác giả. Lỗi áp dụng không chứng minh lượt thu thập bị lỗi.",
+   "codes": [
+    "PREVIEW_STALE",
+    "AFFILIATION_APPLY_IN_PROGRESS",
+    "AFFILIATION_APPLY_FAILED",
+    "NOTHING_TO_APPLY",
+    "SOURCE_MISMATCH"
+   ]
+  },
+  {
+   "id": "admin-affiliation-missing",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Vì sao bài hoặc tác giả thiếu đơn vị, chênh lệch OpenAlex Crossref ORCID",
+   "text": "Xem theo EID và Scopus ID của vị trí tác giả. Phân biệt chưa đối chiếu, chưa ghép được vị trí, nguồn không ghi đơn vị và nguồn ghi đơn vị khác. Hiệu chỉnh thủ công cần nguồn và lý do; trạng thái nhập tay không phải xác minh độc lập. Đây là đơn vị ở bài đó, khác đơn vị hiện tại trên hồ sơ ICTU."
+  },
+  {
+   "id": "admin-affiliation-after-json",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Sau update JSON giảng viên có cần thu thập đơn vị, nhập lại Scopus hoặc Reset không",
+   "text": "JSON cập nhật mốc hồ sơ giảng viên. Thu thập đơn vị trực tuyến dựa trên DOI và vị trí tác giả của công bố, nên riêng cập nhật JSON không bắt buộc chạy lại bước này. Kiểm tra lượt thu thập, lần áp dụng và độ phủ thực tế; chạy thêm khi có công bố/DOI mới hoặc cần lấp vị trí còn thiếu. Tạo đề xuất lại khi cần dùng dữ liệu hồ sơ mới. Reset xóa dữ liệu và không phải một bước cập nhật."
+  },
+  {
+   "id": "admin-ictu-source",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/matching",
+   "title": "Bổ sung công bố giảng viên từ kho ICTU bị lỗi, thiếu tệp hoặc không xác định được hồ sơ",
+   "text": "Xem trước để kiểm tra dữ liệu nguồn, hồ sơ không ánh xạ được và công bố sẽ bổ sung. Khi nguồn chưa sẵn sàng, kiểm tra cấu hình dữ liệu theo môi trường. Với hồ sơ không xác định được, đối chiếu thông tin ổn định như URL hồ sơ hoặc email và kiểm tra các hồ sơ trùng tên. Chỉ sau khi áp dụng mới có dữ liệu nguồn mới để sinh đề xuất.",
+   "codes": [
+    "CRAW_SOURCE_NOT_CONFIGURED",
+    "CRAW_SOURCE_DIR_MISSING",
+    "CRAW_SOURCE_FILES_MISSING",
+    "CRAW_APPLY_IN_PROGRESS",
+    "CRAW_APPLY_FAILED",
+    "UNMAPPED_LECTURER"
+   ]
+  },
+  {
+   "id": "admin-matching-old",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/matching",
+   "title": "Đối sánh vẫn dùng quy tắc cũ, đề xuất cũ còn chờ, chạy lại có cần Reset",
+   "text": "So phiên bản trên quan sát của cặp với phiên bản bộ quy tắc tự động và lượt hoàn tất gần nhất. Bản hướng dẫn cần phân biệt cặp được quan sát lại với cặp còn lưu từ lượt trước. Một cặp không được sinh trong lượt gần nhất vẫn có thể chờ duyệt, không đủ để kết luận nó sai. Có thể tạo lại đề xuất trên dữ liệu hiện có. Quyết định của người duyệt vẫn do người duyệt quản lý.",
+   "codes": [
+    "GENERATION_RUN_CONFLICT"
+   ]
+  },
+  {
+   "id": "admin-matching-coauthor",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/reviews",
+   "title": "Vì sao nhầm đồng tác giả, trùng bài nhưng lệch tên hoặc biến thể tên Scopus",
+   "text": "Mở chi tiết cặp. Dùng DOI/EID của bài căn cứ để so vị trí và Scopus ID từng đồng tác giả với họ tên trên hồ sơ ICTU. Chung DOI chỉ xác định cùng công bố. Tên đầy đủ phù hợp ở vị trí khác là căn cứ cần xem ngay trước khi duyệt cặp có tên yếu. Biến thể được gom theo ID tác giả Scopus. Phiên bản quy tắc và vị trí trong bài giúp giải thích ca cũ còn lưu.",
+   "keywords": [
+    "nham dong tac gia",
+    "bien the ten",
+    "trung bai nhung lech ten"
+   ]
+  },
+  {
+   "id": "admin-review-reason",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/reviews",
+   "title": "Duyệt đối sánh yêu cầu lý do, chỉ trùng tên hoặc có nhiều đề xuất",
+   "text": "Khi thiếu công bố đối chiếu, cùng ID được đề xuất cho nhiều giảng viên hoặc một hồ sơ có nhiều đề xuất, xem điều kiện yêu cầu lý do ở chi tiết cặp. Mỗi cặp được đánh giá riêng. Xem DOI/EID, vị trí tác giả và ID đã duyệt. Chấp nhận, từ chối hoặc thu hồi là quyết định nghiệp vụ có ghi lịch sử.",
+   "codes": [
+    "REVIEW_REASON_REQUIRED_FOR_WEAK_EVIDENCE",
+    "INVALID_REVIEW_REASON",
+    "REVOCATION_REASON_REQUIRED",
+    "GROUP_REASON_REQUIRED",
+    "CANDIDATE_NOT_REVIEWABLE"
+   ]
+  },
+  {
+   "id": "admin-review-conflict",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/reviews",
+   "title": "Cặp đã đổi, đã có người duyệt hoặc ID Scopus đã liên kết cho người khác",
+   "text": "Tải lại đề xuất và đối chiếu Lịch sử duyệt. Một Scopus ID chỉ có một liên kết đang được duyệt cho một giảng viên. Một giảng viên có thể có nhiều ID. Nếu phát hiện liên kết đã duyệt sai, Admin kiểm tra căn cứ và xử lý bằng chức năng thu hồi có lý do; không bỏ qua lỗi xung đột.",
+   "codes": [
+    "STALE_CANDIDATE_OBSERVATION",
+    "STALE_CANDIDATE_VERSION",
+    "CANDIDATE_ALREADY_DECIDED_CONFLICT",
+    "SCOPUS_AUTHOR_ALREADY_APPROVED_FOR_OTHER_LECTURER",
+    "PREEXISTING_IDENTITY_PROVENANCE_CONFLICT",
+    "VERSION_CONFLICT"
+   ]
+  },
+  {
+   "id": "admin-profile-source",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/lecturers",
+   "title": "Có hồ sơ trong duyệt nhưng không thấy ở trang giảng viên hoặc kho trường",
+   "text": "Tra bằng email, ORCID hoặc tên và kiểm tra bộ lọc đang sử dụng/ngừng sử dụng. Hồ sơ nguồn đã lưu, trạng thái hồ sơ, tài khoản và liên kết Scopus là dữ liệu khác nhau. URL nguồn và thời điểm ghi nhận chỉ nói về dữ liệu đã lưu. Kho ICTU có thể có hồ sơ với 0 công bố; điều đó không đồng nghĩa tác giả Scopus có 0 bài.",
+   "codes": [
+    "LECTURER_NOT_FOUND",
+    "LECTURER_NOT_LINKED",
+    "LECTURER_IN_USE",
+    "AMBIGUOUS_LECTURER",
+    "LECTURER_DATA_CONFLICT"
+   ]
+  },
+  {
+   "id": "admin-accounts",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/lecturers",
+   "title": "Hồ sơ có sẵn mà giảng viên không đăng nhập được, khóa hoặc đổi quyền tài khoản",
+   "text": "Kiểm tra có tài khoản liên kết hay chưa, đúng vai trò, email và trạng thái khóa. Một tài khoản có lịch sử hoặc tài khoản Admin cuối cùng bị bảo vệ trước một số thao tác. Hồ sơ ngừng sử dụng, tài khoản khóa và phiên bị thu hồi là các tình trạng khác nhau.",
+   "codes": [
+    "EMAIL_ALREADY_EXISTS",
+    "ACCOUNT_ROLE_NOT_LECTURER",
+    "LAST_ADMIN_PROTECTED",
+    "CANNOT_CHANGE_OWN_ROLE",
+    "CANNOT_LOCK_CURRENT_USER",
+    "CANNOT_RESET_CURRENT_USER",
+    "ACCOUNT_HAS_HISTORY"
+   ]
+  },
+  {
+   "id": "admin-auth",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/login",
+   "title": "Đăng nhập lỗi, phiên hết hạn, dùng Google không vào được",
+   "text": "Đối chiếu mã lỗi: sai thông tin đăng nhập, tài khoản khóa, giới hạn thử, phiên bị thu hồi và cấu hình đăng nhập Google là nhóm khác nhau. Đăng nhập lại nếu phiên đã thay đổi. Với Google kiểm tra đúng email liên kết và đúng địa chỉ triển khai. Không yêu cầu người dùng gửi mật khẩu hay mã xác thực.",
+   "codes": [
+    "INVALID_CREDENTIALS",
+    "ACCOUNT_LOCKED",
+    "PASSWORD_RESET_BY_ADMIN",
+    "SESSION_REVOKED",
+    "TOO_MANY_LOGIN_ATTEMPTS",
+    "GOOGLE_OAUTH_NOT_CONFIGURED",
+    "GOOGLE_OAUTH_ORIGIN_NOT_ALLOWED"
+   ]
+  },
+  {
+   "id": "admin-reset",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/dashboard",
+   "title": "Reset hệ thống bị tắt, đang bận hoặc đăng xuất sau Reset",
+   "text": "Reset chỉ có trên local/dev, giữ tài khoản ADMIN và thu hồi mọi phiên cũ (sau khi xong sẽ phải đăng nhập lại). Báo \"Hệ thống đang bận\" (SYSTEM_RESET_BUSY) nghĩa là Reset phải xóa toàn bộ bảng nên cần khóa độc quyền cơ sở dữ liệu, nhưng có kết nối khác đang đọc hoặc ghi (một tác vụ nền như thu thập đơn vị, tạo đề xuất, chuẩn hóa, hoặc một script, bộ kiểm thử đang chạy trên cùng cơ sở dữ liệu). Hệ thống chỉ chờ tối đa 15 giây rồi hủy, CHƯA xóa dữ liệu nào. Cách xử lý: đợi tác vụ đang chạy kết thúc hoặc dừng script đang dùng cơ sở dữ liệu, rồi bấm Reset lại. Trong lúc chạy, nút hiện \"Đang xử lý...\". Để cập nhật JSON giảng viên thì không cần Reset: nhập tệp mới, hệ thống cập nhật theo source_id.",
+   "codes": [
+    "SYSTEM_RESET_DISABLED",
+    "SYSTEM_RESET_BUSY",
+    "SYSTEM_RESET_FAILED",
+    "RESET_CONFIRMATION_MISMATCH"
+   ]
+  },
+  {
+   "id": "admin-audit-feedback",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/feedback-reports",
+   "title": "Báo lỗi giảng viên gửi ai xử lý, lỗi nào có trong Nhật ký hệ thống",
+   "text": "Báo lỗi cho Admin/người duyệt xử lý nằm ở Báo lỗi. Nhật ký hệ thống lưu dấu vết thao tác, Lịch sử duyệt lưu quyết định đối sánh, và log máy chủ phục vụ chẩn đoán kỹ thuật. Một lỗi xuất hiện trên trình duyệt có thể chưa có sự kiện nhật ký. Cần mã lỗi, trang, thời điểm hoặc mã đối tượng để kiểm tra."
+  },
+  {
+   "id": "admin-server",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/audit-logs",
+   "title": "Máy chủ không phản hồi, lỗi chung 500 503, chatbot giới hạn",
+   "text": "Xác định trang, thời điểm và mã lỗi. Lỗi truy vấn hoặc nhà cung cấp không khả dụng chỉ xác nhận bước bị lỗi; không suy ra nguyên nhân hạ tầng từ mã chung. Kiểm tra tình trạng đợt liên quan và nhật ký có thể xem. Nếu thiếu dấu vết, chuyển kỹ thuật kèm các thông tin trên, không gửi khóa API, mật khẩu hoặc chuỗi kết nối.",
+   "codes": [
+    "DATABASE_UNAVAILABLE",
+    "CHATBOT_RATE_LIMITED",
+    "CHATBOT_NOT_CONFIGURED",
+    "CHATBOT_UPSTREAM_ERROR",
+    "CHATBOT_UPSTREAM_UNREACHABLE",
+    "CHATBOT_UPSTREAM_BUSY",
+    "CHATBOT_TOO_MANY_STEPS"
+   ]
+  }
+ ],
+ "en": [
+  {
+   "id": "admin-import-confirm",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "CSV uploaded but confirmation is blocked",
+   "text": "Open the CSV batch, check its state and confirmation flag. A staged batch is awaiting confirmation. For a running, failed or terminal batch, inspect its state and errors first. Saved confirmation persists across reloads and browsers.",
+   "codes": [
+    "IMPORT_NOT_CONFIRMABLE",
+    "IMPORT_ALREADY_FINISHED"
+   ]
+  },
+  {
+   "id": "admin-import-first",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "CSV prerequisite and lecturer JSON",
+   "text": "Check the active lecturer records and the latest JSON import. Preview validates the file; confirm the import to save records before uploading CSV. Record counts, created accounts and linked accounts are different.",
+   "codes": [
+    "LECTURER_DATA_REQUIRED",
+    "LECTURER_PROFILE_REQUIRED"
+   ]
+  },
+  {
+   "id": "admin-import-errors",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "Malformed import file or invalid rows",
+   "text": "Open the batch detail and inspect the error code and affected rows. Use a Scopus-exported CSV or the lecturer JSON template. For column mismatches, check delimiters, quoting and headers. A generic server error does not identify a malformed file.",
+   "codes": [
+    "EMPTY_IMPORT_FILE",
+    "INVALID_IMPORT_FILE",
+    "UNSUPPORTED_IMPORT_FORMAT",
+    "IMPORT_FILE_TOO_LARGE",
+    "COLUMN_COUNT_MISMATCH",
+    "EMPTY_TITLE",
+    "INVALID_YEAR",
+    "INVALID_RAW_PAYLOAD",
+    "IMPORT_FAILED",
+    "IMPORT_PROCESSING_FAILED",
+    "IMPORT_INTERRUPTED"
+   ]
+  },
+  {
+   "id": "admin-import-duplicates",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "Duplicate CSV or import already running",
+   "text": "Duplicate detection uses the file content, even if renamed. Inspect the earlier batch before confirming a repeated import. If the same content is processing, follow that batch. Canonical publications are deduplicated by EID.",
+   "codes": [
+    "DUPLICATE_IMPORT_CONFIRMATION_REQUIRED",
+    "IMPORT_ALREADY_PROCESSING"
+   ]
+  },
+  {
+   "id": "admin-import-history",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/imports",
+   "title": "Deleting, hiding and rolling back imports",
+   "text": "A CSV used by publication or author-name sources cannot be deleted. Hiding history changes visibility only. Use lecturer JSON rollback when eligible. CSV cancellation/deletion depends on batch state and usage.",
+   "codes": [
+    "IMPORT_IN_USE",
+    "LECTURER_IMPORT_NOT_ROLLED_BACK",
+    "LECTURER_IMPORT_NOT_FOUND",
+    "IMPORT_NOT_FOUND"
+   ]
+  },
+  {
+   "id": "admin-normalize",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/authors",
+   "title": "Publication and author normalization",
+   "text": "Check the CSV import, publication normalization and author extraction states separately. Author records are keyed by Scopus ID. For a suspected author error, inspect the publication EID, author position and source CSV row.",
+   "codes": [
+    "IMPORT_NOT_ELIGIBLE_FOR_NORMALIZATION",
+    "IMPORT_NOT_ELIGIBLE_FOR_AUTHOR_NORMALIZATION",
+    "AUTHOR_NORMALIZATION_NOT_ELIGIBLE",
+    "AUTHOR_NORMALIZATION_FAILED",
+    "AUTHOR_NORMALIZATION_ERROR"
+   ]
+  },
+  {
+   "id": "admin-enrichment-ready",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Online collection cannot start or be applied",
+   "text": "Check for eligible publications with DOIs. Inspect the selected run. Start and running states do not indicate a bundle is ready; completed collection still needs preview and apply. For missing storage configuration, contact the server operator.",
+   "codes": [
+    "NO_PUBLICATIONS",
+    "ONLINE_CACHE_NOT_CONFIGURED",
+    "ENRICHMENT_JOB_NOT_READY",
+    "ENRICHMENT_JOB_NOT_FOUND"
+   ]
+  },
+  {
+   "id": "admin-enrichment-progress",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Collection stopped or cannot resume",
+   "text": "Check the job status and DOI progress. Follow an active run. A failed or cancelled run can resume if unprocessed DOIs remain. Processed DOI counts differ from coverage and do not mean results were applied.",
+   "codes": [
+    "ENRICHMENT_ALREADY_RUNNING",
+    "ENRICHMENT_INTERRUPTED",
+    "ENRICHMENT_NOT_RESUMABLE",
+    "ENRICHMENT_PROCESSING_FAILED"
+   ]
+  },
+  {
+   "id": "admin-preview-stale",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Preview is stale or application is blocked",
+   "text": "Use the relevant tab and run. If data or the source changed after preview, preview again before confirming. Check the change counts or conflicting author positions. An apply failure is separate from collection.",
+   "codes": [
+    "PREVIEW_STALE",
+    "AFFILIATION_APPLY_IN_PROGRESS",
+    "AFFILIATION_APPLY_FAILED",
+    "NOTHING_TO_APPLY",
+    "SOURCE_MISMATCH"
+   ]
+  },
+  {
+   "id": "admin-affiliation-missing",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Missing or conflicting author affiliation",
+   "text": "Inspect the EID and Scopus author position. Distinguish no reconciliation, unresolved position, no affiliation at the source and conflicting source values. Manual correction requires evidence and a reason and is separate from independent verification."
+  },
+  {
+   "id": "admin-affiliation-after-json",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/affiliations",
+   "title": "Affiliation collection after a lecturer JSON update",
+   "text": "The JSON updates lecturer records. Online affiliation collection uses publication DOIs and author positions, so a JSON-only change does not force a re-collection. Check the latest collection, apply state and coverage. Generate candidates again to use new lecturer data. Reset is not an update step."
+  },
+  {
+   "id": "admin-ictu-source",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/matching",
+   "title": "ICTU publication ingestion is missing or blocked",
+   "text": "Preview the source and inspect unmapped lecturer records and proposed additions. Check deployment data configuration when the sources are unavailable. Confirm stable profile identifiers such as URL or email for unmapped or same-name cases. Apply before using new publications in matching.",
+   "codes": [
+    "CRAW_SOURCE_NOT_CONFIGURED",
+    "CRAW_SOURCE_DIR_MISSING",
+    "CRAW_SOURCE_FILES_MISSING",
+    "CRAW_APPLY_IN_PROGRESS",
+    "CRAW_APPLY_FAILED",
+    "UNMAPPED_LECTURER"
+   ]
+  },
+  {
+   "id": "admin-matching-old",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/normalization/matching",
+   "title": "Old matching rules or proposals still pending",
+   "text": "Compare the pair's recorded rule version with the available automatic version and the latest completed run. A pending pair absent from the latest run may remain visible, and its absence alone does not establish an incorrect match. Matching can be rerun using existing data.",
+   "codes": [
+    "GENERATION_RUN_CONFLICT"
+   ]
+  },
+  {
+   "id": "admin-matching-coauthor",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/reviews",
+   "title": "Shared paper, different coauthor or name variants",
+   "text": "Use the supporting DOI/EID to distinguish positions and Scopus IDs. A shared DOI identifies the paper. A stronger full-name correspondence at a different position matters before approving a weak-name proposal. Variants belong to a Scopus ID.",
+   "keywords": [
+    "coauthor",
+    "co-author",
+    "name variants"
+   ]
+  },
+  {
+   "id": "admin-review-reason",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/reviews",
+   "title": "Review reason required",
+   "text": "Check the exact review policy for proposals without publication support, shared author IDs or several proposals for the same lecturer. Consider each pair's supporting work, author position and approved IDs. Review decisions are recorded.",
+   "codes": [
+    "REVIEW_REASON_REQUIRED_FOR_WEAK_EVIDENCE",
+    "INVALID_REVIEW_REASON",
+    "REVOCATION_REASON_REQUIRED",
+    "GROUP_REASON_REQUIRED",
+    "CANDIDATE_NOT_REVIEWABLE"
+   ]
+  },
+  {
+   "id": "admin-review-conflict",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/reviews",
+   "title": "Stale review or author already approved for another lecturer",
+   "text": "Reload the pair and check review history. One author ID may have only one active approved lecturer link; a lecturer can have several IDs. An administrator can review the grounds and revoke an incorrect approval with a reason.",
+   "codes": [
+    "STALE_CANDIDATE_OBSERVATION",
+    "STALE_CANDIDATE_VERSION",
+    "CANDIDATE_ALREADY_DECIDED_CONFLICT",
+    "SCOPUS_AUTHOR_ALREADY_APPROVED_FOR_OTHER_LECTURER",
+    "PREEXISTING_IDENTITY_PROVENANCE_CONFLICT",
+    "VERSION_CONFLICT"
+   ]
+  },
+  {
+   "id": "admin-profile-source",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/lecturers",
+   "title": "Lecturer visible in review but hard to find elsewhere",
+   "text": "Search by email, ORCID or name and check active/disabled filters. The stored source profile, account and Scopus link are distinct. Source URLs and timestamps describe saved evidence. A repository profile with no publications does not imply zero Scopus papers.",
+   "codes": [
+    "LECTURER_NOT_FOUND",
+    "LECTURER_NOT_LINKED",
+    "LECTURER_IN_USE",
+    "AMBIGUOUS_LECTURER",
+    "LECTURER_DATA_CONFLICT"
+   ]
+  },
+  {
+   "id": "admin-accounts",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/lecturers",
+   "title": "Lecturer account or role issue",
+   "text": "Check whether an account is linked, its role, email and lock state. Accounts with history and the last administrator are protected in relevant operations. A disabled profile, a locked account and a revoked session differ.",
+   "codes": [
+    "EMAIL_ALREADY_EXISTS",
+    "ACCOUNT_ROLE_NOT_LECTURER",
+    "LAST_ADMIN_PROTECTED",
+    "CANNOT_CHANGE_OWN_ROLE",
+    "CANNOT_LOCK_CURRENT_USER",
+    "CANNOT_RESET_CURRENT_USER",
+    "ACCOUNT_HAS_HISTORY"
+   ]
+  },
+  {
+   "id": "admin-auth",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/login",
+   "title": "Login failures or expired sessions",
+   "text": "Distinguish credentials, account lock, rate limiting, revoked sessions and Google sign-in configuration. Sign in again after a session change. For Google check the linked email and deployment origin. Avoid collecting passwords or verification codes.",
+   "codes": [
+    "INVALID_CREDENTIALS",
+    "ACCOUNT_LOCKED",
+    "PASSWORD_RESET_BY_ADMIN",
+    "SESSION_REVOKED",
+    "TOO_MANY_LOGIN_ATTEMPTS",
+    "GOOGLE_OAUTH_NOT_CONFIGURED",
+    "GOOGLE_OAUTH_ORIGIN_NOT_ALLOWED"
+   ]
+  },
+  {
+   "id": "admin-reset",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/dashboard",
+   "title": "Reset unavailable or busy",
+   "text": "Reset exists only on local/dev, keeps ADMIN accounts and revokes all sessions (sign in again afterwards). \"System busy\" (SYSTEM_RESET_BUSY) means Reset needs an exclusive database lock to wipe every table while another connection is reading or writing (a background job such as affiliation collection, candidate generation, normalization, or a script/test run on the same database). It waits at most 15 seconds and then gives up WITHOUT deleting anything. Wait for that job to finish or stop the script, then press Reset again. To update the lecturer JSON no reset is needed: import the new file, records are updated by source_id.",
+   "codes": [
+    "SYSTEM_RESET_DISABLED",
+    "SYSTEM_RESET_BUSY",
+    "SYSTEM_RESET_FAILED",
+    "RESET_CONFIRMATION_MISMATCH"
+   ]
+  },
+  {
+   "id": "admin-audit-feedback",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/feedback-reports",
+   "title": "Feedback reports and system history",
+   "text": "Staff handle user reports in Feedback. The audit log records application events; review history tracks decisions. Technical server logs are separate. Browser errors may have no audit event. Use the error code, page, time or record ID to investigate."
+  },
+  {
+   "id": "admin-server",
+   "roles": [
+    "ADMIN"
+   ],
+   "path": "/audit-logs",
+   "title": "Server or provider unavailable",
+   "text": "Identify the page, time and error code. Generic database and provider errors identify a failed step, not the underlying infrastructure cause. Check the referenced batch and available audit events. Escalate with these identifiers and omit credentials.",
+   "codes": [
+    "DATABASE_UNAVAILABLE",
+    "CHATBOT_RATE_LIMITED",
+    "CHATBOT_NOT_CONFIGURED",
+    "CHATBOT_UPSTREAM_ERROR",
+    "CHATBOT_UPSTREAM_UNREACHABLE",
+    "CHATBOT_UPSTREAM_BUSY",
+    "CHATBOT_TOO_MANY_STEPS"
+   ]
+  }
+ ]
+}

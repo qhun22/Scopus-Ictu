@@ -20,6 +20,9 @@ export interface LecturerStats {
   account_locked: number;
   warning_count: number;
   manually_added?: number;
+  active_lecturers?: number;
+  inactive_lecturers?: number;
+  missing_email?: number;
 }
 
 export interface LecturerUser {
@@ -212,4 +215,90 @@ export async function exportLecturersJson(
   }
 
   return { blob, filename, recordCount };
+}
+
+export interface ScopusMergeListItem {
+  lecturer_id: string;
+  full_name: string;
+  email: string | null;
+  faculty: string | null;
+  /** Legacy deterministic most-papers ID; never use as a confirmed primary. */
+  keep_scopus_id: string;
+  chosen_primary_scopus_id: string | null;
+  confirmed_primary_scopus_id: string | null;
+  suggested_primary_scopus_id: string | null;
+  has_max_publication_tie: boolean;
+  ready_for_scopus: boolean;
+  warning_codes: string[];
+  ids: { scopus_id: string; publication_count: number }[];
+  /** Legacy sum of per-ID counts; overlaps are possible. */
+  total_publications: number;
+  publication_count_sum: number;
+  distinct_publication_count: number;
+  pending_scopus_ids: string[];
+  line: string;
+  note: string;
+}
+
+export interface ScopusMergeList {
+  total: number;
+  items: ScopusMergeListItem[];
+  ready_total: number;
+  needs_review_total: number;
+  text_scope: "READY_FOR_SCOPUS";
+  /** Only confirmed-primary groups without warnings, in the existing simple TXT format. */
+  text: string;
+}
+
+export function getScopusMergeList(options: ApiRequestOptions = {}): Promise<ScopusMergeList> {
+  return apiGet<ScopusMergeList>("/api/v1/lecturers/scopus-merge-list", options);
+}
+
+export function downloadScopusMergeList(
+  format: "csv" | "txt",
+  options: ApiRequestOptions = {},
+): Promise<{ blob: Blob; filename: string }> {
+  return apiDownload(`/api/v1/lecturers/scopus-merge-list?format=${format}`, options);
+}
+
+export interface MergeIdView {
+  scopus_id: string;
+  publication_count: number;
+  preferred_name: string | null;
+  in_data: boolean;
+  approved_for: string[];
+  pending_for: string[];
+}
+
+export interface MergeComparePerson {
+  name: string;
+  email: string | null;
+  lecturer: { id: string; full_name: string; email: string | null; is_active: boolean } | null;
+  matched_by: string;
+  verdict: string;
+  matched_ids: MergeIdView[];
+  new_ids: MergeIdView[];
+  unlinked_ids: MergeIdView[];
+  merge_report: ScopusMergeListItem | null;
+  review_note: string;
+  line: string;
+}
+
+export interface MergeCompareResult {
+  people: MergeComparePerson[];
+  scopus_ids: (MergeIdView & { name: string; verdict: string })[];
+  /** Internal review groups not mentioned in the pasted list. */
+  system_only: (ScopusMergeListItem & {
+    lecturer: { id: string; full_name: string; email: string | null; faculty: string | null };
+    verdict: string;
+  })[];
+  summary: Record<string, number>;
+  parsed_lines: number;
+  text_scope: "INTERNAL_REVIEW";
+  /** Annotated INTERNAL review text including unverified external claims; never send to Scopus. */
+  text: string;
+}
+
+export function compareScopusMergeList(text: string, options: ApiRequestOptions = {}): Promise<MergeCompareResult> {
+  return apiPost<MergeCompareResult, { text: string }>("/api/v1/lecturers/scopus-merge-list/compare", { text }, options);
 }

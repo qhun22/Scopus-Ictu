@@ -17,7 +17,7 @@ export default function Header({
   isSidebarCollapsed,
   onToggleSidebarCollapse,
 }: HeaderProps) {
-  const { user, logout } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -111,12 +111,9 @@ export default function Header({
       case "/identity":
         return t.nav.identity;
       case "/reviews":
-      case "/approval-queue":
         return t.nav.reviews;
       case "/review-history":
         return t.nav.reviewHistory;
-      case "/users":
-        return t.nav.users;
       case "/audit-logs":
         return t.nav.auditLogs;
       case "/guide":
@@ -124,17 +121,15 @@ export default function Header({
       case "/report-issue":
       case "/feedback-reports":
         return t.nav.feedback;
-      case "/tasks":
-        return t.nav.tasks;
       default:
         return t.header.system;
     }
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200/80 bg-white/95 px-3 sm:px-6 backdrop-blur transition-all">
+    <header className="sticky top-0 z-30 flex h-16 w-full shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 sm:px-6 backdrop-blur transition-all">
       {/* Left side: Mobile Hamburger, Desktop Sidebar Collapse, Current Title */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         {/* Mobile menu toggle */}
         <button
           type="button"
@@ -168,14 +163,14 @@ export default function Header({
 
         {/* Current Page Title */}
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-bold text-slate-800 sm:text-base md:text-lg">
+          <h2 className="line-clamp-2 text-sm font-bold leading-tight text-slate-800 sm:text-base md:line-clamp-none md:truncate md:text-lg">
             {getPageTitle()}
           </h2>
         </div>
       </div>
 
       {/* Right side: Language Switcher & User Profile Dropdown */}
-      <div className="mr-2 flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-2 min-[360px]:mr-2 sm:gap-3">
         {/* Language Switcher: VI | EN */}
         <div
           className="flex h-10 items-center gap-0.5 sm:gap-1 rounded-[5px] border border-slate-200 bg-white p-0.5 sm:p-1 shadow-2xs"
@@ -186,7 +181,7 @@ export default function Header({
             type="button"
             disabled={isLanguageSwitching || locale === "vi"}
             onClick={() => setLocale("vi")}
-            className={`flex h-full items-center justify-center rounded-[5px] px-2.5 sm:px-3 text-xs transition-all ${
+            className={`flex h-full items-center justify-center rounded-[5px] px-2 min-[360px]:px-2.5 sm:px-3 text-xs transition-all ${
               locale === "vi"
                 ? "bg-[#3A5FC3] text-white font-bold shadow-xs cursor-default"
                 : "text-slate-600 hover:text-slate-900 font-semibold hover:bg-slate-50 cursor-pointer"
@@ -201,7 +196,7 @@ export default function Header({
             type="button"
             disabled={isLanguageSwitching || locale === "en"}
             onClick={() => setLocale("en")}
-            className={`flex h-full items-center justify-center rounded-[5px] px-2.5 sm:px-3 text-xs transition-all ${
+            className={`flex h-full items-center justify-center rounded-[5px] px-2 min-[360px]:px-2.5 sm:px-3 text-xs transition-all ${
               locale === "en"
                 ? "bg-[#3A5FC3] text-white font-bold shadow-xs cursor-default"
                 : "text-slate-600 hover:text-slate-900 font-semibold hover:bg-slate-50 cursor-pointer"
@@ -213,46 +208,56 @@ export default function Header({
           </button>
         </div>
 
-        {/* User profile or sign-in action */}
-        <div className="relative" ref={dropdownRef}>
-          <button
-            type="button"
-            onClick={() => setDropdownOpen((prev) => !prev)}
-            className="flex h-10 items-center gap-1.5 sm:gap-2.5 rounded-[5px] border border-slate-200 bg-slate-50/70 py-1 pl-1.5 sm:pl-2 pr-2 sm:pr-3 text-left transition-colors hover:bg-slate-100/90 focus:outline-none focus:ring-0 cursor-pointer"
-            aria-expanded={dropdownOpen}
-            aria-haspopup="true"
-          >
-            <Avatar
-              src={user?.avatar_url}
-              name={user ? safeName : t.home.welcomeGuest}
-              className="h-7 w-7 sm:h-8 sm:w-8 rounded-full text-xs shadow-sm shrink-0"
-            />
-
-            <div className="hidden flex-col md:flex min-w-0 max-w-[140px] lg:max-w-[180px]">
-              <span className="text-xs font-semibold text-slate-800 leading-tight truncate">
-                {user ? safeName : t.home.welcomeGuest}
-              </span>
-              <span className="text-[10px] text-slate-500 leading-tight truncate">
-                {user ? user?.email : t.header.notLoggedIn}
-              </span>
-            </div>
-
-            <svg
-              className={`h-4 w-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-                dropdownOpen ? "rotate-180" : ""
-              }`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+        {/* User profile (signed in) or a direct sign-in action (Guest) — a
+            visitor has exactly one thing to do here, so it is one click, not
+            an avatar button that must be opened first to find it. The
+            initial session check (`AuthContext.tsx`) reads `user` as null
+            until it resolves, whether or not a session is about to come
+            back - a neutral placeholder here avoids confidently flashing
+            "Đăng nhập" at an already signed-in Lecturer/Reviewer/Admin who
+            reloads a public route (Guest routes are not behind
+            ProtectedRoute, so this header mounts before that is known). */}
+        {isLoading ? (
+          <div className="flex h-10 w-28 animate-pulse items-center rounded-[5px] bg-slate-100" aria-hidden="true" />
+        ) : user ? (
+          <div className="relative" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => setDropdownOpen((prev) => !prev)}
+              className="flex h-10 items-center gap-1.5 sm:gap-2.5 rounded-[5px] border border-slate-200 bg-slate-50/70 py-1 pl-1.5 sm:pl-2 pr-2 sm:pr-3 text-left transition-colors hover:bg-slate-100/90 focus:outline-none focus:ring-0 cursor-pointer"
+              aria-expanded={dropdownOpen}
+              aria-haspopup="true"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
+              <Avatar
+                src={user?.avatar_url}
+                name={safeName}
+                className="h-7 w-7 sm:h-8 sm:w-8 rounded-full text-xs shadow-sm shrink-0"
+              />
 
-          {/* Dropdown Menu */}
-          {dropdownOpen && (
-            <div className="absolute right-0 top-full mt-3 w-full min-w-[130px] md:min-w-0 md:inset-x-0 z-50 animate-in fade-in zoom-in-95 duration-100">
-              {user ? (
+              <div className="hidden flex-col md:flex min-w-0 max-w-[140px] lg:max-w-[180px]">
+                <span className="text-xs font-semibold text-slate-800 leading-tight truncate">
+                  {safeName}
+                </span>
+                <span className="text-[10px] text-slate-500 leading-tight truncate">
+                  {user?.email}
+                </span>
+              </div>
+
+              <svg
+                className={`h-4 w-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                  dropdownOpen ? "rotate-180" : ""
+                }`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            {/* Dropdown Menu */}
+            {dropdownOpen && (
+              <div className="absolute right-0 top-full mt-3 w-full min-w-[130px] md:min-w-0 md:inset-x-0 z-50 animate-in fade-in zoom-in-95 duration-100">
                 <button
                   type="button"
                   disabled={isLoggingOut}
@@ -271,31 +276,21 @@ export default function Header({
                     </span>
                   </div>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDropdownOpen(false);
-                    navigate("/login");
-                  }}
-                  className="group flex h-10 w-full cursor-pointer items-center gap-1.5 sm:gap-2.5 rounded-[5px] border border-slate-200 bg-slate-50/95 hover:bg-blue-50/90 hover:border-blue-200 py-1 pl-1.5 sm:pl-2 pr-2 sm:pr-3 text-left shadow-lg backdrop-blur-sm transition-all focus:outline-none focus:ring-0"
-                >
-                  <div className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-[#3A5FC3] text-white shadow-sm shrink-0 transition-transform group-hover:scale-105">
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4m-5-4l5-5m0 0l-5-5m5 5H3" />
-                    </svg>
-                  </div>
-
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-xs font-semibold text-[#3A5FC3] leading-tight truncate">
-                      {t.header.login}
-                    </span>
-                  </div>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate("/login")}
+            className="flex h-10 shrink-0 cursor-pointer items-center gap-1.5 sm:gap-2 rounded-[5px] border border-brand bg-brand px-3 sm:px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover hover:border-brand-hover focus:outline-none focus:ring-0 sm:text-sm"
+          >
+            <svg className="hidden h-4 w-4 shrink-0 min-[360px]:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4m-5-4l5-5m0 0l-5-5m5 5H3" />
+            </svg>
+            <span className="whitespace-nowrap">{t.header.login}</span>
+          </button>
+        )}
       </div>
     </header>
   );

@@ -24,7 +24,7 @@ export default function ScopusImportReview({ items, checked, reason, disabled, o
         <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
           {items.map((item, index) => (
             <li key={index} className="rounded-[5px] border border-slate-200 px-3 py-2">
-              <p className="font-semibold">{item.full_name} · {item.institutional_email}</p>
+              <p className="font-semibold">{item.full_name} - {item.institutional_email}</p>
               <p className="break-words">{item.scopus_ids.join(", ")}</p>
               {item.primary_scopus_id && <p>{s.scopusReviewPrimary}: {item.primary_scopus_id}</p>}
             </li>

@@ -34,7 +34,7 @@ from dataclasses import dataclass
 DSPACE_SOURCE_URL = "https://repository.ictu.edu.vn/giang-vien/"
 DSPACE_SOURCE_SYSTEM = "ictu_dspace_archive"
 DSPACE_SOURCE_LABEL = (
-    "ICTU official DSpace repository — lecturer archive (Vietnamese)"
+    "ICTU official DSpace repository - lecturer archive (Vietnamese)"
 )
 
 

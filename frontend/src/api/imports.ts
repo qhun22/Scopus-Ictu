@@ -85,6 +85,10 @@ export interface ScopusImport {
   duplicate_candidates: number;
   /** An earlier import holds the very same file content: allowed, but flagged "abnormal". */
   duplicate_of?: { import_id: string; file_name: string; imported_at: string } | null;
+  // Server-side "Xác nhận nhập" (POST /imports/{id}/confirm); `confirmed` is also true
+  // once the batch was normalized or applied.
+  confirmed_at?: string | null;
+  confirmed?: boolean;
   row_errors: Array<{ row_number?: number; code?: string; message?: string }>;
   error_summary: Record<string, unknown> | null;
   normalization: NormalizationData | null;
@@ -163,6 +167,10 @@ export function cancelImport(id: string): Promise<ScopusImport> {
   return apiPost<ScopusImport>(`/api/v1/imports/${id}/cancel`);
 }
 
+export function confirmImport(id: string): Promise<ScopusImport> {
+  return apiPost<ScopusImport>(`/api/v1/imports/${id}/confirm`);
+}
+
 export function deleteImport(id: string): Promise<{ message: string; id: string }> {
   return apiDelete<{ message: string; id: string }>(`/api/v1/imports/${id}`);
 }
@@ -183,15 +191,39 @@ export function restoreImportHistory(id: string): Promise<ScopusImport> {
   return apiPost<ScopusImport>(`/api/v1/imports/${id}/restore-history`);
 }
 
+// Legacy key: "Xác nhận nhập" used to live only in this browser. Kept so that
+// syncLegacyConfirmations can send those confirmations to the server once.
 export const CONFIRMED_IMPORTS_KEY = "scopus-ictu.confirmed-imports";
 
-export function getConfirmedImportIds(): string[] {
+/** Ids of Scopus imports the server reports as confirmed. */
+export function confirmedImportIdsOf(items: ScopusImport[]): string[] {
+  return items.filter((item) => item.confirmed).map((item) => item.id);
+}
+
+/**
+ * One-time migration: confirmations made before they were stored on the server sit in
+ * this browser's localStorage. Send the still-staged ones to the server, then drop the
+ * key. Returns true when anything was confirmed (caller reloads the list).
+ */
+export async function syncLegacyConfirmations(items: ScopusImport[]): Promise<boolean> {
+  let ids: string[] = [];
   try {
     const raw = localStorage.getItem(CONFIRMED_IMPORTS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    ids = raw ? JSON.parse(raw) : [];
   } catch {
-    return [];
+    return false;
   }
+  if (!Array.isArray(ids) || ids.length === 0) return false;
+  const pending = items.filter(
+    (item) => item.type !== "LECTURERS" && item.status === "STAGED" && !item.confirmed && ids.includes(item.id),
+  );
+  const results = await Promise.allSettled(pending.map((item) => confirmImport(item.id)));
+  try {
+    localStorage.removeItem(CONFIRMED_IMPORTS_KEY);
+  } catch {
+    // nothing else to do
+  }
+  return results.some((result) => result.status === "fulfilled");
 }
 
 export function isImportConfirmed(item: ScopusImport, confirmedIds?: string[]): boolean {
@@ -200,10 +232,9 @@ export function isImportConfirmed(item: ScopusImport, confirmedIds?: string[]): 
   if (item.normalization || item.normalization_summary || item.status === "APPLIED") {
     return true;
   }
-  // Staged imports must be explicitly confirmed by admin
+  // Staged imports must be explicitly confirmed by admin (stored on the server)
   if (item.status === "STAGED") {
-    const ids = confirmedIds ?? getConfirmedImportIds();
-    return ids.includes(item.id);
+    return Boolean(item.confirmed) || (confirmedIds ?? []).includes(item.id);
   }
   // Any other status without normalization (RECEIVED, PARSING, VALIDATED, CANCELLED, FAILED) is not confirmed/ready
   return false;
@@ -211,11 +242,8 @@ export function isImportConfirmed(item: ScopusImport, confirmedIds?: string[]): 
 
 /**
  * True once a NEWER, confirmed, still-valid (not cancelled) Scopus import
- * with identical file content exists for `item`. Scopus "confirm" is a
- * browser-only action (see handleConfirmImport in Imports/index.tsx — it
- * never calls the API), so the backend has no way to know this; it can only
- * be computed client-side from the full item list plus the confirmed-id
- * cache. Never true for an import whose data is still actually in use
+ * with identical file content exists for `item`. Computed client-side from the
+ * full item list and each item's server-side `confirmed` flag. Never true for an import whose data is still actually in use
  * (in_use): that data is real, not a stale duplicate, regardless of a newer
  * re-upload.
  */
@@ -225,7 +253,7 @@ export function isSupersededByNewerConfirmedDuplicate(
   confirmedIds?: string[],
 ): boolean {
   if (item.type === "LECTURERS" || item.in_use) return false;
-  const ids = confirmedIds ?? getConfirmedImportIds();
+  const ids = confirmedIds ?? confirmedImportIdsOf(allItems);
   return allItems.some((other) => {
     if (other.id === item.id || other.type === "LECTURERS") return false;
     if (other.duplicate_of?.import_id !== item.id) return false;

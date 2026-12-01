@@ -338,7 +338,7 @@ export default function AuditLogsPage() {
         <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
           <div className="relative overflow-x-auto">
             <table className="w-full text-left text-xs" aria-busy={loading}>
-              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+              <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">{copy.colTime}</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">{copy.colEntityType}</th>
@@ -355,13 +355,19 @@ export default function AuditLogsPage() {
                       {formatTimestamp(item.created_at)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 ring-1 ring-slate-200">
-                        {item.entity_type}
+                      <span
+                        className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200"
+                        title={item.entity_type}
+                      >
+                        {t.dashboard.entityLabels[item.entity_type] ?? item.entity_type}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <span className="inline-block rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] text-indigo-700 ring-1 ring-indigo-200">
-                        {item.action}
+                      <span
+                        className="inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200"
+                        title={item.action}
+                      >
+                        {t.dashboard.actionLabels[item.action] ?? item.action}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs">
@@ -372,7 +378,7 @@ export default function AuditLogsPage() {
                       />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
-                      {item.actor_type}
+                      {item.actor_type === "SYSTEM" ? copy.systemFallback : item.actor_type === "USER" ? copy.userActorShort : item.actor_type}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600 max-w-xs truncate">
                       {item.reason ?? copy.noReason}
@@ -388,7 +394,7 @@ export default function AuditLogsPage() {
             <div className="flex items-center gap-3">
               <span>
                 {copy.page} <strong className="text-slate-700">{page}</strong> / {totalPages}
-                <span className="mx-2 text-slate-300">·</span>
+                <span className="mx-2 text-slate-300">-</span>
                 <strong className="text-slate-700">{total}</strong> {copy.records}
               </span>
               <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">

@@ -265,7 +265,10 @@ def test_search_is_public_for_guests_and_includes_the_lecturer_group(
     response = client.get(SEARCH_URL, params={"q": "alpha"})
     assert response.status_code == 200
     body = response.json()
-    assert body["lecturers"] == admin["lecturers"]
+    # Guests get the public academic profile: same rows, but never the internal staff code.
+    assert admin["lecturers"] and any(x["staff_code"] for x in admin["lecturers"])
+    assert all(x["staff_code"] is None for x in body["lecturers"])
+    assert body["lecturers"] == [{**x, "staff_code": None} for x in admin["lecturers"]]
     assert body["publications"] == admin["publications"]
 
 

@@ -6,7 +6,7 @@ import { useToast } from "../../contexts/ToastContext";
 type Locale = "vi" | "en";
 
 const BUTTON =
-  "inline-flex h-badge w-32 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[5px] border border-[#3A5FC3] bg-white px-2 text-center text-xs font-bold leading-none text-[#3A5FC3] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-badge w-32 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[5px] border border-[#3A5FC3] bg-white px-2 text-center text-sm font-bold leading-none text-[#3A5FC3] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50";
 
 const errorText = (error: unknown, vi: boolean): string => {
   if (error instanceof ApiError) return error.detail || error.message;
@@ -151,7 +151,7 @@ export default function ApplyToOtherPositions({
           </p>
 
           {loading ? (
-            <p className="text-xs text-slate-400">{vi ? "Đang tải dữ liệu..." : "Loading…"}</p>
+            <p className="text-xs text-slate-400">{vi ? "Đang tải dữ liệu..." : "Loading..."}</p>
           ) : candidates.length === 0 ? (
             <p className="text-xs text-slate-400">
               {vi ? "Không còn bài nào khác cần áp dụng đơn vị này." : "No other paper needs this unit."}
@@ -177,7 +177,7 @@ export default function ApplyToOtherPositions({
                         <span className="mt-1 block text-slate-500">
                           {vi ? "Nguồn ghi: " : "Sources report: "}
                           {texts.length > 0 ? (
-                            <span className="text-slate-700">{texts.join(" · ")}</span>
+                            <span className="text-slate-700">{texts.join(" - ")}</span>
                           ) : (
                             <span className="text-slate-400">{vi ? "không có đơn vị" : "no affiliation"}</span>
                           )}
@@ -221,8 +221,8 @@ export default function ApplyToOtherPositions({
               >
                 {saving
                   ? vi
-                    ? "Đang lưu…"
-                    : "Saving…"
+                    ? "Đang lưu..."
+                    : "Saving..."
                   : vi
                     ? `Áp dụng cho ${chosen.length} bài`
                     : `Apply to ${chosen.length}`}

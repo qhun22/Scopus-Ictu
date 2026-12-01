@@ -113,7 +113,8 @@ def test_lecturer_list_returns_master_lecturers_with_accounts(
         return chain
 
     mock_db.query.side_effect = mock_query
-    mock_db.scalar.side_effect = [2, 1, 0]
+    # stats: total, linked active, linked locked, manually added, active profiles, missing e-mail
+    mock_db.scalar.side_effect = [2, 1, 0, 0, 2, 0]
 
     response = client.get("/api/v1/lecturers")
     assert response.status_code == 200
@@ -202,11 +203,14 @@ def test_lecturer_stats_reflects_master_data(
         return chain
 
     mock_db.query.side_effect = mock_query
-    # _get_lecturer_stats calls db.scalar() three times sequentially:
+    # _get_lecturer_stats calls db.scalar() six times sequentially:
     # 1. count(Lecturer.id) -> total_lecturers (expects 2)
     # 2. count(User.active) -> linked_active (expects 1)
     # 3. count(User.locked) -> linked_locked (expects 0)
-    mock_db.scalar.side_effect = [2, 1, 0]
+    # 4. manually added profiles (0)
+    # 5. active profiles (1: one profile is kept but disabled)
+    # 6. profiles without e-mail (1)
+    mock_db.scalar.side_effect = [2, 1, 0, 0, 1, 1]
 
     response = client.get("/api/v1/lecturers")
     assert response.status_code == 200
@@ -216,6 +220,9 @@ def test_lecturer_stats_reflects_master_data(
     assert stats["account_linked"] == 1
     assert stats["account_not_linked"] == 1
     assert stats["account_locked"] == 0
+    assert stats["active_lecturers"] == 1
+    assert stats["inactive_lecturers"] == 1
+    assert stats["missing_email"] == 1
 
 
 # =============================================================================

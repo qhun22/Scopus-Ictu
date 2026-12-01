@@ -1,0 +1,222 @@
+import { useState } from "react";
+import { getApiErrorMessage } from "../../api/errors";
+import { compareScopusMergeList, type MergeCompareResult, type MergeIdView } from "../../api/lecturers";
+import { buttonClass } from "../../components/ui/Button";
+import { useToast } from "../../contexts/ToastContext";
+import { useI18n } from "../../i18n";
+import ScopusMergeReportDetails from "./ScopusMergeReportDetails";
+
+const VERDICT_STYLE: Record<string, string> = {
+  "Khớp": "border-emerald-400 text-emerald-700",
+  "Hệ thống tìm thêm ID mới": "border-[#3A5FC3] text-[#3A5FC3]",
+  "Có ID mới và có ID chưa liên kết": "border-amber-400 text-amber-700",
+  "Có ID trong danh sách chưa liên kết": "border-amber-400 text-amber-700",
+  "Chưa khớp được hồ sơ giảng viên": "border-rose-300 text-rose-700",
+};
+
+function idText(v: MergeIdView, vi: boolean): string {
+  const who = v.approved_for.length
+    ? (vi ? `đã gắn: ${v.approved_for.join(", ")}` : `linked: ${v.approved_for.join(", ")}`)
+    : v.pending_for.length
+      ? (vi ? `chờ duyệt: ${v.pending_for.join(", ")}` : `pending: ${v.pending_for.join(", ")}`)
+      : v.in_data
+        ? (vi ? "có trong dữ liệu, chưa gắn" : "in data, not linked")
+        : (vi ? "không có trong dữ liệu đã nhập" : "not in imported data");
+  return `${v.scopus_id} (${v.publication_count})${v.preferred_name ? ` ${v.preferred_name}` : ""} - ${who}`;
+}
+
+/** Paste an external list of lecturers and Scopus IDs; see what the system confirms or adds. Read-only. */
+export default function ScopusMergeCompare({ locale }: { locale: string }) {
+  const vi = locale === "vi";
+  const { t } = useI18n();
+  const copy = t.scopusMergeReport;
+  const toast = useToast();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<MergeCompareResult | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      setResult(await compareScopusMergeList(text));
+    } catch (err) {
+      toast.error(vi ? "Không đối chiếu được" : "Compare failed", getApiErrorMessage(err, vi ? "Lỗi máy chủ." : "Server error."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadFile = async (file: File | undefined) => {
+    if (file) setText(await file.text());
+  };
+
+  const copyEnriched = async () => {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.text);
+      toast.success(copy.copyInternal, copy.copiedInternal);
+    } catch {
+      toast.error(vi ? "Không sao chép được" : "Copy failed", "");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="rounded-[5px] border border-amber-300 bg-amber-50 p-3 text-amber-800">
+        {copy.internalOnly}
+      </p>
+      <p className="text-slate-600">
+        {vi
+          ? "Dán danh sách giảng viên và Scopus ID cần đối chiếu (dạng \"Tên ID (số bài) ID (số bài)\", bảng copy từ trang Hướng dẫn gộp tài khoản Scopus của nhà trường, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
+          : "Paste the list (\"Name ID (papers) ...\", a table copied from the university's Scopus merge guide page, or \"Scopus name  ID  papers\" rows) or pick a .txt/.csv file. Compare only; nothing is changed."}
+      </p>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={8}
+        className="w-full rounded-[5px] border border-slate-300 p-3 font-mono text-xs focus:border-[#3A5FC3] focus:outline-none"
+        placeholder={vi
+          ? "Ví dụ minh họa (không phải dữ liệu thật):\nGiảng viên mẫu A 10000000001 (5) 10000000002 (2)\nGiảng viên mẫu B 10000000003 (3) 10000000004 (1)"
+          : "Illustrative example (not real data):\nSample Lecturer A 10000000001 (5) 10000000002 (2)\nSample Lecturer B 10000000003 (3) 10000000004 (1)"}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={buttonClass("secondary", "md")}>
+          {vi ? "Chọn tệp" : "Choose file"}
+          <input type="file" accept=".txt,.csv,.tsv" className="hidden" onChange={(e) => loadFile(e.target.files?.[0])} />
+        </label>
+        <button type="button" className={buttonClass("primary", "md")} disabled={busy || !text.trim()} onClick={run}>
+          {busy ? (vi ? "Đang đối chiếu..." : "Comparing...") : (vi ? "Đối chiếu" : "Compare")}
+        </button>
+        {result && (
+          <button type="button" className={buttonClass("secondary", "md")} onClick={copyEnriched}>
+            {copy.copyInternal}
+          </button>
+        )}
+      </div>
+
+      {result && (
+        <>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {Object.entries(result.summary).map(([k, n]) => (
+              <span key={k} className="rounded-[5px] border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700">
+                {k}: {n}
+              </span>
+            ))}
+          </div>
+
+          {result.people.length > 0 && (
+            <div className="overflow-x-auto rounded-[5px] border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Trong danh sách" : "In the list"}</th>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Kết quả" : "Result"}</th>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Chi tiết ID" : "ID details"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.people.map((p, n) => (
+                    <tr key={`${p.name}-${n}`} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-2">
+                        <div className="font-semibold text-slate-800">{p.name}</div>
+                        <div className="text-xs text-slate-500">
+                          {p.lecturer
+                            ? `${vi ? "Hồ sơ" : "Profile"}: ${p.lecturer.full_name} (${p.lecturer.email ?? "-"}) · ${vi ? "khớp theo" : "by"} ${p.matched_by}`
+                            : p.matched_by}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-flex whitespace-nowrap rounded-[5px] border bg-white px-2 py-0.5 text-xs font-bold ${VERDICT_STYLE[p.verdict] ?? "border-slate-300 text-slate-600"}`}>
+                          {p.verdict}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs leading-relaxed">
+                        {p.matched_ids.map((v) => <div key={v.scopus_id} className="text-emerald-700">= {idText(v, vi)}</div>)}
+                        {p.new_ids.map((v) => <div key={v.scopus_id} className="font-bold text-[#3A5FC3]">+ {idText(v, vi)}</div>)}
+                        {p.unlinked_ids.map((v) => <div key={v.scopus_id} className="text-amber-700">? {idText(v, vi)}</div>)}
+                        {p.merge_report && <ScopusMergeReportDetails report={p.merge_report} />}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {result.system_only.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-bold text-[#3A5FC3]">
+                {vi
+                  ? `Hệ thống phát hiện thêm: ${result.system_only.length} giảng viên có từ 2 Scopus ID mà danh sách chưa có`
+                  : `Found by the system: ${result.system_only.length} lecturers with 2+ Scopus IDs not in the list`}
+              </h4>
+              <div className="overflow-x-auto rounded-[5px] border border-[#3A5FC3]/30">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#3A5FC3]/5 text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">#</th>
+                      <th className="px-3 py-2 font-semibold">{vi ? "Giảng viên" : "Lecturer"}</th>
+                      <th className="px-3 py-2 font-semibold">{vi ? "Các Scopus ID (số bài)" : "Scopus IDs (papers)"}</th>
+                      <th className="px-3 py-2 font-semibold">{vi ? "Ghi chú" : "Note"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.system_only.map((x, n) => (
+                      <tr key={x.lecturer.id} className="border-t border-slate-100 align-top">
+                        <td className="px-3 py-2 text-slate-500">{n + 1}</td>
+                        <td className="px-3 py-2">
+                          <div className="font-semibold text-slate-800">{x.lecturer.full_name}</div>
+                          <div className="text-xs text-slate-500">{x.lecturer.email ?? "-"}</div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <ScopusMergeReportDetails report={x} />
+                        </td>
+                        <td className="px-3 py-2 text-xs text-amber-700">{copy.internalOnly}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {result.scopus_ids.length > 0 && (
+            <div className="overflow-x-auto rounded-[5px] border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Tên trên Scopus" : "Scopus name"}</th>
+                    <th className="px-3 py-2 font-semibold">Scopus ID</th>
+                    <th className="px-3 py-2 font-semibold">{vi ? "Hệ thống" : "System"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.scopus_ids.map((x, n) => (
+                    <tr key={`${x.scopus_id}-${n}`} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-2">{x.name}</td>
+                      <td className="px-3 py-2 font-mono text-xs">{x.scopus_id} ({x.publication_count})</td>
+                      <td className="px-3 py-2 text-xs">
+                        <div className="font-semibold text-slate-700">{x.verdict}</div>
+                        {x.approved_for.length > 0 && (
+                          <div className="text-slate-600">{vi ? "Đã gắn" : "Linked"}: {x.approved_for.join("; ")}</div>
+                        )}
+                        {x.pending_for.length > 0 && (
+                          <div className="text-amber-700">{vi ? "Chờ duyệt" : "Pending"}: {x.pending_for.join("; ")}</div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-xs text-slate-500">
+            {vi
+              ? "Ký hiệu: = ID có ở cả hai bên; + ID hệ thống tìm thêm; ? ID trong danh sách nhưng chưa liên kết trong hệ thống. Số trong ngoặc là số bài trong dữ liệu đã nhập."
+              : "= in both; + found by the system; ? listed but not linked here. Number in brackets = papers in imported data."}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

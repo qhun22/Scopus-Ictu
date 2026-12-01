@@ -1,14 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "../components/common/Header";
 import Sidebar from "../components/common/Sidebar";
+import ScrollToTopButton from "../components/common/ScrollToTopButton";
 import PageLoadingBar from "../components/PageLoadingBar";
+import { useAuth } from "../contexts/AuthContext";
+import { scrollAppTo } from "../utils/appScroll";
 
 export default function AppLayout() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const mainRef = useRef<HTMLElement>(null);
+  const { user } = useAuth();
+  const isGuestHome = !user && (location.pathname === "/" || location.pathname === "/home");
 
   // Reset scroll position of the content area on every pathname change
   // (useLayoutEffect runs synchronously before paint, so the new route
@@ -16,8 +20,15 @@ export default function AppLayout() {
   // pathname only — changing just `?tab=`/search params must not
   // reset scroll, since that would jump the user while switching tabs.
   useLayoutEffect(() => {
-    mainRef.current?.scrollTo(0, 0);
+    setIsMobileMenuOpen(false);
+    scrollAppTo(0);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
 
   // Exposes the current (desktop) sidebar width as a CSS var on <body> so
   // content-area overlays (modal backdrops, loading overlays) rendered via
@@ -25,11 +36,11 @@ export default function AppLayout() {
   // only — below the header, right of the sidebar — instead of the full
   // viewport, without prop-drilling this state through every page.
   useEffect(() => {
-    document.body.style.setProperty("--app-sidebar-w", isSidebarCollapsed ? "5rem" : "16rem");
+    document.body.style.setProperty("--app-sidebar-w", isSidebarCollapsed ? "5rem" : "13rem");
   }, [isSidebarCollapsed]);
 
   return (
-    <div className="h-screen overflow-x-hidden bg-[#f4f6fb] text-slate-800 antialiased font-['Saira',Arial,sans-serif]">
+    <div className="app-shell app-viewport overflow-x-hidden bg-[#f4f6fb] text-slate-800 antialiased font-['Saira',Arial,sans-serif]">
       {/* Role-aware Sidebar */}
       <Sidebar
         isCollapsed={isSidebarCollapsed}
@@ -39,8 +50,8 @@ export default function AppLayout() {
 
       {/* Main Content Area */}
       <div
-        className={`flex h-screen min-w-0 min-h-0 flex-1 flex-col transition-all duration-200 ease-out ${
-          isSidebarCollapsed ? "md:pl-20" : "md:pl-64"
+        className={`app-viewport flex min-w-0 min-h-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out ${
+          isSidebarCollapsed ? "md:pl-20" : "md:pl-52"
         }`}
       >
         {/* Top Header */}
@@ -52,17 +63,21 @@ export default function AppLayout() {
 
         {/* Dynamic Page Content */}
         <main
-          ref={mainRef}
-          className={`relative flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 ${
+          data-app-scroll
+          className={`app-main-scroll relative flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 ${
             location.pathname === "/normalization/publications" ? "app-main-publications" : ""
+          } ${
+            isGuestHome ? "app-main-guest-home" : ""
           }`}
         >
-          <PageLoadingBar isSidebarCollapsed={isSidebarCollapsed} />
+          <PageLoadingBar />
           <div key={location.pathname} className="page-fade-in w-full">
             <Outlet />
           </div>
         </main>
       </div>
+
+      <ScrollToTopButton />
     </div>
   );
 }

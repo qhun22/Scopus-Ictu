@@ -7,7 +7,7 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Body, Depends
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db_session, require_role
@@ -27,6 +27,7 @@ _RESET_ALLOWED_ENVIRONMENTS = frozenset({"local", "dev"})
 # Append-only history tables refuse TRUNCATE through these guard triggers (migrations
 # d0b14a77c8e2 and e4a1b7c92d10). The reset is the one deliberate, ADMIN-confirmed wipe of
 # everything, and TRUNCATE ... CASCADE reaches those tables through their foreign keys.
+_LOCK_TIMEOUT = "15s"
 _TRUNCATE_GUARDS = ("sc_hybrid_forbid_truncate", "lpee_forbid_truncate", "lpse_forbid_truncate")
 
 
@@ -85,6 +86,10 @@ def reset_system(
         )
 
     try:
+        # 0. TRUNCATE needs exclusive locks and waits behind any open reader (another
+        #    request, a script or a test run). Fail fast with a clear message instead of
+        #    leaving the admin in front of a spinner for minutes.
+        db.execute(text(f"SET LOCAL lock_timeout = '{_LOCK_TIMEOUT}'"))
         # 1. Snapshot ADMIN accounts to restore after the wipe.
         admins = db.execute(text(
             "SELECT id, email, password_hash, display_name, is_active, version, "
@@ -139,6 +144,24 @@ def reset_system(
 
         db.commit()
 
+    except OperationalError as exc:
+        db.rollback()
+        if getattr(getattr(exc, "orig", None), "pgcode", None) != "55P03":  # lock_not_available
+            _logger.error("SYSTEM_RESET_FAILED: %s", exc, exc_info=True)
+            raise APIError(
+                status_code=500,
+                detail="Không thể reset hệ thống do lỗi cơ sở dữ liệu.",
+                code="SYSTEM_RESET_FAILED",
+            ) from exc
+        _logger.warning("SYSTEM_RESET_BUSY: %s", exc)
+        raise APIError(
+            status_code=409,
+            detail=(
+                "Hệ thống đang bận: có tác vụ khác đang đọc hoặc ghi dữ liệu nên chưa reset được. "
+                "Chưa có dữ liệu nào bị xóa. Vui lòng thử lại sau ít phút."
+            ),
+            code="SYSTEM_RESET_BUSY",
+        ) from exc
     except SQLAlchemyError as exc:
         db.rollback()
         _logger.error("SYSTEM_RESET_FAILED: %s", exc, exc_info=True)

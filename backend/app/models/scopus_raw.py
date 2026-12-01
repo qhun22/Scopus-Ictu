@@ -75,6 +75,10 @@ class ScopusImport(Base):
     normalization_summary: Mapped[dict | None] = mapped_column(
         JSONB(none_as_null=True), nullable=True
     )
+    # Set when an ADMIN confirms a STAGED import from its "Chi tiết" dialog ("Xác nhận nhập").
+    confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     version: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("1")
     )

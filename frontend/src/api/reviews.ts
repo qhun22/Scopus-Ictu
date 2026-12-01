@@ -14,7 +14,6 @@ import {
   ReviewRevocationResponse,
   ReopenRejectedRequest,
   ReopenRejectedResponse,
-  LecturersWithoutCandidatesResponse,
   ReviewHistoryQueryParams,
   ReviewHistoryResponse,
   ReviewQueueResponse,
@@ -114,21 +113,6 @@ export function reopenRejectedCandidate(
   return apiPost<ReopenRejectedResponse, ReopenRejectedRequest>(
     `/api/v1/reviews/candidates/${encodeURIComponent(candidateId)}/reopen`,
     request,
-  );
-}
-
-export function getLecturersWithoutCandidates(
-  params: { search?: string; page?: number; page_size?: number } = {},
-  options: ApiRequestOptions = {},
-): Promise<LecturersWithoutCandidatesResponse> {
-  const query = new URLSearchParams();
-  if (params.search) query.set("search", params.search);
-  if (params.page) query.set("page", String(params.page));
-  if (params.page_size) query.set("page_size", String(params.page_size));
-  const suffix = query.toString() ? `?${query.toString()}` : "";
-  return apiGet<LecturersWithoutCandidatesResponse>(
-    `/api/v1/reviews/lecturers-without-candidates${suffix}`,
-    options,
   );
 }
 

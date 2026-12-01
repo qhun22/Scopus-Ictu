@@ -85,7 +85,7 @@ const SOURCE_LABEL: Record<string, string> = { openalex: "OpenAlex", crossref: "
 function evidenceLine(a: AuthorAffiliationRead, locale: Locale): string {
   const vi = locale === "vi";
   const p = a.provenance;
-  const where = p.external_position != null ? (vi ? ` · vị trí ${p.external_position} trên nguồn` : ` · position ${p.external_position} at the source`) : "";
+  const where = p.external_position != null ? (vi ? ` - vị trí ${p.external_position} trên nguồn` : ` - position ${p.external_position} at the source`) : "";
   if (a.link_status === "VERIFIED") {
     const orcid = typeof p.evidence?.orcid === "string" ? p.evidence.orcid : null;
     const declared = Array.isArray(p.evidence?.declared_by) ? (p.evidence.declared_by as string[]).join(", ") : "";
@@ -218,9 +218,9 @@ export function AuthorAffiliationCell({
         .map((r) =>
           r.link_status === "UNRESOLVED"
             ? `${sourceLabel(r.source_system)}: ${statusLabel("UNRESOLVED", locale)}${r.unresolved_reason ? ` (${reasonLabel(r.unresolved_reason, locale)})` : ""}`
-            : `${sourceLabel(r.source_system)}: ${statusLabel(r.link_status, locale)}${r.affiliation_presence === "ABSENT" ? (vi ? " — nguồn không có đơn vị" : " — source lists no unit") : ""}`,
+            : `${sourceLabel(r.source_system)}: ${statusLabel(r.link_status, locale)}${r.affiliation_presence === "ABSENT" ? (vi ? " - nguồn không có đơn vị" : " - source lists no unit") : ""}`,
         )
-        .join(" · ")}
+        .join(" - ")}
     </div>
   );
 

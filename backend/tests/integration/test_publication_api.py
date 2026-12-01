@@ -633,27 +633,32 @@ def test_list_order_and_pagination_total_before_page(
     assert [item["eid"] for item in body["items"]] == ["EID-2023-G", "EID-2022-E"]
 
 
+_ALL_EIDS = {"EID-2024-A", "EID-2024-B", "EID-2023-G", "EID-NULL-D", "EID-2022-E"}
+
+
 @pytest.mark.parametrize(
-    "q",
+    ("q", "expected"),
     [
-        "alpha methods",
-        "eid-2024-a",
-        "10.1000/alpha",
-        "2024",
-        "journal a",
-        "article",
-        "final",
-        "open",
-        "ALPHA",
+        ("alpha methods", {"EID-2024-A"}),
+        ("eid-2024-a", {"EID-2024-A"}),
+        ("10.1000/alpha", {"EID-2024-A"}),
+        # year, document type, stage and open-access values are shared by several fixtures
+        ("2024", {"EID-2024-A", "EID-2024-B"}),
+        ("journal a", {"EID-2024-A"}),
+        ("article", _ALL_EIDS),  # "Article" type, plus B's stage "Article in Press"
+        ("final", _ALL_EIDS - {"EID-2024-B"}),
+        ("open", _ALL_EIDS - {"EID-2024-B"}),  # B is "Closed"
+        ("ALPHA", {"EID-2024-A"}),
     ],
 )
 def test_q_is_case_insensitive_across_literal_fields(
-    client: TestClient, authenticate, catalog, q: str
+    client: TestClient, authenticate, catalog, q: str, expected: set[str]
 ) -> None:
     authenticate("REVIEWER")
     response = client.get("/api/v1/publications", params={"q": q})
     assert response.status_code == 200
-    assert [item["eid"] for item in response.json()["items"]] == ["EID-2024-A"]
+    eids = [item["eid"] for item in response.json()["items"]]
+    assert len(eids) == len(set(eids)) and set(eids) == expected
 
 
 def test_q_trims_blank_and_escapes_like_wildcards(

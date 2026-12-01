@@ -1,5 +1,5 @@
 import { adminLabel, isCorruptedName } from "../../utils/displayName";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ImportConfig,
   ImportStatus,
@@ -14,8 +14,9 @@ import {
   getImportHistory,
   getImportPrerequisites,
   uploadScopusCsv,
-  CONFIRMED_IMPORTS_KEY,
-  getConfirmedImportIds,
+  confirmImport,
+  confirmedImportIdsOf,
+  syncLegacyConfirmations,
   isSupersededByNewerConfirmedDuplicate,
 } from "../../api/imports";
 import { ApiError } from "../../api/client";
@@ -183,7 +184,8 @@ export default function ImportsPage() {
   const [isScopusFileExiting, setIsScopusFileExiting] = useState(false);
   const [pendingImport, setPendingImport] = useState<ScopusImport | null>(null);
   void pendingImport;
-  const [confirmedImportIds, setConfirmedImportIds] = useState<string[]>(getConfirmedImportIds());
+  // "Xác nhận nhập" is stored on the server; every browser sees the same state.
+  const confirmedImportIds = useMemo(() => confirmedImportIdsOf(history), [history]);
   const [confirmingImportId, setConfirmingImportId] = useState<string | null>(null);
   const [cancellingImportId, setCancellingImportId] = useState<string | null>(null);
 
@@ -244,6 +246,9 @@ export default function ImportsPage() {
       ]);
       setConfig(nextConfig);
       setHistory(response.items);
+      if (await syncLegacyConfirmations(response.items)) {
+        setHistory((await getImportHistory(archiveFilter !== "active")).items);
+      }
       sessionStorage.removeItem(PENDING_SCOPUS_IMPORT_KEY);
       setPendingImport(null);
     } catch (error: unknown) {
@@ -377,10 +382,16 @@ export default function ImportsPage() {
     if (isAwaitingConfirmation(item)) {
       return Boolean(item.duplicate_of);
     }
+    // A lecturer import the admin already confirmed: its name warnings were shown in the
+    // preview and accepted (same-name profiles are kept separate on purpose), so the batch
+    // is "Hoạt động", not "Cảnh báo". The warnings stay listed in its details.
+    if (item.type === "LECTURERS") {
+      return false;
+    }
     // A Scopus CSV staged as a whole-file duplicate, not yet confirmed, also
     // shows "Bất thường" — same rule, it just has a real id instead of the
     // lecturer-preview placeholder one.
-    if (item.type !== "LECTURERS" && item.status === "STAGED" && item.duplicate_of) {
+    if (item.status === "STAGED" && item.duplicate_of) {
       const confirmed = confirmedImportIds.includes(item.id) || Boolean(item.normalization_summary);
       if (!confirmed) return true;
     }
@@ -947,19 +958,25 @@ export default function ImportsPage() {
     setDetailOpen(false);
     setConfirmingImportId(item.id);
     try {
-      const next = [...confirmedImportIds, item.id];
-      localStorage.setItem(CONFIRMED_IMPORTS_KEY, JSON.stringify(next));
-      setConfirmedImportIds(next);
-      // Hiệu ứng loading 2s trực tiếp trên nhãn ngoài bảng
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // Lưu xác nhận ở máy chủ; giữ hiệu ứng loading trên nhãn ngoài bảng như khi hủy
+      await Promise.all([
+        confirmImport(item.id),
+        new Promise((resolve) => setTimeout(resolve, 1000)),
+      ]);
+      await refreshHistory();
       toast.success(
         t.imports.successTitle,
         locale === "vi"
           ? `Đã xác nhận nhập thành công ${numberFormatter.format(item.total_records)} bản ghi.`
           : `Successfully confirmed import of ${numberFormatter.format(item.total_records)} records.`
       );
-    } catch {
-      // ignore
+    } catch (error: unknown) {
+      toast.error(
+        t.imports.errorTitle,
+        error instanceof ApiError
+          ? error.message
+          : locale === "vi" ? "Không lưu được xác nhận nhập." : "Could not save the confirmation.",
+      );
     } finally {
       setConfirmingImportId(null);
     }
@@ -1677,7 +1694,7 @@ export default function ImportsPage() {
       <section className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
         <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+            <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
               <tr>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.imports.fileName}</th>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 text-center font-medium text-slate-700 whitespace-nowrap">{locale === "vi" ? "Đã ghi nạp" : "Imported / Total"}</th>
@@ -1790,7 +1807,7 @@ export default function ImportsPage() {
                       <button
                         type="button"
                         onClick={() => openDetail(item)}
-                        className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
+                        className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer"
                       >
                         {t.imports.detail}
                       </button>
@@ -1908,7 +1925,7 @@ export default function ImportsPage() {
                         <div>
                           <dt className="inline font-semibold">{locale === "vi" ? "Đợt nhập trước: " : "Earlier import: "}</dt>
                           <dd className="inline break-all">
-                            {detail.duplicate_of.file_name} · {formatDate(detail.duplicate_of.imported_at)}
+                            {detail.duplicate_of.file_name} - {formatDate(detail.duplicate_of.imported_at)}
                           </dd>
                         </div>
                       </dl>
@@ -2006,8 +2023,8 @@ export default function ImportsPage() {
                           <ul className="mt-2 ml-6 space-y-1 text-amber-700">
                             {(detail.lecturer_summary?.account_warnings ?? []).map((w, i) => (
                               <li key={i} className="leading-relaxed">
-                                <span className="font-medium">{w.record_full_name ?? "—"}</span>
-                                {w.reason ? <span className="text-amber-600"> — {w.reason}</span> : null}
+                                <span className="font-medium">{w.record_full_name ?? "-"}</span>
+                                {w.reason ? <span className="text-amber-600"> - {w.reason}</span> : null}
                               </li>
                             ))}
                           </ul>
@@ -2202,7 +2219,7 @@ export default function ImportsPage() {
                             <ul className="max-h-36 space-y-1 overflow-y-auto text-amber-900">
                               {detail.normalization_summary.authors.errors!.map((rowError, index) => (
                                 <li key={`${rowError.row_number ?? "row"}-${index}`}>
-                                  {locale === "vi" ? "Dòng" : "Row"} {rowError.row_number ?? "—"}: {rowError.message ?? rowError.code ?? t.imports.failed}
+                                  {locale === "vi" ? "Dòng" : "Row"} {rowError.row_number ?? "-"}: {rowError.message ?? rowError.code ?? t.imports.failed}
                                 </li>
                               ))}
                             </ul>
@@ -2273,7 +2290,7 @@ export default function ImportsPage() {
                         <ul className="max-h-36 space-y-1 overflow-y-auto text-amber-900">
                           {detail.row_errors.map((rowError, index) => (
                             <li key={`${rowError.row_number ?? "row"}-${index}`}>
-                              {locale === "vi" ? "Dòng" : "Row"} {rowError.row_number ?? "—"}: {rowError.message ?? rowError.code ?? t.imports.failed}
+                              {locale === "vi" ? "Dòng" : "Row"} {rowError.row_number ?? "-"}: {rowError.message ?? rowError.code ?? t.imports.failed}
                             </li>
                           ))}
                         </ul>
@@ -2289,7 +2306,7 @@ export default function ImportsPage() {
                   {detail && (
                     <>
                       <span
-                        className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center font-mono text-sm font-bold leading-none text-slate-700"
+                        className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 text-center font-mono text-sm font-semibold leading-none text-slate-700"
                         title={detail.id === LECTURER_PREVIEW_ID ? (lecturerPreview?.displayId ?? detail.id) : detail.id}
                       >
                         ID: {shortId(detail.id === LECTURER_PREVIEW_ID ? (lecturerPreview?.displayId ?? detail.id) : detail.id)}
@@ -2660,7 +2677,7 @@ export default function ImportsPage() {
             <span>
               {locale === "vi"
                 ? "Đợt nhập sẽ xuất hiện trở lại trong danh sách lịch sử mặc định. Chỉ thay đổi khả năng hiển thị trong lịch sử, không ảnh hưởng tới dữ liệu."
-                : "This import will appear again in the default history list. Only the history visibility changes — no data is affected."}
+                : "This import will appear again in the default history list. Only the history visibility changes - no data is affected."}
               <br />
               <strong className="text-slate-800 mt-1 block">{itemToRestore.file_name}</strong>
             </span>

@@ -130,7 +130,7 @@ export default function PrimaryIdPanel({ lecturerId, locale }: { lecturerId: str
             maxLength={4000}
             rows={2}
             onChange={(e) => setReason(e.target.value)}
-            placeholder={vi ? "Nhập lý do (bắt buộc)…" : "Enter a reason (required)…"}
+            placeholder={vi ? "Nhập lý do (bắt buộc)..." : "Enter a reason (required)..."}
             className="w-full resize-none rounded-[5px] border border-slate-200 px-2.5 py-2 text-xs text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
           />
           <div className="mt-2 flex justify-end gap-2">

@@ -17,11 +17,11 @@ const headerClass = "whitespace-nowrap border-r border-slate-200/80 px-2.5 py-3.
 const cellClass = "border-r border-b border-slate-100 px-2.5 py-3.5 text-center align-middle";
 const badgeClass = "inline-flex h-badge shrink-0 items-center justify-center whitespace-nowrap rounded-control border bg-white px-2.5 text-center text-sm font-bold leading-none";
 const tableBadgeClass = `${badgeClass} w-32 border-emerald-400 text-emerald-700 hover:bg-emerald-50`;
-const detailButtonClass = "inline-flex w-32 items-center justify-center whitespace-nowrap rounded-control border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 cursor-pointer";
+const detailButtonClass = "inline-flex w-32 items-center justify-center whitespace-nowrap rounded-control border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 cursor-pointer";
 
 function formatDate(value: string): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   const pad = (number: number) => String(number).padStart(2, "0");
   return `${pad(date.getHours())}:${pad(date.getMinutes())} ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
@@ -53,7 +53,7 @@ function IdentityDetails({ identity, copy }: { identity: ApprovedScopusIdentity;
         <div className={`${panelClass} overflow-x-auto`}>
           <table className="w-full min-w-[560px] text-left text-sm">
             <caption className="sr-only">{copy.evidence}</caption>
-            <thead className="border-b border-slate-200/80 bg-slate-50/70">
+            <thead className="border-b border-slate-200/80 bg-slate-50">
               <tr>{[copy.evidenceType, copy.direction, copy.recordedAt].map((label) => <th key={label} scope="col" className={`${headerClass} last:border-r-0`}>{label}</th>)}</tr>
             </thead>
             <tbody>{identity.evidence.length ? identity.evidence.map((item, index) => <tr key={`${item.evidence_type}-${item.created_at}-${index}`}>
@@ -178,7 +178,7 @@ export default function IdentityPage() {
           <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">{copy.list}</caption>
-              <thead className="border-b border-slate-200/80 bg-slate-50/70"><tr>
+              <thead className="border-b border-slate-200/80 bg-slate-50"><tr>
                 <th scope="col" className={`${headerClass} w-14`}>{copy.serialNumber}</th>
                 <th scope="col" className={`${headerClass} !text-left`}>{copy.author}</th>
                 <th scope="col" className={headerClass}>{copy.publicationCount}</th>
@@ -198,7 +198,7 @@ export default function IdentityPage() {
                     <td className="min-w-[240px] whitespace-nowrap border-r border-b border-slate-100 px-2.5 py-3.5 align-middle">
                       <span title={identity.preferred_name || copy.notAvailable} className="block max-w-xs truncate font-medium text-slate-800 sm:max-w-sm">{identity.preferred_name || copy.notAvailable}</span>
                     </td>
-                    <td className={`${cellClass} font-medium tabular-nums text-slate-800`}>{identity.publication_count == null ? "—" : number(identity.publication_count)}</td>
+                    <td className={`${cellClass} font-medium tabular-nums text-slate-800`}>{identity.publication_count == null ? "-" : number(identity.publication_count)}</td>
                     <td className={`${cellClass} whitespace-nowrap font-mono font-medium text-slate-600`}>{identity.scopus_id || copy.notAvailable}</td>
                     <td className={`${cellClass} whitespace-nowrap font-medium text-slate-600`}>{formatDate(identity.updated_at)}</td>
                     <td className={cellClass}><span className={tableBadgeClass}>{identity.is_primary ? copy.primaryType : copy.secondaryType}</span></td>

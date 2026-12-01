@@ -3,10 +3,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useI18n } from "../../i18n";
-import Button, { buttonClass } from "../../components/ui/Button";
+import Button from "../../components/ui/Button";
 import { getMyLecturerPublications } from "../../api/lecturerScopus";
 import type { LecturerPublicationsResponse } from "../../types/lecturerScopus";
 import PublicationsByYearChart from "../Dashboard/charts/PublicationsByYearChart";
+import GuestHome from "./GuestHome";
 
 interface OverviewCard {
   title: string;
@@ -29,7 +30,7 @@ interface QuickAction {
 }
 
 export default function HomePage() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const navigate = useNavigate();
   const { t, locale } = useI18n();
 
@@ -87,32 +88,9 @@ export default function HomePage() {
   };
 
   // 1. Role Overview Cards Config
+  // GUEST is handled entirely by GuestHome (see the early return below) and
+  // never reaches this function — only LECTURER/REVIEWER call it.
   const getOverviewCards = (): OverviewCard[] => {
-    if (!user) {
-      return [
-        {
-          title: t.home.cardPubsTitle, statusLabel: t.home.cardPubsStatus,
-          subtext: t.home.cardPubsSubtext, to: "/publications",
-          iconBg: "bg-blue-50 border-blue-100", iconColor: "text-brand",
-          badgeColor: "bg-white text-brand border-blue-200",
-          icon: <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 6v14M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1V5z" /></svg>,
-        },
-        {
-          title: t.nav.search, statusLabel: t.home.searchBtn,
-          subtext: t.home.publicSearchDescription, to: "/search",
-          iconBg: "bg-indigo-50 border-indigo-100", iconColor: "text-indigo-600",
-          badgeColor: "bg-white text-indigo-700 border-indigo-200",
-          icon: <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>,
-        },
-        {
-          title: t.nav.guide, statusLabel: t.common.viewDetails,
-          subtext: t.home.publicGuideDescription, to: "/guide",
-          iconBg: "bg-emerald-50 border-emerald-100", iconColor: "text-emerald-600",
-          badgeColor: "bg-white text-emerald-700 border-emerald-200",
-          icon: <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M9 9a3 3 0 016 1c0 2-3 2-3 4m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
-        },
-      ];
-    }
     if (role === "REVIEWER") {
       return [
         {
@@ -338,6 +316,25 @@ export default function HomePage() {
           sublabel: t.home.recentShortcutSublabelLecturer,
         };
 
+  // The initial session check is still in flight: `user` reads as `null`
+  // whether or not there is actually a signed-in session
+  // (`AuthContext.tsx` starts both `user` and `isLoading` from scratch on
+  // every load), so rendering GuestHome here — before the real role is
+  // known — would flash Guest content at an already signed-in Lecturer/
+  // Reviewer/Admin on every page reload. Wait for the check to finish first.
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center" role="status">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-brand" />
+        <span className="sr-only">{t.common.loading}</span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <GuestHome />;
+  }
+
   // ADMIN's "Trang chủ" IS the Tổng quan/Dashboard page (sidebar links straight
   // to /dashboard) — this shared Home page has nothing left to show an admin,
   // so a stray link or bookmark to /home sends them there instead.
@@ -405,7 +402,7 @@ export default function HomePage() {
       <section className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-slate-800">
-            {user ? t.home.roleOverviewTitle : t.home.publicOverviewTitle}
+            {t.home.roleOverviewTitle}
           </h2>
         </div>
 
@@ -450,7 +447,7 @@ export default function HomePage() {
       {/* ====================================================================== */}
       {/* 4 & 5. CHART / SUMMARY & RECENT INFORMATION */}
       {/* ====================================================================== */}
-      {user && <section className="grid min-w-0 grid-cols-1 items-start gap-4">
+      <section className="grid min-w-0 grid-cols-1 items-start gap-4">
         {/* Visual Summary / Small Chart Container */}
         <div className="min-w-0 overflow-hidden rounded-card border border-slate-200/80 bg-white">
           <div className="border-b border-slate-200/80 bg-slate-50/50 px-4 py-3.5 sm:px-5">
@@ -559,7 +556,7 @@ export default function HomePage() {
                       <Link to={`/publications/${encodeURIComponent(pub.eid)}`} state={{ from: "/home" }} className="block min-w-0 px-3 py-3 hover:bg-slate-50">
                         <p className="line-clamp-2 break-words text-sm font-semibold leading-6 text-slate-800" title={pub.title}>{pub.title}</p>
                         <p className="mt-1 break-words text-sm leading-5 text-slate-500">
-                          {[pub.year, pub.source_title].filter((value) => value != null && value !== "").join(" · ") || "—"}
+                          {[pub.year, pub.source_title].filter((value) => value != null && value !== "").join(" - ") || "-"}
                         </p>
                       </Link>
                     </li>
@@ -593,7 +590,7 @@ export default function HomePage() {
             </Link>
           )}</div>
         </div>
-      </section>}
+      </section>
 
       {/* ====================================================================== */}
       {/* 6. QUICK ACTIONS — REVIEWER only. Dropped for LECTURER: identical */}
@@ -645,14 +642,6 @@ export default function HomePage() {
           </div>
         </section>
       )}
-
-      {/* ====================================================================== */}
-      {/* 7. GUEST SIGN-IN PROMPT */}
-      {/* ====================================================================== */}
-      {!user && <section className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-card border border-slate-200/80 bg-white p-4 sm:p-5">
-        <p className="min-w-0 flex-1 text-sm leading-6 text-slate-500">{t.home.signInDescription}</p>
-        <Link to="/login" className={`${buttonClass("secondary")} !text-sm`}>{t.home.loginAction}</Link>
-      </section>}
     </div>
   );
 }

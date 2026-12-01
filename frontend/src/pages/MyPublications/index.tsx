@@ -136,7 +136,7 @@ export default function MyPublicationsPage() {
             <div className="relative overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">{copy.publicationsTitle}</caption>
-                <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+                <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
                   <tr>
                     <th scope="col" className={`${tableHeadClass} w-14`}>{copy.serialNumber}</th>
                     <th scope="col" className={`${tableHeadClass} !text-left`}>{copy.publicationsTitle}</th>
@@ -166,7 +166,7 @@ export default function MyPublicationsPage() {
                     </td>
                     <td className={`${tableCellClass} whitespace-nowrap font-medium text-slate-600`}>{item.year ?? copy.unknownYear}</td>
                     <td className={`${tableCellClass} whitespace-nowrap font-medium text-slate-700`}>{item.document_type || copy.notAvailable}</td>
-                    <td className={`${tableCellClass} font-medium tabular-nums text-slate-800`} title={item.cited_by_count === null ? copy.citationUnknown : undefined}>{item.cited_by_count === null ? "—" : number(item.cited_by_count)}</td>
+                    <td className={`${tableCellClass} font-medium tabular-nums text-slate-800`} title={item.cited_by_count === null ? copy.citationUnknown : undefined}>{item.cited_by_count === null ? "-" : number(item.cited_by_count)}</td>
                     <td className="sticky right-0 z-[1] whitespace-nowrap border-l border-b border-slate-100 bg-white px-2.5 py-3.5 text-center align-middle">
                       <DetailLink publication={item} copy={copy} className={detailLinkClass} />
                     </td>

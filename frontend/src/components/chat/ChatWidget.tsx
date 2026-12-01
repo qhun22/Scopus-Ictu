@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Bot, Send, Trash2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Bot, Send } from "lucide-react";
 import { getChatbotStatus, sendChatbotMessage, type ChatTurn } from "../../api/chatbot";
 import { ApiError } from "../../api/client";
 import { useI18n } from "../../i18n";
 import { useAuth } from "../../contexts/AuthContext";
+import { lockAppScroll } from "../../utils/appScroll";
 
 interface Bubble extends ChatTurn {
   outOfScope?: boolean;
@@ -17,7 +19,7 @@ const STORAGE_KEY = "chatbot.history";
 const PAGE_PATH = /(\[[^\]\n]+\]\(\/[a-z][a-zA-Z0-9_/?=&%#.+~-]*\)|(?:^|(?<=[\s(:]))\/[a-z][a-z0-9-]*(?:\/[a-z0-9-]+)*(?:\?[a-zA-Z0-9_~%=&.+-]+)?)/g;
 
 /** Page paths become in-app links; everything else stays plain text (no HTML injection). */
-function linkify(text: string, keyBase: string, onProfileLink: () => void) {
+function linkify(text: string, keyBase: string) {
   return text.split(PAGE_PATH).map((part, i) => {
     const labeled = part.match(/^\[([^\]\n]+)\]\((\/[a-z][a-zA-Z0-9_/?=&%#.+~-]*)\)$/);
     const path = labeled?.[2] ?? (/^\/[a-z]/.test(part) ? part : null);
@@ -26,7 +28,6 @@ function linkify(text: string, keyBase: string, onProfileLink: () => void) {
       <Link
         key={`${keyBase}-l${i}`}
         to={path}
-        onClick={path.startsWith("/lecturers?lecturer_id=") ? onProfileLink : undefined}
         className="font-medium text-[#3A5FC3] underline underline-offset-2"
       >
         {labeled?.[1] ?? part}
@@ -36,20 +37,20 @@ function linkify(text: string, keyBase: string, onProfileLink: () => void) {
 }
 
 /** **bold** → <strong>, page paths → links. */
-function inline(text: string, keyBase: string, onProfileLink: () => void) {
+function inline(text: string, keyBase: string) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
       <strong key={`${keyBase}-${i}`} className="font-semibold">
-        {linkify(part.slice(2, -2), `${keyBase}-${i}`, onProfileLink)}
+        {linkify(part.slice(2, -2), `${keyBase}-${i}`)}
       </strong>
     ) : (
-      <span key={`${keyBase}-${i}`}>{linkify(part, `${keyBase}-${i}`, onProfileLink)}</span>
+      <span key={`${keyBase}-${i}`}>{linkify(part, `${keyBase}-${i}`)}</span>
     ),
   );
 }
 
 /** Minimal, safe rendering of the reply: paragraphs, "- " bullets and "1. " steps. */
-function RichText({ text, onProfileLink }: { text: string; onProfileLink: () => void }) {
+function RichText({ text }: { text: string }) {
   const blocks: JSX.Element[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   const flush = () => {
@@ -59,12 +60,12 @@ function RichText({ text, onProfileLink }: { text: string; onProfileLink: () => 
     blocks.push(
       ordered ? (
         <ol key={key} className="ml-5 list-decimal space-y-0.5">
-          {items.map((it, i) => <li key={i}>{inline(it, `${key}-${i}`, onProfileLink)}</li>)}
+          {items.map((it, i) => <li key={i}>{inline(it, `${key}-${i}`)}</li>)}
         </ol>
       ) : (
         // "- " items are shown as plain lines (no bullet dots), one idea per line.
         <div key={key} className="space-y-0.5">
-          {items.map((it, i) => <p key={i}>{inline(it, `${key}-${i}`, onProfileLink)}</p>)}
+          {items.map((it, i) => <p key={i}>{inline(it, `${key}-${i}`)}</p>)}
         </div>
       ),
     );
@@ -85,7 +86,7 @@ function RichText({ text, onProfileLink }: { text: string; onProfileLink: () => 
       continue;
     }
     flush();
-    if (line) blocks.push(<p key={`p${blocks.length}`}>{inline(line, `p${blocks.length}`, onProfileLink)}</p>);
+    if (line) blocks.push(<p key={`p${blocks.length}`}>{inline(line, `p${blocks.length}`)}</p>);
   }
   flush();
   return <div className="space-y-1.5 break-words">{blocks}</div>;
@@ -93,7 +94,7 @@ function RichText({ text, onProfileLink }: { text: string; onProfileLink: () => 
 
 function loadHistory(storageKey: string): Bubble[] {
   try {
-    const raw = sessionStorage.getItem(storageKey);
+    const raw = localStorage.getItem(storageKey);
     return raw ? (JSON.parse(raw) as Bubble[]) : [];
   } catch {
     return [];
@@ -105,19 +106,80 @@ export default function ChatWidget() {
   // Account/role changes remount the session, including any in-flight reply.
   // An ADMIN's private profile results must never remain visible after logout.
   const storageKey = `${STORAGE_KEY}:${user ? `${user.id}:${user.role}` : "guest"}`;
-  return <ChatSession key={storageKey} storageKey={storageKey} />;
+  const role: ChatRole =
+    user?.role === "ADMIN" || user?.role === "REVIEWER" || user?.role === "LECTURER" ? user.role : "GUEST";
+  return <ChatSession key={storageKey} storageKey={storageKey} role={role} />;
 }
 
-function ChatSession({ storageKey }: { storageKey: string }) {
+type ChatRole = "GUEST" | "LECTURER" | "REVIEWER" | "ADMIN";
+
+function ChatSession({ storageKey, role }: { storageKey: string; role: ChatRole }) {
   const { t, locale } = useI18n();
   const c = t.chatbot;
   const lang: "vi" | "en" = locale === "en" ? "en" : "vi";
-  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const open = new URLSearchParams(location.search).get("chat") === "open";
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openChat = () => {
+    const params = new URLSearchParams(location.search);
+    params.set("chat", "open");
+    navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash },
+      { state: { ...location.state, chatbotOverlay: true } });
+  };
+  const closeChat = () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (location.state?.chatbotOverlay) navigate(-1);
+    else {
+      const params = new URLSearchParams(location.search);
+      params.delete("chat");
+      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+    }
+  };
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [bubbles, setBubbles] = useState<Bubble[]>(() => loadHistory(storageKey));
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !dialogRef.current) return;
+    const dialog = dialogRef.current;
+    const mobile = window.matchMedia("(max-width: 767px)");
+    let unlock: (() => void) | undefined;
+    const viewport = window.visualViewport;
+    const resize = () => {
+      dialog.style.setProperty("--chat-height", `${viewport?.height ?? window.innerHeight}px`);
+      dialog.style.setProperty("--chat-top", `${viewport?.offsetTop ?? 0}px`);
+    };
+    const updateMode = () => {
+      if (dialog.open) dialog.close();
+      unlock?.();
+      unlock = undefined;
+      dialog.setAttribute("aria-modal", String(mobile.matches));
+      if (mobile.matches) {
+        unlock = lockAppScroll();
+        resize();
+        dialog.showModal();
+      } else {
+        dialog.show();
+      }
+    };
+    resize();
+    updateMode();
+    mobile.addEventListener("change", updateMode);
+    viewport?.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", resize);
+    window.addEventListener("resize", resize);
+    return () => {
+      viewport?.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", resize);
+      window.removeEventListener("resize", resize);
+      mobile.removeEventListener("change", updateMode);
+      if (dialog.open) dialog.close();
+      unlock?.();
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open || enabled !== null) return;
@@ -128,7 +190,7 @@ function ChatSession({ storageKey }: { storageKey: string }) {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(bubbles.slice(-30)));
+      localStorage.setItem(storageKey, JSON.stringify(bubbles.slice(-60)));
     } catch {
       /* storage unavailable: history simply is not kept */
     }
@@ -155,7 +217,7 @@ function ChatSession({ storageKey }: { storageKey: string }) {
       // Only real exchanges go back to the model; error bubbles stay local.
       const history: ChatTurn[] = next
         .filter((b) => !b.error)
-        .slice(-10)
+        .slice(-20)
         .map(({ role, content }) => ({ role, content }));
       const res = await sendChatbotMessage(history, lang);
       setBubbles((prev) => [
@@ -179,7 +241,7 @@ function ChatSession({ storageKey }: { storageKey: string }) {
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={openChat}
           className="fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-[#3A5FC3] text-white shadow-lg transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/40 focus:ring-offset-2 cursor-pointer"
           aria-label={c.open}
           title={c.open}
@@ -188,41 +250,44 @@ function ChatSession({ storageKey }: { storageKey: string }) {
         </button>
       )}
 
-      {open && (
-        <section
-          role="dialog"
+      {open && createPortal(
+        <dialog
+          ref={dialogRef}
           aria-label={c.title}
-          className="fixed inset-x-3 bottom-3 z-50 flex h-[min(600px,calc(100dvh-1.5rem))] flex-col overflow-hidden rounded-[5px] border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[400px]"
+          className="chat-fullscreen flex flex-col overflow-hidden bg-white text-sm text-slate-800"
+          onCancel={(event) => { event.preventDefault(); closeChat(); }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") { event.preventDefault(); closeChat(); }
+          }}
         >
-          <header className="flex items-start gap-3 border-b border-slate-200 bg-[#3A5FC3] px-4 py-3 text-white">
+          <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-[#3A5FC3] px-4 py-3 text-white">
             <Bot className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.8} />
             <div className="min-w-0 flex-1">
               <p className="font-bold leading-tight">{c.title}</p>
             </div>
-            {bubbles.length > 0 && (
+            <div className="flex shrink-0 items-center text-sm font-semibold">
               <button
                 type="button"
                 onClick={() => setBubbles([])}
-                disabled={busy}
-                className="rounded p-1 hover:bg-white/15 disabled:opacity-50 cursor-pointer"
-                aria-label={c.clear}
-                title={c.clear}
+                disabled={busy || bubbles.length === 0}
+                className="rounded px-2 py-1.5 hover:bg-white/15 disabled:cursor-default disabled:opacity-50 cursor-pointer"
               >
-                <Trash2 className="h-4 w-4" />
+                {c.clear}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded p-1 hover:bg-white/15 cursor-pointer"
-              aria-label={c.close}
-              title={c.close}
-            >
-              <X className="h-4 w-4" />
-            </button>
+              <span className="px-0.5 text-white/60" aria-hidden="true">|</span>
+              <button
+                type="button"
+                onClick={closeChat}
+                autoFocus
+                className="rounded px-2 py-1.5 hover:bg-white/15 cursor-pointer"
+              >
+                {c.close}
+              </button>
+            </div>
           </header>
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-3 py-3 text-[14px]">
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50 px-3 py-3 text-sm">
+            <div className="mx-auto w-full max-w-4xl space-y-3 [overflow-wrap:anywhere]">
             <div className="max-w-[85%] rounded-[5px] border border-slate-200 bg-white px-3 py-2 text-slate-700">
               {c.greeting}
             </div>
@@ -235,7 +300,7 @@ function ChatSession({ storageKey }: { storageKey: string }) {
 
             {bubbles.length === 0 && enabled && (
               <div className="flex flex-wrap gap-2">
-                {c.examples.map((q) => (
+                {c.examples[role].map((q) => (
                   <button
                     key={q}
                     type="button"
@@ -267,13 +332,14 @@ function ChatSession({ storageKey }: { storageKey: string }) {
                   {b.error || b.outOfScope ? (
                     <p className="whitespace-pre-wrap break-words">{b.content}</p>
                   ) : (
-                    <RichText text={b.content} onProfileLink={() => setOpen(false)} />
+                    <RichText text={b.content} />
                   )}
                 </div>
               ),
             )}
 
             {busy && <div className="text-[13px] italic text-slate-500">{c.thinking}</div>}
+            </div>
           </div>
 
           <form
@@ -281,9 +347,9 @@ function ChatSession({ storageKey }: { storageKey: string }) {
               e.preventDefault();
               void send(input);
             }}
-            className="border-t border-slate-200 bg-white p-2"
+            className="shrink-0 border-t border-slate-200 bg-white p-3"
           >
-            <div className="flex items-end gap-2">
+            <div className="mx-auto flex w-full max-w-4xl items-end gap-2">
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -312,7 +378,7 @@ function ChatSession({ storageKey }: { storageKey: string }) {
               </button>
             </div>
           </form>
-        </section>
+        </dialog>, document.body
       )}
     </>
   );

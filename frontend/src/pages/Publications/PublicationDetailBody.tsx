@@ -1,3 +1,4 @@
+import { pickLang } from "../../utils/uiLocale";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -10,9 +11,9 @@ import { useI18n } from "../../i18n";
 import { AffiliationSummaryBar, AuthorAffiliationCell } from "./AuthorAffiliations";
 import { EvidenceBasisCell, LinkStatusBadge, ReviewDecisionCell } from "./LinkEvidence";
 
-const NULL_YEAR = "Chưa rõ";
-const NULL_CITATION = "Chưa có dữ liệu";
-const NULL_STRING = "Chưa cập nhật";
+const NULL_YEAR = (): string => pickLang("Chưa rõ", "Unknown");
+const NULL_CITATION = (): string => pickLang("Chưa có dữ liệu", "No data");
+const NULL_STRING = (): string => pickLang("Chưa cập nhật", "Not available");
 
 export interface PublicationDetailBodyProps {
   eid: string;
@@ -104,13 +105,13 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
 
   // ── Display helpers ──────────────────────────────────────────────────────
   const fmtField = (v: string | null | undefined): string =>
-    (v === null || v === undefined || v === "") ? NULL_STRING : v;
+    (v === null || v === undefined || v === "") ? NULL_STRING() : v;
 
   const fmtYear = (y: number | null | undefined): string =>
-    (y === null || y === undefined) ? NULL_YEAR : String(y);
+    (y === null || y === undefined) ? NULL_YEAR() : String(y);
 
   const fmtCitations = (c: number | null | undefined): string => {
-    if (c === null || c === undefined) return NULL_CITATION;
+    if (c === null || c === undefined) return NULL_CITATION();
     return String(c);
   };
 
@@ -210,7 +211,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
   const doiUrl = hasDoi ? `https://doi.org/${doi.trim()}` : undefined;
 
   return (
-    <div className="space-y-5">
+    <div className="publication-detail-body min-w-0 space-y-5">
       {/* ── Section A: Canonical Metadata ─────────────────────────────── */}
       <section className="rounded-[5px] border border-slate-200/80 bg-white p-5 shadow-xs">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -265,8 +266,8 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
             <AffiliationSummaryBar authors={authors} locale={locale} />
             {/* Phone: each author is one block (order, name, ID on a line, the unit below, full width).
                 From md up it is the usual table. */}
-            <table className="block w-full text-left text-sm md:table">
-              <thead className="hidden border-b border-slate-200/80 bg-slate-50/70 text-slate-600 md:table-header-group">
+            <table className="block w-full text-left text-sm xl:table">
+              <thead className="hidden border-b border-slate-200/80 bg-slate-50 text-slate-600 xl:table-header-group">
                 <tr>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 text-center font-medium text-slate-700 whitespace-nowrap">{colAuthorOrder}</th>
                   <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{colName}</th>
@@ -274,14 +275,14 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
                   <th className="px-2.5 py-3.5 font-medium text-slate-700">{colAffiliation}</th>
                 </tr>
               </thead>
-              <tbody className="block md:table-row-group">
+              <tbody className="block xl:table-row-group">
                 {authors.map((a) => (
                   <tr
                     key={`${a.scopus_id}-${a.author_order}`}
-                    className="flex flex-wrap items-baseline gap-x-3 border-b border-slate-100 px-2.5 py-3 transition-colors duration-300 hover:bg-slate-50/50 md:table-row md:border-b-0 md:p-0"
+                    className="flex flex-wrap items-baseline gap-x-3 border-b border-slate-100 px-2.5 py-3 transition-colors duration-300 hover:bg-slate-50/50 xl:table-row xl:border-b-0 xl:p-0"
                   >
-                    <td className="text-slate-500 md:table-cell md:border-b md:border-r md:border-slate-100 md:px-2.5 md:py-3.5 md:text-center md:align-top">{a.author_order}</td>
-                    <td className="font-medium text-slate-800 md:table-cell md:border-b md:border-r md:border-slate-100 md:px-2.5 md:py-3.5 md:align-top">
+                    <td className="text-slate-500 xl:table-cell xl:border-b xl:border-r xl:border-slate-100 xl:px-2.5 xl:py-3.5 xl:text-center xl:align-top">{a.author_order}</td>
+                    <td className="font-medium text-slate-800 xl:table-cell xl:border-b xl:border-r xl:border-slate-100 xl:px-2.5 xl:py-3.5 xl:align-top">
                       <Link
                         to={`/publications?scopus_id=${encodeURIComponent(a.scopus_id)}`}
                         onClick={onNavigateAway}
@@ -292,8 +293,8 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
                         {a.preferred_name}
                       </Link>
                     </td>
-                    <td className="font-mono text-sm font-medium text-slate-500 whitespace-nowrap md:table-cell md:border-b md:border-r md:border-slate-100 md:px-2.5 md:py-3.5 md:align-top">{a.scopus_id}</td>
-                    <td className="mt-2 w-full basis-full md:mt-0 md:table-cell md:w-auto md:basis-auto md:border-b md:border-slate-100 md:px-2.5 md:py-3.5 md:align-top">
+                    <td className="font-mono text-sm font-medium text-slate-500 whitespace-nowrap xl:table-cell xl:border-b xl:border-r xl:border-slate-100 xl:px-2.5 xl:py-3.5 xl:align-top">{a.scopus_id}</td>
+                    <td className="mt-2 w-full basis-full xl:mt-0 xl:table-cell xl:w-auto xl:basis-auto xl:border-b xl:border-slate-100 xl:px-2.5 xl:py-3.5 xl:align-top">
                       <AuthorAffiliationCell author={a} locale={locale} isAdmin={isAdmin} />
                     </td>
                   </tr>
@@ -316,7 +317,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/60 text-slate-500">
+              <thead className="border-b border-slate-100 bg-slate-50 text-slate-500">
                 <tr>
                   <th className="px-3 py-2.5 font-semibold whitespace-nowrap">{colAuthorOrder}</th>
                   <th className="px-3 py-2.5 font-semibold whitespace-nowrap">{locale === "vi" ? "Họ tên giảng viên" : "Lecturer Name"}</th>
@@ -370,7 +371,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/60 text-slate-500">
+                <thead className="border-b border-slate-100 bg-slate-50 text-slate-500">
                   <tr>
                     <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">{colFileName}</th>
                     <th className="px-3 py-2.5 text-center font-semibold whitespace-nowrap">{colRowNum}</th>
@@ -425,7 +426,7 @@ interface MetaItemProps {
 
 function MetaItem({ label, value, highlight, href }: MetaItemProps) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
       <span className="text-sm font-bold text-slate-800">{label}</span>
       {href ? (
         <a

@@ -11,6 +11,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
+import pytest
+
 from app.services.matching.craw_assisted_discovery import (
     discover_craw_assisted_candidates,
 )
@@ -186,6 +188,55 @@ def test_doi_match_but_wrong_author_position_is_not_attributed() -> None:
     assert result.discovered == ()
     assert len(result.unattributed) == 1
     assert result.unattributed[0].scopus_author_id == wrong_author
+
+
+@pytest.mark.parametrize("already_proposed", [False, True])
+def test_full_name_on_same_paper_blocks_partially_matching_coauthor(already_proposed) -> None:
+    lecturer = _lecturer("Nguyễn Tuấn Bình")
+    snapshot = _snapshot(lecturer.id)
+    publication = _publication("coauthor case", "10.1000/coauthor")
+    matching_author, wrong_author = uuid4(), uuid4()
+
+    result = _run(
+        existing_pairs=[(lecturer.id, matching_author)] if already_proposed else [],
+        known=[_known(lecturer.id, snapshot.id, "coauthor case", publication.doi)],
+        snapshots=[snapshot],
+        publications=[publication],
+        publication_authors=[
+            _publication_author(publication.id, matching_author, author_order=1),
+            _publication_author(publication.id, wrong_author, author_order=2),
+        ],
+        scopus_authors=[
+            _scopus_author(matching_author, "100", "Binh N.T."),
+            _scopus_author(wrong_author, "200", "Nguyen Linh Binh"),
+        ],
+        lecturers=[lecturer],
+        variants=[_variant(matching_author, "Binh, Nguyen Tuan")],
+    )
+
+    assert [item.scopus_author_id for item in result.discovered] == (
+        [] if already_proposed else [matching_author]
+    )
+    assert [item.scopus_author_id for item in result.unattributed] == [wrong_author]
+
+
+def test_abbreviated_name_still_works_without_a_full_name_on_the_paper() -> None:
+    lecturer = _lecturer("Đặng Minh An")
+    snapshot = _snapshot(lecturer.id)
+    publication = _publication("partial name case", "10.1000/partial-name")
+    author = uuid4()
+
+    result = _run(
+        existing_pairs=[],
+        known=[_known(lecturer.id, snapshot.id, "partial name case", publication.doi)],
+        snapshots=[snapshot],
+        publications=[publication],
+        publication_authors=[_publication_author(publication.id, author)],
+        scopus_authors=[_scopus_author(author, "100", "Dang, An M.")],
+        lecturers=[lecturer],
+    )
+
+    assert [item.scopus_author_id for item in result.discovered] == [author]
 
 
 def test_identical_name_is_attributed() -> None:

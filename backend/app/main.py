@@ -85,7 +85,10 @@ def create_app() -> FastAPI:
         str(Path(__file__).resolve().parents[2] / "frontend" / "dist"),
     )
     if Path(frontend_dist).is_dir():
-        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
+        # Router default, not Mount("/"): a mount at "/" fully matches every path, so a wrong
+        # method on an API route (GET on a POST-only route) got the static 404 instead of 405.
+        # The default only runs when no route matches the path at all.
+        app.router.default = StaticFiles(directory=frontend_dist, html=True)
 
     return app
 

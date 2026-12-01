@@ -25,14 +25,14 @@ const SOURCE: Record<string, { vi: string; en: string }> = {
 };
 
 const sourceText = (types: string[], locale: Locale) =>
-  types.map((t) => SOURCE[t]?.[locale] ?? (locale === "vi" ? "Loại chứng cứ khác" : "Other evidence type")).join(" · ");
+  types.map((t) => SOURCE[t]?.[locale] ?? (locale === "vi" ? "Loại chứng cứ khác" : "Other evidence type")).join(" - ");
 
 export function LinkStatusBadge({ locale }: { locale: Locale }) {
   return <Badge tone="success" className="!rounded-[5px]">{locale === "vi" ? "Liên kết định danh đã duyệt" : "Approved identity link"}</Badge>;
 }
 
 export function EvidenceBasisCell({ basis, locale }: { basis?: LinkEvidenceBasisRead | null; locale: Locale }) {
-  if (!basis) return <span className="text-slate-400">—</span>;
+  if (!basis) return <span className="text-slate-400">-</span>;
   const level = LEVEL[basis.level];
   const verifiedLabel = locale === "vi" ? "Định danh đã xác minh độc lập" : "Independently verified identity";
   return (
@@ -71,14 +71,14 @@ export function ReviewDecisionCell({
   locale: Locale;
   formatDate: (iso: string) => string;
 }) {
-  if (decision === undefined) return <span className="text-slate-400">—</span>;
+  if (decision === undefined) return <span className="text-slate-400">-</span>;
   if (decision === null) {
     return <span className="text-sm text-slate-500">{locale === "vi" ? "Không có bản ghi quyết định duyệt" : "No review decision on record"}</span>;
   }
   return (
     <div className="flex max-w-[240px] flex-col items-start gap-1">
       <span className="text-sm text-slate-700">
-        {locale === "vi" ? "Đã chấp nhận" : "Accepted"} · {formatDate(decision.decided_at)}
+        {locale === "vi" ? "Đã chấp nhận" : "Accepted"} - {formatDate(decision.decided_at)}
       </span>
       <span className="line-clamp-2 text-sm text-slate-500" title={decision.reason ?? undefined}>
         {decision.reason ?? (locale === "vi" ? "Không ghi lý do" : "No reason recorded")}

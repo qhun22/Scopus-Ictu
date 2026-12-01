@@ -178,7 +178,7 @@ export default function FeedbackReportsPage() {
       <section className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
         <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+            <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
               <tr>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.feedback.columnReporter}</th>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">{t.feedback.columnCategory}</th>
@@ -221,7 +221,7 @@ export default function FeedbackReportsPage() {
                       {categoryLabel(item.category)}
                     </td>
                     <td className="border-r border-b border-slate-100 px-2.5 py-3.5 align-middle text-slate-600 whitespace-nowrap">
-                      {item.publication_eid || "—"}
+                      {item.publication_eid || "-"}
                     </td>
                     <td className="max-w-xs border-r border-b border-slate-100 px-2.5 py-3.5 align-middle">
                       <p className="line-clamp-3 break-words text-slate-700">{item.message}</p>
@@ -247,7 +247,7 @@ export default function FeedbackReportsPage() {
                         <button
                           type="button"
                           onClick={() => setThreadFor(item)}
-                          className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                          className="inline-flex w-32 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
                         >
                           {t.common.viewDetails}
                         </button>
@@ -369,7 +369,7 @@ export default function FeedbackReportsPage() {
               </div>
             ) : (
               <p className="text-sm text-slate-400">
-                {threadFor.resolved_at ? formatDate(threadFor.resolved_at) : "—"}
+                {threadFor.resolved_at ? formatDate(threadFor.resolved_at) : "-"}
               </p>
             )
           }

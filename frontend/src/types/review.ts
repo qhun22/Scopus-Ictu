@@ -8,6 +8,11 @@ export type AmbiguityFilter = "ambiguous" | "unique";
 export interface ReviewLecturerSummary {
   id: string;
   full_name: string;
+  /** Shown under the name so lecturers who share a full name can be told apart. */
+  email?: string | null;
+  faculty?: string | null;
+  department?: string | null;
+  academic_degree?: string | null;
 }
 
 export interface ReviewAuthorSummary {
@@ -102,6 +107,8 @@ export interface ReviewPublicationEvidence {
   doi: string | null;
   eid: string | null;
   candidate_scopus_author_id: string | null;
+  lecturer_source?: { source_system: string; url: string | null } | null;
+  scopus_author_order?: number | null;
   source_refs: unknown[];
   evidence_fingerprint: string;
 }
@@ -233,22 +240,6 @@ export interface ReopenRejectedResponse {
   candidate_id: string;
   candidate_status: "PENDING";
   candidate_version: number;
-}
-
-export interface LecturerWithoutCandidateItem {
-  id: string;
-  full_name: string;
-  staff_code: string | null;
-  email: string | null;
-  orcid: string | null;
-  department: string | null;
-}
-
-export interface LecturersWithoutCandidatesResponse {
-  items: LecturerWithoutCandidateItem[];
-  total: number;
-  page: number;
-  page_size: number;
 }
 
 export interface ReviewGroupItem {

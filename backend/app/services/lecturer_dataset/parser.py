@@ -33,7 +33,11 @@ UUID_RE = re.compile(
 MAX_SOURCE_ID_LENGTH = 2048
 # Provenance keys carried verbatim from the source into the snapshot so that
 # an export can reproduce the original provenance (see exporter).
-PROVENANCE_PASSTHROUGH_KEYS: tuple[str, ...] = ("parser_version", "known_specialisation")
+PROVENANCE_PASSTHROUGH_KEYS: tuple[str, ...] = (
+    "parser_version", "known_specialisation",
+    # Why a profile is no longer in use (left the faculty directory, merged, retired).
+    "site_status", "removed_from_site_at", "removed_reason", "redirects_to",
+)
 
 ACADEMIC_DEGREE_VALUES: tuple[str, ...] = ("TS", "ThS", "KS", "CN", "PGS", "GS")
 

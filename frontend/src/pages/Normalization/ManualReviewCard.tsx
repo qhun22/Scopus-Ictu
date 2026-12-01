@@ -243,8 +243,8 @@ function OverrideForm({
         </select>
         <p className="mt-1 text-sm text-slate-500">
           {vi
-            ? "Chọn \"đã xác minh\" khi bạn chắc chắn đúng tên đơn vị (dù là ICTU hay nơi khác) — hệ thống tự nhận ra khi tên khớp ICTU và tô xanh. Chọn \"chưa xác minh\" khi đã ghi tạm nhưng chưa đủ chắc chắn, cần xem lại sau."
-            : "Pick \"verified\" once you're sure of the unit name (ICTU or otherwise) — the system highlights it green on its own when the name matches ICTU. Pick \"not verified\" when you've recorded something tentative that still needs a second look."}
+            ? "Chọn \"đã xác minh\" khi bạn chắc chắn đúng tên đơn vị (dù là ICTU hay nơi khác) - hệ thống tự nhận ra khi tên khớp ICTU và tô xanh. Chọn \"chưa xác minh\" khi đã ghi tạm nhưng chưa đủ chắc chắn, cần xem lại sau."
+            : "Pick \"verified\" once you're sure of the unit name (ICTU or otherwise) - the system highlights it green on its own when the name matches ICTU. Pick \"not verified\" when you've recorded something tentative that still needs a second look."}
         </p>
       </div>
       <div>
@@ -260,8 +260,8 @@ function OverrideForm({
         />
         <p className="mt-1 text-sm text-slate-500">
           {vi
-            ? "Ưu tiên link DOI (https://doi.org/...) — bền hơn link trang nhà xuất bản, vẫn mở được khi họ đổi web."
-            : "Prefer a DOI link (https://doi.org/...) — it outlives publisher page URLs."}
+            ? "Ưu tiên link DOI (https://doi.org/...) - bền hơn link trang nhà xuất bản, vẫn mở được khi họ đổi web."
+            : "Prefer a DOI link (https://doi.org/...) - it outlives publisher page URLs."}
         </p>
       </div>
       <div>
@@ -280,8 +280,8 @@ function OverrideForm({
         />
         <p className="mt-1 text-sm text-slate-500">
           {vi
-            ? "Nên chép nguyên văn dòng đơn vị trong bài vào đây — lỡ link hỏng vẫn còn căn cứ."
-            : "Copy the affiliation line from the paper here — it stays as evidence if the link breaks."}
+            ? "Nên chép nguyên văn dòng đơn vị trong bài vào đây - lỡ link hỏng vẫn còn căn cứ."
+            : "Copy the affiliation line from the paper here - it stays as evidence if the link breaks."}
         </p>
       </div>
       {error && (
@@ -291,7 +291,7 @@ function OverrideForm({
       )}
       <div className="flex flex-wrap gap-2 pt-1">
         <Button type="button" variant="primary" onClick={submit} disabled={saving} data-testid="override-submit-btn">
-          {saving ? (vi ? "Đang lưu…" : "Saving…") : submitLabel}
+          {saving ? (vi ? "Đang lưu..." : "Saving...") : submitLabel}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
           {vi ? "Hủy" : "Cancel"}
@@ -351,7 +351,7 @@ function OverrideRow({
           <div className="flex items-center gap-2">
             <span className="text-sm font-bold text-slate-800">{o.affiliation_text}</span>
             {isRevoked ? (
-              <span className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2 text-center text-sm font-bold leading-none text-slate-600 hover:bg-slate-50">
+              <span className="inline-flex h-badge w-32 shrink-0 items-center justify-center whitespace-nowrap rounded-[5px] border border-slate-300 bg-white px-2 text-center text-sm font-semibold leading-none text-slate-600 hover:bg-slate-50">
                 {vi ? "Đã thu hồi" : "Revoked"}
               </span>
             ) : null}
@@ -459,7 +459,7 @@ function OverrideRow({
               disabled={revokeSaving || !revokeReason.trim()}
               data-testid="revoke-confirm-btn"
             >
-              {revokeSaving ? (vi ? "Đang thu hồi…" : "Revoking…") : vi ? "Xác nhận thu hồi" : "Confirm revoke"}
+              {revokeSaving ? (vi ? "Đang thu hồi..." : "Revoking...") : vi ? "Xác nhận thu hồi" : "Confirm revoke"}
             </button>
             <Button
               type="button"
@@ -628,7 +628,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-slate-600 max-w-5xl">
           {vi
-            ? "Các vị trí tác giả chưa có đơn vị, có nguồn mâu thuẫn, hoặc chỉ mới đối chiếu (chưa xác minh). Một vị trí có thể có nhiều đơn vị đang hoạt động cùng lúc (ví dụ kiêm nhiệm). ADMIN có thể thêm/sửa/thu hồi từng đơn vị độc lập, kèm nguồn chứng cứ và lý do; hệ thống không tự nâng mức tin cậy lên \"Đã xác minh\" chỉ vì ADMIN xác nhận."
+            ? "Các vị trí tác giả chưa có đơn vị, có nguồn mâu thuẫn, hoặc chỉ mới đối chiếu (chưa xác minh). Một vị trí có thể có nhiều đơn vị đang hoạt động cùng lúc (ví dụ kiêm nhiệm). ADMIN có thể thêm/sửa/thu hồi từng đơn vị độc lập, kèm nguồn chứng cứ và lý do; khi ADMIN xác nhận sau rà soát thủ công (như quy trình bàn giao cho nhà trường), đơn vị được ghi là \"Đã xác minh\" và kèm nguồn, lý do."
             : "Author positions with no unit, conflicting sources, or only corroborated (not verified). A position may have several units active at once (e.g. a dual appointment). ADMIN may add/edit/revoke each unit independently, with evidence and a reason; the system never promotes confidence to \"Verified\" just because an ADMIN confirmed it."}
         </p>
       </div>
@@ -796,7 +796,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
       <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-slate-600">
+            <thead className="border-b border-slate-200/80 bg-slate-50 text-slate-600">
               <tr>
                 <th className="border-r border-slate-200/80 px-2.5 py-3.5 font-medium text-slate-700 whitespace-nowrap">
                   {vi ? "Tác giả Scopus" : "Scopus Author"}
@@ -895,7 +895,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
                             {activeOverrides.length} {vi ? "đơn vị" : "unit(s)"}
                           </span>
                         ) : (
-                          <span className="text-slate-300">—</span>
+                          <span className="text-slate-300">-</span>
                         )}
                       </td>
 
@@ -992,7 +992,7 @@ export default function ManualReviewCard({ locale }: { locale: Locale }) {
                     {vi ? "Chi tiết rà soát & Hiệu chỉnh đơn vị tác giả" : "Author Unit Review & Override"}
                   </h2>
                   <p className="text-sm text-slate-500 mt-0.5">
-                    {selectedItem.preferred_name} · {vi ? "Vị trí" : "Position"} {selectedItem.author_order} (Scopus ID: {selectedItem.scopus_id})
+                    {selectedItem.preferred_name} - {vi ? "Vị trí" : "Position"} {selectedItem.author_order} (Scopus ID: {selectedItem.scopus_id})
                   </p>
                 </div>
                 <button

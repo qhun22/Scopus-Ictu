@@ -17,7 +17,8 @@ export interface PublicationExportFilters {
 
 /**
  * List canonical publications with server-side filtering and pagination.
- * ADMIN, REVIEWER and LECTURER (read-only) are authorised by the backend.
+ * Public: the backend allows any caller, including a signed-out Guest
+ * (`GET /publications` takes an optional session, not a required role).
  */
 export async function getPublications(
   query: PublicationListQuery = {},

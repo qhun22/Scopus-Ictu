@@ -106,8 +106,8 @@ export default function PublicationsByYearChart({ data, locale, fontSize = 11, h
       {outlierCount > 0 && (
         <p className="mt-2 text-xs text-amber-700" style={fontSize !== 11 ? { fontSize } : undefined} data-testid="year-outliers-note">
           {locale === "vi"
-            ? `${outlierCount.toLocaleString("vi-VN")} công bố có năm không hợp lệ (${outliers.map((d) => d.year).join(", ")}; hợp lệ: ${MIN_VALID_YEAR}–${MAX_VALID_YEAR}) nên không được vẽ trên trục năm.`
-            : `${outlierCount.toLocaleString("en-US")} publications have an invalid year (${outliers.map((d) => d.year).join(", ")}; valid: ${MIN_VALID_YEAR}–${MAX_VALID_YEAR}) and are not plotted on the year axis.`}
+            ? `${outlierCount.toLocaleString("vi-VN")} công bố có năm không hợp lệ (${outliers.map((d) => d.year).join(", ")}; hợp lệ: ${MIN_VALID_YEAR}-${MAX_VALID_YEAR}) nên không được vẽ trên trục năm.`
+            : `${outlierCount.toLocaleString("en-US")} publications have an invalid year (${outliers.map((d) => d.year).join(", ")}; valid: ${MIN_VALID_YEAR}-${MAX_VALID_YEAR}) and are not plotted on the year axis.`}
         </p>
       )}
     </div>

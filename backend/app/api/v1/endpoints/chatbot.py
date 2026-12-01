@@ -14,7 +14,12 @@ from app.core.config import settings
 from app.core.database import get_session
 from app.core.exceptions import APIError
 from app.models.governance import User
-from app.services.chatbot.providers import ChatbotError, MockProvider, build_provider
+from app.services.chatbot.providers import (
+    ChatbotError,
+    MockProvider,
+    build_fallback_provider,
+    build_provider,
+)
 from app.services.chatbot.service import (
     answer,
     daily_budget,
@@ -90,6 +95,7 @@ async def chatbot_message(
                 ctx,
                 messages,
                 local_first=settings.chatbot_local_first,
+                fallback=build_fallback_provider(),
                 llm_allowed=lambda: daily_budget.take(settings.chatbot_daily_llm_limit),
             )
     except ChatbotError as exc:

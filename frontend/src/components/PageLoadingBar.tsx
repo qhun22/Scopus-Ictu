@@ -9,12 +9,10 @@ const TOP_BAR_COMPLETE_MS = 280;
 const TOP_BAR_HIDE_MS = 460;
 
 interface PageLoadingBarProps {
-  isSidebarCollapsed?: boolean;
   showOverlay?: boolean;
 }
 
 export default function PageLoadingBar({
-  isSidebarCollapsed = false,
   showOverlay = true,
 }: PageLoadingBarProps) {
   const location = useLocation();
@@ -83,8 +81,10 @@ export default function PageLoadingBar({
           aria-live="polite"
           aria-busy="true"
           data-testid="first-visit-loading"
-          className={`pointer-events-none fixed top-16 bottom-0 right-0 z-30 flex items-center justify-center bg-[#f4f6fb]/80 px-4 backdrop-blur-[1px] transition-all duration-200 ease-out ${isSidebarCollapsed ? "left-0 md:left-20" : "left-0 md:left-64"
-            }`}
+          // Tracks the sidebar's real width via the shared CSS var (AppLayout.tsx)
+          // instead of a hardcoded breakpoint class, so this overlay can never
+          // drift out of sync with the sidebar again if its width changes.
+          className="pointer-events-none fixed inset-x-0 top-16 bottom-0 z-30 flex items-center justify-center bg-[#f4f6fb]/80 px-4 backdrop-blur-[1px] transition-all duration-200 ease-out md:left-[var(--app-sidebar-w)]"
         >
           <div className="w-full max-w-sm text-center">
             <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-[#3A5FC3]" />

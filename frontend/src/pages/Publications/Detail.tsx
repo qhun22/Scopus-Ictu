@@ -26,12 +26,12 @@ export default function PublicationDetailPage() {
   if (!eid) return null;
 
   return (
-    <div className="app-page-container space-y-5">
+    <div className="publication-detail-page app-page-container min-w-0 space-y-5 pb-24 xl:pb-0">
       {/* ── Back navigation ────────────────────────────────────────────── */}
       <button
         type="button"
         onClick={handleBack}
-        className="inline-flex items-center gap-1.5 rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-[#3A5FC3] hover:text-[#3A5FC3] transition-colors cursor-pointer"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-[#3A5FC3] hover:text-[#3A5FC3] transition-colors cursor-pointer xl:min-h-0"
       >
         <span>{backLabel}</span>
       </button>

@@ -30,6 +30,7 @@ from app.schemas import review_api
 from app.services.candidate_fit import assess_fit, ictu_affiliation_paper_counts
 from app.services.candidate_evidence_read import (
     _history,
+    read_review_evidence,
     serialize_review_evidence,
     source_claim_read_preview,
 )
@@ -73,7 +74,7 @@ def detail_function(source=None):
     """
     path = Path(__file__).parents[2] / "app/api/v1/endpoints/reviews.py"
     tree = ast.parse(source if source is not None else path.read_text(encoding="utf-8"))
-    names = {"_serialize_uuid", "_source_ref_ids", "_detail_fit", "review_candidate_detail"}
+    names = {"_detail_fit", "review_candidate_detail"}
     functions = [copy.deepcopy(n) for n in tree.body
                  if isinstance(n, ast.FunctionDef) and n.name in names]
     for node in functions:
@@ -86,7 +87,7 @@ def detail_function(source=None):
                  "APIError": APIError, "ObservationNotFoundError": ObservationNotFoundError,
                  "current_reviewable_observation": current_reviewable_observation,
                  "accept_reason_policy": accept_reason_policy,
-                 "serialize_review_evidence": serialize_review_evidence,
+                 "read_review_evidence": read_review_evidence,
                  "assess_fit": assess_fit,
                  "ictu_affiliation_paper_counts": ictu_affiliation_paper_counts}
     exec(compile(ast.fix_missing_locations(module), str(path), "exec"), namespace)
@@ -232,6 +233,52 @@ def test_real_detail_handler_keeps_completed_name_and_d2_while_source_is_staged(
     assert body.review_policy.accept_reason_required
     assert "NAME_EVIDENCE_ONLY" in body.review_policy.accept_reason_triggers
     assert (root.status, root.version) == before
+
+
+@pytest.mark.parametrize("belongs_to_candidate", [True, False])
+def test_real_detail_handler_resolves_publication_provenance_for_the_pair(world, belongs_to_candidate):
+    guide(world)
+    write(world)
+    root, _, ev = completed_observation(world, "PUBLICATION")
+    db = world[0]
+    now = datetime.now(UTC)
+    source_url = "https://example.invalid/lecturers/synthetic-profile"
+    db.add_all([
+        lecturer_models.LecturerSourceSnapshot(
+            id=uid(900), lecturer_id=root.lecturer_id if belongs_to_candidate else uid(2),
+            source_system="ictu_dspace_archive", source_url="https://example.invalid/lecturers/",
+            snapshot_hash="a" * 64,
+            raw_payload={"canonical": {"profile_url": source_url}, "private_field": "must not be serialized"},
+            parser_version="test", validation_status="VALID", fetched_at=now, created_at=now,
+        ),
+        publication_models.Publication(
+            id=uid(901), eid="SYNTHETIC-EID", doi="10.0000/synthetic",
+            title="Synthetic paper", title_normalized="synthetic paper",
+            created_at=now, updated_at=now,
+        ),
+        publication_models.PublicationAuthor(
+            id=uid(902), publication_id=uid(901), author_order=3, created_at=now,
+            scopus_author_id=root.scopus_author_id if belongs_to_candidate else uid(102),
+        ),
+    ])
+    refs = [{"kind": "lecturer_source_snapshot", "id": str(uid(900))},
+            {"kind": "publication", "id": str(uid(901))}]
+    ev.source_refs = refs
+    db.commit()
+
+    body = detail_function()(root.id, None, db)
+    paper, = body.publication_evidence
+    assert paper.eid == "SYNTHETIC-EID"
+    assert paper.source_refs == refs
+    assert body.candidate_status == "PENDING"
+    if belongs_to_candidate:
+        assert paper.lecturer_source.source_system == "ictu_dspace_archive"
+        assert paper.lecturer_source.url == source_url
+        assert paper.scopus_author_order == 3
+        assert "private_field" not in body.model_dump_json()
+    else:
+        assert paper.lecturer_source is None
+        assert paper.scopus_author_order is None
 
 
 @pytest.mark.parametrize("changes", [

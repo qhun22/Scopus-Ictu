@@ -6,6 +6,8 @@
  * raw response shape.
  */
 
+import { pickLang } from "../utils/uiLocale";
+
 const API_BASE_URL: string = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 export const SESSION_AUTH_ERROR_CODES = [
@@ -106,8 +108,14 @@ function describeValidationDetail(body: unknown): string | undefined {
     .filter((name): name is string => Boolean(name));
   const unique = [...new Set(fields)];
   return unique.length > 0
-    ? `Dữ liệu chưa hợp lệ ở: ${unique.join(", ")}. Hãy kiểm tra lại các trường này.`
-    : "Dữ liệu gửi lên chưa hợp lệ. Hãy kiểm tra lại các trường đã nhập.";
+    ? pickLang(
+        `Dữ liệu chưa hợp lệ ở: ${unique.join(", ")}. Hãy kiểm tra lại các trường này.`,
+        `Invalid data in: ${unique.join(", ")}. Please check these fields.`,
+      )
+    : pickLang(
+        "Dữ liệu gửi lên chưa hợp lệ. Hãy kiểm tra lại các trường đã nhập.",
+        "The submitted data is invalid. Please check the fields you entered.",
+      );
 }
 
 async function createApiError(method: string, response: Response): Promise<ApiError> {

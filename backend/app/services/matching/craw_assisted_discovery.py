@@ -64,6 +64,10 @@ Once both checks pass, this is purely additive: it never touches
 never scores, never auto-approves, and is never used to downgrade or
 remove a candidate. Callers always run the name step first and pass its
 result in; this module only proposes pairs absent from that result.
+
+When a paper contains a full-name match for the lecturer, only those author
+positions can support discovery on that paper. Partial names remain useful
+on papers where no position matches the full name, including abbreviated names.
 """
 
 from __future__ import annotations
@@ -147,16 +151,18 @@ class _NameSurface:
 
     surname: str | None
     tokens: frozenset[str]
+    sorted_name_tokens: tuple[str, ...]
 
 
 def _parse_name_surface(value: str, strip_title: bool = False) -> _NameSurface:
     raw = strip_observed_title_prefix(value) if strip_title else value
-    tokens = tuple(
-        token
-        for token in normalize_name_n2(raw).replace(",", " ").replace("-", " ").split(" ")
-        if len(token) >= _MIN_TOKEN_LENGTH
+    name_tokens = normalize_name_n2(raw).replace(",", " ").replace("-", " ").split()
+    tokens = tuple(token for token in name_tokens if len(token) >= _MIN_TOKEN_LENGTH)
+    return _NameSurface(
+        surname=tokens[0] if tokens else None,
+        tokens=frozenset(tokens),
+        sorted_name_tokens=tuple(sorted(name_tokens)),
     )
-    return _NameSurface(surname=tokens[0] if tokens else None, tokens=frozenset(tokens))
 
 
 def _scopus_author_surfaces(
@@ -308,13 +314,26 @@ def discover_craw_assisted_candidates(
         lecturer_id = item.known_publication.lecturer_id
         lecturer = lecturer_by_id.get(lecturer_id)
         lecturer_surface = (
-            _parse_name_surface(lecturer.full_name, strip_title=True) if lecturer is not None else _NameSurface(None, frozenset())
+            _parse_name_surface(lecturer.full_name, strip_title=True)
+            if lecturer is not None
+            else _NameSurface(None, frozenset(), ())
         )
-
-        for author_row in sorted(
+        author_rows = sorted(
             author_rows_by_publication.get(item.publication.id, ()),
             key=lambda row: (row.author_order, str(row.id)),
-        ):
+        )
+        # Include positions already found by the name step when checking for a
+        # full match. A weak match on this paper cannot displace such a position.
+        full_name_matches = {
+            row.scopus_author_id
+            for row in author_rows
+            if lecturer_surface.sorted_name_tokens and any(
+                surface.sorted_name_tokens == lecturer_surface.sorted_name_tokens
+                for surface in _surfaces_for_author(row.scopus_author_id)
+            )
+        }
+
+        for author_row in author_rows:
             scopus_author_id = author_row.scopus_author_id
             pair = (lecturer_id, scopus_author_id)
             if pair in existing:
@@ -335,12 +354,10 @@ def discover_craw_assisted_candidates(
                 reconciliation=item.reconciliation,
             )
 
-            has_name_correspondence = _has_name_correspondence(
+            can_use_position = not full_name_matches or scopus_author_id in full_name_matches
+            if not can_use_position or not _has_name_correspondence(
                 lecturer_surface, _surfaces_for_author(scopus_author_id)
-            )
-            if not has_name_correspondence:
-                # Author position is real, but nothing ties THIS author
-                # position to THIS lecturer by name — never guess.
+            ):
                 unattributed.append(
                     UnattributedPublicationEvidence(
                         lecturer_id=lecturer_id,
