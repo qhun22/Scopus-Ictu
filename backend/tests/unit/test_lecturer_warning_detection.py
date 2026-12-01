@@ -72,7 +72,8 @@ def test_import_name_collision_uses_email_as_discriminator() -> None:
 
 def test_lecturer_stats_publish_warning_count() -> None:
     db = MagicMock()
-    db.scalar.side_effect = [5, 1, 0]
+    # total, linked active, linked locked, manually added, active profiles, missing e-mail
+    db.scalar.side_effect = [5, 1, 0, 0, 4, 2]
     db.execute.return_value.all.return_value = [
         (uuid.uuid4(), "ThS. Lê Anh Tú", "ths. lê anh tú"),
         (uuid.uuid4(), "ThS. Lê Anh Tú", "ths. lê anh tú"),
@@ -83,6 +84,7 @@ def test_lecturer_stats_publish_warning_count() -> None:
 
     assert stats.warning_count == 2
     assert stats.total_lecturers == 5
+    assert (stats.active_lecturers, stats.inactive_lecturers, stats.missing_email) == (4, 1, 2)
 
 
 def test_lecturer_stats_do_not_hide_duplicate_query_failures() -> None:

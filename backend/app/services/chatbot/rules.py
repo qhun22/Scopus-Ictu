@@ -281,7 +281,10 @@ def asks_feedback_status(text: str) -> bool:
     """Staff asking about feedback reports (how many, which, their status)."""
 
     q = " " + fold_text(text) + " "
-    return _has(q, ("bao loi", "phan hoi loi", "feedback", "bug report"))
+    # "em muốn báo lỗi" is a request to file a report (the guide answers it), not a status question.
+    return _has(q, ("bao loi", "phan hoi loi", "feedback", "bug report")) and _has(q, (
+        "bao nhieu", "co may", "dang cho", "chua xu ly", "da xu ly", "trang thai", "danh sach",
+        "nhung bao loi", "cac bao loi", "how many", "status", "pending"))
 
 
 def asks_review_help(text: str) -> bool:

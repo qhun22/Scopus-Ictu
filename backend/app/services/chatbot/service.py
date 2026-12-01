@@ -12,11 +12,12 @@ from collections import defaultdict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from threading import Lock
+from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
 from app.services.chatbot import rules
-from app.services.chatbot.knowledge import confident_match
+from app.services.chatbot.knowledge import confident_match, restriction_for
 from app.services.chatbot.providers import OUT_OF_SCOPE, ChatbotError, Provider
 from app.services.chatbot.tools import ToolContext, run_tool, specs_for
 from app.services.text_folding import fold_text
@@ -303,7 +304,17 @@ async def _answer_locally(
             tools_used=[chosen.tool],
             answered_by="rules",
         )
-    if chosen.tool == "search_guide" and not llm_first_for_guide and not rules.is_complex(question):
+    if chosen.tool == "search_guide" and llm_first_for_guide:
+        # Guide answers go to the LLM, except another role's feature: that answer is fixed
+        # ("chỉ quản trị viên làm được") and never needs, nor should send, the restricted guide.
+        if restriction_for(str(chosen.args.get("query", question)), role=ctx.role, locale="vi"):
+            content = await run_in_threadpool(run_tool, chosen.tool, chosen.args, ctx)
+            return ChatAnswer(
+                reply=rules.render("search_guide", content, chosen.args),
+                tools_used=["search_guide"], answered_by="rules",
+            )
+        return None
+    if chosen.tool == "search_guide" and not rules.is_complex(question):
         content = await run_in_threadpool(run_tool, chosen.tool, chosen.args, ctx)
         clear = confident_match(question, role=ctx.role, locale="vi")
         if content.get("restricted") or (content.get("sections") and clear):
@@ -447,9 +458,23 @@ def _clean_history(messages: list[dict]) -> list[dict]:
 _ADMIN_ERROR_CODE = re.compile(r"\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b")
 
 
+# A conceptual question ("… là gì", "làm sao …", "tại sao phải …") is answered from the guide;
+# it only becomes a diagnosis when it also points at the live state of the system.
+_CONCEPTUAL = ("la gi", "lam sao", "lam the nao", "cach ", "tai sao phai", "vi sao phai",
+               "theo thu tu", "what is", "how do", "how to")
+_LIVE_STATE = ("bi ", "dang ", "khong duoc", "sao lai", "sao khong", "sao no", "gan nhat",
+               "gan day", "hien tai", "hien nay", "cua toi", "bao nhieu", "con luu", "lan nay",
+               "stuck", "failed", "error")
+
+
 def _is_admin_diagnostic(question: str) -> bool:
     text = fold_text(question)
-    return bool(_ADMIN_ERROR_CODE.search(question)) or any(
+    if _ADMIN_ERROR_CODE.search(question) or any(ch.isdigit() for ch in text) or "@" in text:
+        return True
+    padded = f" {text} "
+    if any(c in padded for c in _CONCEPTUAL) and not any(s in padded for s in _LIVE_STATE):
+        return False
+    return any(
         phrase in text for phrase in (
             "vi sao", "tai sao", "sao lai", "sao khong", "sao no", "kiem tra", "check",
             "bi loi", "ma loi", "bi chan", "bi treo", "thieu don vi", "du lieu nguon", "kho ictu",
@@ -495,7 +520,14 @@ async def answer(
     # lead to the same certain answer ("còn năm 2025 thì sao" → the 2025 list either way).
     follow_up = rules.is_follow_up(question, history)
     chosen = rules.route(question, history, allowed)
-    if ctx.role == "ADMIN" and (
+    # "ORCID của a@b là gì" names a profile by e-mail: a plain lookup the rules answer from
+    # live data, not a "why is it wrong" diagnosis (unless it also asks about a live problem).
+    plain_lookup = bool(
+        chosen and chosen.tool == "search_catalog" and chosen.args.get("lookup")
+        and not _ADMIN_ERROR_CODE.search(question)
+        and not any(s in f" {fold_text(question)} " for s in _LIVE_STATE)
+    )
+    if ctx.role == "ADMIN" and not plain_lookup and (
         _is_admin_diagnostic(question) or (follow_up and _is_admin_diagnostic(history[-1]))
     ):
         local_first = False
@@ -530,6 +562,9 @@ async def answer(
 
     # Only real LLM answers are cached (the rule-based mock is free and must stay live).
     use_cache = llm_allowed is not None and len(turns) == 1
+    # Not for ADMIN (decision 01/12/2026): admin answers read live data that ADMIN itself
+    # changes (profiles, links), so a stored answer could be stale. ADMIN still uses the LLM;
+    # only this application-level answer store is skipped (the provider's prompt cache stays).
     cache_key = (ctx.role, lang, fold_text(question)) if use_cache and ctx.role != "ADMIN" else None
     if cache_key is not None:
         cached = answer_cache.get(cache_key)
@@ -561,6 +596,22 @@ async def answer(
         return result
     # Every LLM is down: answer from the local rules instead of failing.
     return await answer_with_rules(ctx, messages)
+
+
+def _for_llm(content: Any, role: str | None) -> Any:
+    """Tool output as sent to the external LLM: e-mail addresses stay with ADMIN.
+
+    Reviewers and lecturers still get e-mails in answers the rules build locally from the
+    same data (a profile lookup), never through a third-party model.
+    """
+
+    if role == "ADMIN":
+        return content
+    if isinstance(content, dict):
+        return {k: _for_llm(v, role) for k, v in content.items() if k != "email"}
+    if isinstance(content, list):
+        return [_for_llm(v, role) for v in content]
+    return content
 
 
 async def _run_llm(
@@ -611,14 +662,14 @@ async def _run_llm(
             used.append(name)
             if name == "search_guide":
                 sections += [s["title"] for s in content.get("sections", []) if "title" in s]
-            results.append({"id": call["id"], "name": name, "content": content})
+            results.append({"id": call["id"], "name": name, "content": _for_llm(content, ctx.role)})
         turns.append({"role": "tool", "results": results})
 
     # Tool budget used up: ask once more WITHOUT tools so the model answers from the
     # results it already has (the last turn holds them) instead of failing the question.
     final = await provider.complete(
-        system + "\n\nĐã hết lượt tra cứu: trả lời ngay bằng dữ liệu đã có, không gọi thêm công cụ; "
-        "nếu còn thiếu thông tin thì nói rõ phần nào chưa tra được.",
+        system + "\n\nĐã hết lượt tra cứu: trả lời ngay bằng dữ liệu đã có, "
+        "không gọi thêm công cụ; nếu còn thiếu thông tin thì nói rõ phần nào chưa tra được.",
         turns, tools,
     )
     usage["llm_calls"] += 1

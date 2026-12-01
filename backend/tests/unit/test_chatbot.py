@@ -506,7 +506,7 @@ def test_missing_lecturer_email_is_explicit_and_never_fabricated():
     assert "[Tại đây](/lecturers?lecturer_id=" in reply
 
 
-@pytest.mark.parametrize("role", [None, "LECTURER", "REVIEWER"])
+@pytest.mark.parametrize("role", [None, "LECTURER"])
 def test_non_admin_catalog_never_exposes_private_profile_details(monkeypatch, role):
     from types import SimpleNamespace
 
@@ -546,9 +546,93 @@ def test_admin_catalog_projects_real_profile_identifiers_and_count(monkeypatch):
     content = tools.run_tool("search_catalog", {"q": "Nguyễn Văn Mẫu"},
                              ToolContext(db=db, user=_User("ADMIN"), locale="vi"))
     assert content["lecturers_total"] == 2
-    assert content["lecturers"] == [profile]
-    # Direct use of the private helper also fails closed for every other role.
-    assert tools._admin_lecturers(_ctx("REVIEWER"), "Nguyễn Văn Mẫu", 5) == {}
+    # xung_ho: how the reply addresses the lecturer (from gender; unknown → "thầy/cô").
+    assert content["lecturers"] == [{**profile, "xung_ho": "thầy/cô"}]
+    # Direct use of the staff helper also fails closed for guests and lecturers.
+    assert tools._admin_lecturers(_ctx("LECTURER"), "Nguyễn Văn Mẫu", 5) == {}
+    assert tools._admin_lecturers(_ctx(None), "Nguyễn Văn Mẫu", 5) == {}
+
+
+def test_reviewer_catalog_shows_only_the_emails_the_review_pages_show(monkeypatch):
+    """Policy 01/12/2026: a reviewer may see a lecturer's institutional e-mail (the review
+    pages already show it to tell namesakes apart), never more than those pages."""
+    import uuid
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    def row(email, active=True):
+        return SimpleNamespace(
+            id=uuid.uuid4(), full_name="Nguyễn Văn Mẫu", email=email, orcid=None,
+            is_active=active, staff_code="DEMO-1", department=None, faculty=None, gender=None,
+        )
+
+    rows = [
+        row("mau1@ictu.edu.vn"),                  # active, institutional: shown
+        row("mau2@example.invalid"),              # not the institutional domain: hidden
+        row("mau3@ictu.edu.vn", active=False),    # profile no longer in use: hidden
+        row("someone@notictu.edu.vn"),            # look-alike domain: hidden
+    ]
+    db = MagicMock()
+    db.scalar.return_value = len(rows)
+    db.scalars.return_value.all.return_value = rows
+    monkeypatch.setattr(tools.settings, "google_allowed_email_domain", "ictu.edu.vn")
+    monkeypatch.setattr(tools, "merged_into_by_lecturer", lambda *a: {rows[2].id: {
+        "id": rows[0].id, "name": "Nguyễn Văn Mẫu", "email": "mau1@ictu.edu.vn",
+    }})
+    monkeypatch.setattr(tools, "global_search", lambda *a, **kw: SimpleNamespace(
+        publications=[], scopus_authors=[], lecturers=[],
+    ))
+    content = tools.run_tool(
+        "search_catalog", {"q": "Nguyễn Văn Mẫu", "include_publications": True},
+        ToolContext(db=db, user=_User("REVIEWER"), locale="vi"),
+    )
+    assert content["lecturers_total"] == 4
+    profiles = content["lecturers"]
+    assert [p.get("email") for p in profiles] == ["mau1@ictu.edu.vn", None, None, None]
+    for profile in profiles:
+        assert not {"id", "detail_path", "staff_code", "approved_publications"} & profile.keys()
+    assert "email" not in profiles[2]["merged_into"]
+    assert "detail_path" not in profiles[2]["merged_into"]
+    from app.services.chatbot import rules
+
+    reply = rules.render("search_catalog", content, {"lookup": True})
+    assert "/lecturers" not in reply
+    assert "mau2@example.invalid" not in reply and "mau3@ictu.edu.vn" not in reply
+
+
+@pytest.mark.parametrize(("role", "sees_email"), [
+    ("ADMIN", True), ("REVIEWER", False), ("LECTURER", False), (None, False),
+])
+def test_tool_output_sent_to_the_llm_carries_no_email_except_for_admin(
+    monkeypatch, role, sees_email,
+):
+    sent = []
+
+    class _ToolThenText:
+        label = "llm"
+
+        def __init__(self):
+            self.calls = 0
+
+        async def complete(self, system, turns, tools_):
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderTurn(tool_calls=[{"id": "1", "name": "search_guide", "args": {}}])
+            sent.extend(r["content"] for t in turns if t["role"] == "tool" for r in t["results"])
+            return ProviderTurn(text="Trả lời từ LLM.")
+
+    monkeypatch.setattr(service, "run_tool", lambda *a: {
+        "lecturers": [{"full_name": "Nguyễn Văn Mẫu", "email": "mau1@ictu.edu.vn",
+                       "merged_into": {"email": "mau9@ictu.edu.vn"}}],
+        "email": "self@ictu.edu.vn",
+    })
+    service.answer_cache._items.clear()
+    asyncio.run(service.answer(
+        _ToolThenText(), _ctx(role), [{"role": "user", "content": "so sánh hai trang này"}],
+        local_first=False, llm_allowed=lambda: True,
+    ))
+    assert sent, "the tool result must reach the model"
+    assert ("@ictu.edu.vn" in repr(sent)) is sees_email
 
 
 def test_typo_in_lecturer_word_still_counts_lecturers(monkeypatch):
@@ -611,20 +695,34 @@ def _ask_llm(llm, role, question, allowed=lambda: True):
     ))
 
 
-@pytest.mark.parametrize(
-    "question",
-    [
-        "làm thế nào để nhập tệp CSV Scopus",
-        "tại sao phải nhập json data giảng viên trước?",
-        "làm sao gộp hai hồ sơ giảng viên trùng",
-        "nhật ký hệ thống là gì",
-        "thời tiết hôm nay",
-    ],
-)
-def test_clear_questions_never_call_the_llm(question):
+_GUIDE_QUESTIONS = [
+    "làm thế nào để nhập tệp CSV Scopus",
+    "tại sao phải nhập json data giảng viên trước?",
+    "làm sao gộp hai hồ sơ giảng viên trùng",
+    "nhật ký hệ thống là gì",
+]
+
+
+def test_off_topic_question_never_calls_the_llm():
+    llm = _OneShotLLM()
+    result = _ask_llm(llm, "ADMIN", "thời tiết hôm nay")
+    assert llm.calls == 0 and result.answered_by == "rules"
+
+
+# Since 25/11/2026 guide/explanation questions go to the LLM first when it is available
+# ("chia 2 luồng", llm_first_for_guide=True); the rules answer them only without the LLM.
+@pytest.mark.parametrize("question", _GUIDE_QUESTIONS)
+def test_guide_questions_go_to_the_llm_when_available(question):
     llm = _OneShotLLM()
     result = _ask_llm(llm, "ADMIN", question)
-    assert llm.calls == 0 and result.answered_by == "rules"
+    assert llm.calls == 1 and result.answered_by == "llm"
+
+
+@pytest.mark.parametrize("question", _GUIDE_QUESTIONS)
+def test_guide_questions_are_answered_by_rules_without_the_llm(question):
+    llm = _OneShotLLM()
+    result = _ask_llm(llm, "ADMIN", question, lambda: False)
+    assert llm.calls == 0 and result.answered_by == "rules" and not result.out_of_scope
 
 
 def test_restricted_question_answered_locally_for_lecturer():
@@ -649,10 +747,13 @@ def test_same_question_is_served_from_cache_without_new_calls():
     service.answer_cache._items.clear()
     llm = _OneShotLLM()
     q = "so sánh trang Dữ liệu tác giả và trang Đơn vị tác giả"
-    first = _ask_llm(llm, "ADMIN", q)
-    second = _ask_llm(llm, "ADMIN", q)
+    first = _ask_llm(llm, "REVIEWER", q)
+    second = _ask_llm(llm, "REVIEWER", q)
     assert llm.calls == 1 and first.answered_by == "llm" and second.answered_by == "cache"
-    assert _ask_llm(llm, "REVIEWER", q).answered_by == "llm"  # cache is per role
+    assert _ask_llm(llm, "LECTURER", q).answered_by == "llm"  # cache is per role
+    # ADMIN answers read live data and are never cached.
+    assert _ask_llm(llm, "ADMIN", q).answered_by == "llm"
+    assert _ask_llm(llm, "ADMIN", q).answered_by == "llm"
 
 
 def test_budget_is_not_spent_on_local_answers():
@@ -663,8 +764,10 @@ def test_budget_is_not_spent_on_local_answers():
         spent.append(1)
         return True
 
-    _ask_llm(llm, "ADMIN", "làm sao gộp hai hồ sơ giảng viên trùng", allowed)
-    assert spent == []
+    # Answered locally (off-topic refusal, another role's feature): no LLM budget is used.
+    _ask_llm(llm, "ADMIN", "thời tiết hôm nay", allowed)
+    _ask_llm(llm, "LECTURER", "làm thế nào để nhập tệp CSV Scopus", allowed)
+    assert spent == [] and llm.calls == 0
 
 
 def test_budget_exhausted_falls_back_to_rules_without_calling():
@@ -676,7 +779,8 @@ def test_budget_exhausted_falls_back_to_rules_without_calling():
 
 def test_local_guide_answer_is_complete_not_truncated():
     llm = _OneShotLLM()
-    reply = _ask_llm(llm, "ADMIN", "vì sao phải làm theo thứ tự").reply
+    # Rule answer (the LLM is unavailable): it must still be complete.
+    reply = _ask_llm(llm, "ADMIN", "vì sao phải làm theo thứ tự", lambda: False).reply
     for step in ("giảng viên", "CSV Scopus", "chuẩn hóa", "đơn vị", "đề xuất", "duyệt"):
         assert step in reply
 
@@ -684,7 +788,7 @@ def test_local_guide_answer_is_complete_not_truncated():
 
 def test_local_how_to_answer_does_not_drag_in_the_next_how_to():
     llm = _OneShotLLM()
-    reply = _ask_llm(llm, "ADMIN", "làm sao gộp hai hồ sơ giảng viên trùng").reply
+    reply = _ask_llm(llm, "ADMIN", "làm sao gộp hai hồ sơ giảng viên trùng", lambda: False).reply
     assert "Cách gộp hai hồ sơ" in reply and "Cách gán ID Scopus" not in reply
 
 

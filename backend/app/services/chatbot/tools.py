@@ -12,6 +12,7 @@ from uuid import UUID
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.governance import User
 from app.models.master_lecturer import Lecturer
 from app.services.chatbot import admin_tools
@@ -294,7 +295,7 @@ def _review_candidates(ctx: ToolContext, query: str, status: str) -> dict[str, A
             **({"candidate_id": str(it.candidate_id)} if ctx.role == "ADMIN" else {}),
             "lecturer": {
                 "full_name": it.lecturer.full_name, "email": it.lecturer.email,
-                "xung_ho": xung_ho(lec.gender if lec else None),
+                "xung_ho": xung_ho(getattr(lec, "gender", None) if lec else None),
                 "academic_degree": it.lecturer.academic_degree,
                 "orcid": lec.orcid if lec else None,
                 "specialization": lec.specialization if lec else None,
@@ -505,7 +506,7 @@ def _profile_rows(ctx: ToolContext, rows: list[Lecturer]) -> list[dict[str, Any]
         profile = {
             "full_name": row.full_name, "email": row.email, "orcid": row.orcid,
             "staff_code": row.staff_code, "department": row.department, "faculty": row.faculty,
-            "xung_ho": xung_ho(row.gender),
+            "xung_ho": xung_ho(getattr(row, "gender", None)),
             "profile_in_use": row.is_active,
             "detail_path": f"/lecturers?lecturer_id={row.id}",
         }
@@ -517,6 +518,20 @@ def _profile_rows(ctx: ToolContext, rows: list[Lecturer]) -> list[dict[str, Any]
             }
         profiles.append(profile)
     return profiles
+
+
+def _reviewer_may_see_email(row: Lecturer) -> bool:
+    """A reviewer gets a lecturer's e-mail only where the review pages already show it.
+
+    /reviews/lecturers-without-candidates lists active profiles (with e-mail) and the queue
+    shows the lecturers of each candidate; an inactive profile's e-mail is not part of that.
+    The stored e-mail is not typed (work or personal), so only the institutional domain
+    counts as a work address; any other address stays with ADMIN.
+    """
+
+    domain = settings.google_allowed_email_domain.strip().lower().lstrip("@")
+    email = (row.email or "").strip().lower()
+    return bool(row.is_active and domain and email.endswith(f"@{domain}"))
 
 
 def _admin_lecturers(
@@ -551,11 +566,14 @@ def _admin_lecturers(
     ).all()
     profiles = _profile_rows(ctx, rows)
     if ctx.role != "ADMIN":
-        for profile in profiles:
+        for row, profile in zip(rows, profiles, strict=True):
             profile.pop("detail_path", None)
             profile.pop("staff_code", None)
+            if not _reviewer_may_see_email(row):
+                profile.pop("email", None)
             if profile.get("merged_into"):
                 profile["merged_into"].pop("detail_path", None)
+                profile["merged_into"].pop("email", None)
         include_publications = False
     elif diagnostics:
         for row, profile in zip(rows, profiles, strict=True):

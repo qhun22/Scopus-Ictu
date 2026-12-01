@@ -185,6 +185,13 @@ def correct_typos(text: str) -> str:
     return " ".join(tokens)
 
 
+def _names_the_page(section: dict, folded_query: str) -> bool:
+    """True when the page's own name ("Hồ sơ cá nhân" → "ho so") appears in the question."""
+    words = fold_text(re.sub(r"\(.*?\)", " ", section.get("title", ""))).split()
+    words = [w for w in words if w not in ("trang", "page")]
+    return any(f" {a} {b} " in f" {folded_query} " for a, b in zip(words, words[1:], strict=False))
+
+
 def _rank(query: str, locale: str, *, include_admin: bool = False) -> list[tuple[float, dict, str]]:
     """Every section's best-passage score for ``query`` (no role filter), highest first."""
 
@@ -228,6 +235,7 @@ def _rank(query: str, locale: str, *, include_admin: bool = False) -> list[tuple
     where = any(k in folded_query for k in ("o dau", "vao dau", "cho nao", "where"))
     # "Công bố của tôi có chức năng gì": what a page is for is told by the page itself.
     page_purpose = any(k in folded_query for k in ("chuc nang", "tac dung", "de lam gi"))
+    wants_to = any(k in f" {folded_query}" for k in (" muon ", " can ", " want ", " need "))
     best: dict[str, tuple[float, dict, str]] = {}
     for section, passage, counts, length in rows:
         score = 0.0
@@ -246,6 +254,11 @@ def _rank(query: str, locale: str, *, include_admin: bool = False) -> list[tuple
         # duyệt / xuất … được không" by what they may NOT do (otherwise both got "Có nhé!").
         if can_i and section["id"] == ("faq-guest" if asks_view else "faq-guest-limits"):
             score *= 2.5
+        elif not can_i and section["id"] == "faq-guest-limits":
+            # It lists every action a guest cannot do ("không báo lỗi, không duyệt…"), so it
+            # matches almost any action word. Outside a question about guests it must not
+            # outrank the page that actually does the action ("em muốn báo lỗi" → Báo lỗi).
+            score *= 0.3
         if why and (
             section["id"].startswith("faq-why")
             or fold_text(section["title"]).startswith(("vi sao", "tai sao"))
@@ -261,6 +274,11 @@ def _rank(query: str, locale: str, *, include_admin: bool = False) -> list[tuple
             score *= 1.4  # "where do I ..." is answered by the page that does it
         if page_purpose and section["id"].startswith("page-"):
             score *= 1.2
+        names_page = section["id"].startswith("page-") and _names_the_page(section, folded_query)
+        if wants_to and names_page:
+            # "tôi muốn sửa hồ sơ" / "muốn gửi báo lỗi": a request that names a page's own
+            # subject goes to that page, not to the roles overview or a page that mentions it.
+            score *= 1.3
         if score > best.get(section["id"], (0.0,))[0]:
             best[section["id"]] = (score, section, passage)
     return sorted(best.values(), key=lambda x: x[0], reverse=True)
