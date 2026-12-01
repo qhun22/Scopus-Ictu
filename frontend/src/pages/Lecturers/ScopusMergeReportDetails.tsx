@@ -1,10 +1,13 @@
 import type { ScopusMergeListItem } from "../../api/lecturers";
 import { useI18n } from "../../i18n";
+import { Link } from "react-router-dom";
+import { reviewLinkClass } from "./ScopusIdentityReviewLinks";
 
 /** Render backend decisions; eligibility and warning rules live in the service. */
 export default function ScopusMergeReportDetails({ report }: { report: ScopusMergeListItem }) {
   const { t } = useI18n();
   const copy = t.scopusMergeReport;
+  const c = t.scopusReconciliation;
   return (
     <div className="space-y-2 text-xs">
       <div className="space-y-1">
@@ -34,6 +37,21 @@ export default function ScopusMergeReportDetails({ report }: { report: ScopusMer
       {report.pending_scopus_ids.length > 0 && (
         <p className="text-amber-700">{copy.pendingIds}: {report.pending_scopus_ids.join(", ")}</p>
       )}
+      {(report.conflicting_scopus_ids ?? []).length > 0 && <div className="space-y-1 text-rose-700">
+        <p>{copy.conflictingIds}: {report.conflicting_scopus_ids.join(", ")}</p>
+        {report.conflicting_scopus_ids.map((id) => <Link key={id} className={reviewLinkClass}
+          target="_blank" rel="noopener noreferrer" to={`/reviews?q=${encodeURIComponent(id)}`}>
+          {c.queue}: {id}
+        </Link>)}
+      </div>}
+      {report.warning_codes.length > 0 && <div className="space-y-1 text-slate-600">
+        <p className="font-semibold">{c.next}</p>
+        <ul>{report.warning_codes.map((code) => c.steps[code] && <li key={code}>{c.steps[code]}</li>)}</ul>
+      </div>}
+      <div className="flex flex-wrap gap-3">
+        <Link className={reviewLinkClass} target="_blank" rel="noopener noreferrer" to={`/lecturers?lecturer_id=${encodeURIComponent(report.lecturer_id)}`}>{c.profile}</Link>
+        <Link className={reviewLinkClass} target="_blank" rel="noopener noreferrer" to={`/reviews?q=${encodeURIComponent(report.email || report.full_name)}`}>{c.queue}</Link>
+      </div>
     </div>
   );
 }

@@ -19,6 +19,10 @@ export default function ScopusMergeListModal({ locale, onClose }: { locale: stri
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"csv" | "txt" | null>(null);
   const [tab, setTab] = useState<"list" | "compare">("list");
+  const showSystem = () => {
+    setTab("list"); setData(null); setError(null);
+    getScopusMergeList().then(setData).catch((err) => setError(getApiErrorMessage(err, copy.loadError)));
+  };
 
   useEffect(() => {
     getScopusMergeList()
@@ -79,7 +83,7 @@ export default function ScopusMergeListModal({ locale, onClose }: { locale: stri
 
           <div className="flex gap-1 border-b border-slate-200 px-5 shrink-0">
             {(["list", "compare"] as const).map((k) => (
-              <button key={k} type="button" onClick={() => setTab(k)}
+              <button key={k} type="button" onClick={() => k === "list" ? showSystem() : setTab(k)}
                 className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold cursor-pointer ${tab === k ? "border-[#3A5FC3] text-[#3A5FC3]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
                 {k === "list" ? copy.systemTab : copy.compareTab}
               </button>
@@ -87,7 +91,7 @@ export default function ScopusMergeListModal({ locale, onClose }: { locale: stri
           </div>
 
           <div className="min-h-0 flex-1 overflow-auto p-5 text-sm">
-            {tab === "compare" && <ScopusMergeCompare locale={locale} />}
+            {tab === "compare" && <ScopusMergeCompare locale={locale} onShowSystem={showSystem} />}
             {tab === "list" && error && <p className="text-rose-600">{error}</p>}
             {tab === "list" && !data && !error && <p className="text-slate-500">{copy.loading}</p>}
             {tab === "list" && data && (
