@@ -236,6 +236,7 @@ export interface ScopusMergeListItem {
   publication_count_sum: number;
   distinct_publication_count: number;
   pending_scopus_ids: string[];
+  conflicting_scopus_ids: string[];
   line: string;
   note: string;
 }
@@ -268,6 +269,9 @@ export interface MergeIdView {
   in_data: boolean;
   approved_for: string[];
   pending_for: string[];
+  approved_profiles: { lecturer_id: string; full_name: string; is_active: boolean }[];
+  review_candidates: { candidate_id: string; lecturer_id: string; full_name: string; is_active: boolean; status: string }[];
+  has_identity_conflict: boolean;
 }
 
 export interface MergeComparePerson {
@@ -279,12 +283,19 @@ export interface MergeComparePerson {
   matched_ids: MergeIdView[];
   new_ids: MergeIdView[];
   unlinked_ids: MergeIdView[];
+  pending_ids: MergeIdView[];
   merge_report: ScopusMergeListItem | null;
   review_note: string;
   line: string;
 }
 
 export interface MergeCompareResult {
+  scope_counts: {
+    reference_people: number; system_only: number; compared_people: number;
+    inactive_reference: number; unresolved_reference: number;
+    active_merge_groups: number; ready_groups: number; needs_review_groups: number;
+  };
+  id_context: MergeIdView[];
   people: MergeComparePerson[];
   scopus_ids: (MergeIdView & { name: string; verdict: string })[];
   /** Internal review groups not mentioned in the pasted list. */

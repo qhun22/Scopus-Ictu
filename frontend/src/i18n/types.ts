@@ -1,12 +1,22 @@
 export type Locale = "vi" | "en";
 
 export interface TranslationSchema {
+  scopusReconciliation: {
+    instructions: string; placeholder: string; chooseFile: string; compare: string; comparing: string;
+    compareError: string; fileError: string; copyError: string; downloadInternal: string;
+    scope: string; systemScope: string; scopeHint: string; refreshHint: string; showSubmission: string;
+    reference: string; result: string; details: string; outside: string; scopusName: string; system: string;
+    inactive: string; unresolved: string; approved: string; pending: string; noGroup: string;
+    conflict: string; conflictHint: string; noData: string; unlinked: string; publications: string;
+    profile: string; queue: string; evidence: string; next: string; legend: string;
+    verdicts: Record<string, string>; steps: Record<string, string>;
+  };
   scopusMergeReport: {
     title: string; description: string; systemTab: string; compareTab: string;
     loadError: string; exportError: string; loading: string; close: string;
     summary: string; lecturer: string; ids: string; review: string;
     confirmed: string; suggested: string; secondary: string; ready: string; needsReview: string;
-    distinctTotal: string; sumTotal: string; pendingIds: string; copy: string;
+    distinctTotal: string; sumTotal: string; pendingIds: string; conflictingIds: string; copy: string;
     copied: string; copyError: string; copyHint: string; downloadTxt: string;
     downloadCsv: string; exporting: string; emptyReady: string; internalOnly: string;
     copyInternal: string; copiedInternal: string; noWarnings: string;
@@ -14,6 +24,7 @@ export interface TranslationSchema {
       NOT_MULTIPLE_IDS: string; NO_CONFIRMED_PRIMARY: string; INVALID_CONFIRMED_PRIMARY: string;
       PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS: string; MAX_PUBLICATION_COUNT_TIE: string;
       ZERO_PUBLICATION_COUNT: string; NO_PUBLICATION_BASIS: string; PENDING_IDS: string;
+      IDENTITY_CONFLICT: string;
     };
   };
   publicationMobile: { title: string; searchPlaceholder: string; loadError: string; pageSize: string };

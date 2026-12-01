@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../../api/errors";
 import { compareScopusMergeList, type MergeCompareResult, type MergeIdView } from "../../api/lecturers";
 import { buttonClass } from "../../components/ui/Button";
 import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
 import ScopusMergeReportDetails from "./ScopusMergeReportDetails";
+import ScopusIdentityReviewLinks, { reviewLinkClass } from "./ScopusIdentityReviewLinks";
 
 const VERDICT_STYLE: Record<string, string> = {
   "Khớp": "border-emerald-400 text-emerald-700",
@@ -15,21 +17,22 @@ const VERDICT_STYLE: Record<string, string> = {
 };
 
 function idText(v: MergeIdView, vi: boolean): string {
-  const who = v.approved_for.length
+  const who = [v.approved_for.length
     ? (vi ? `đã gắn: ${v.approved_for.join(", ")}` : `linked: ${v.approved_for.join(", ")}`)
-    : v.pending_for.length
+    : "", v.pending_for.length
       ? (vi ? `chờ duyệt: ${v.pending_for.join(", ")}` : `pending: ${v.pending_for.join(", ")}`)
-      : v.in_data
+      : ""].filter(Boolean).join("; ") || (v.in_data
         ? (vi ? "có trong dữ liệu, chưa gắn" : "in data, not linked")
-        : (vi ? "không có trong dữ liệu đã nhập" : "not in imported data");
+        : (vi ? "không có trong dữ liệu đã nhập" : "not in imported data"));
   return `${v.scopus_id} (${v.publication_count})${v.preferred_name ? ` ${v.preferred_name}` : ""} - ${who}`;
 }
 
 /** Paste an external list of lecturers and Scopus IDs; see what the system confirms or adds. Read-only. */
-export default function ScopusMergeCompare({ locale }: { locale: string }) {
+export default function ScopusMergeCompare({ locale, onShowSystem }: { locale: string; onShowSystem?: () => void }) {
   const vi = locale === "vi";
   const { t } = useI18n();
   const copy = t.scopusMergeReport;
+  const c = t.scopusReconciliation;
   const toast = useToast();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,6 +40,7 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
 
   const run = async () => {
     setBusy(true);
+    setResult(null);
     try {
       setResult(await compareScopusMergeList(text));
     } catch (err) {
@@ -47,8 +51,19 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
   };
 
   const loadFile = async (file: File | undefined) => {
-    if (file) setText(await file.text());
+    if (!file) return;
+    try { setText(await file.text()); setResult(null); }
+    catch { toast.error(c.fileError, ""); }
   };
+
+  const downloadInternal = () => {
+    if (!result) return;
+    const url = URL.createObjectURL(new Blob([result.text], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = "doi_chieu_noi_bo.txt";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  };
+  const countText = (value: string, fields: Record<string, number>) =>
+    value.replace(/\{(\w+)\}/g, (match, key: string) => String(fields[key] ?? match));
 
   const copyEnriched = async () => {
     if (!result) return;
@@ -72,7 +87,9 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
       </p>
       <textarea
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        disabled={busy}
+        aria-label={c.reference}
+        onChange={(e) => { setText(e.target.value); setResult(null); }}
         rows={8}
         className="w-full rounded-[5px] border border-slate-300 p-3 font-mono text-xs focus:border-[#3A5FC3] focus:outline-none"
         placeholder={vi
@@ -82,7 +99,7 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <label className={buttonClass("secondary", "md")}>
           {vi ? "Chọn tệp" : "Choose file"}
-          <input type="file" accept=".txt,.csv,.tsv" className="hidden" onChange={(e) => loadFile(e.target.files?.[0])} />
+          <input type="file" accept=".txt,.csv,.tsv" disabled={busy} className="hidden" onChange={(e) => { void loadFile(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
         <button type="button" className={buttonClass("primary", "md")} disabled={busy || !text.trim()} onClick={run}>
           {busy ? (vi ? "Đang đối chiếu..." : "Comparing...") : (vi ? "Đối chiếu" : "Compare")}
@@ -92,14 +109,22 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
             {copy.copyInternal}
           </button>
         )}
+        {result && <button type="button" className={buttonClass("secondary", "md")} onClick={downloadInternal}>{c.downloadInternal}</button>}
+        {onShowSystem && <button type="button" className={buttonClass("secondary", "md")} onClick={onShowSystem}>{c.showSubmission}</button>}
       </div>
+      <p className="text-xs text-slate-500">{c.refreshHint}</p>
 
       {result && (
         <>
+          {result.scope_counts && <div className="space-y-1 rounded-[5px] border border-slate-200 p-3" data-testid="reconciliation-scope">
+            <p className="font-semibold">{countText(c.scope, { reference: result.scope_counts.reference_people, outside: result.scope_counts.system_only, total: result.scope_counts.compared_people })}</p>
+            <p>{countText(c.systemScope, { groups: result.scope_counts.active_merge_groups, ready: result.scope_counts.ready_groups, review: result.scope_counts.needs_review_groups })}</p>
+            <p className="text-xs text-slate-600">{countText(c.scopeHint, { inactive: result.scope_counts.inactive_reference, unresolved: result.scope_counts.unresolved_reference })}</p>
+          </div>}
           <div className="flex flex-wrap gap-2 text-xs">
             {Object.entries(result.summary).map(([k, n]) => (
               <span key={k} className="rounded-[5px] border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700">
-                {k}: {n}
+                {c.verdicts[k] ?? k}: {n}
               </span>
             ))}
           </div>
@@ -119,6 +144,9 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
                     <tr key={`${p.name}-${n}`} className="border-t border-slate-100 align-top">
                       <td className="px-3 py-2">
                         <div className="font-semibold text-slate-800">{p.name}</div>
+                        {p.lecturer && <Link className={reviewLinkClass} target="_blank" rel="noopener noreferrer" to={`/lecturers?lecturer_id=${encodeURIComponent(p.lecturer.id)}`}>{c.profile}</Link>}
+                        {p.lecturer && !p.lecturer.is_active && <p className="text-xs text-amber-700">{c.inactive}</p>}
+                        {!p.lecturer && <><p className="text-xs text-amber-700">{c.unresolved}</p><Link className={reviewLinkClass} target="_blank" rel="noopener noreferrer" to={`/reviews?q=${encodeURIComponent(p.name)}`}>{c.queue}</Link></>}
                         <div className="text-xs text-slate-500">
                           {p.lecturer
                             ? `${vi ? "Hồ sơ" : "Profile"}: ${p.lecturer.full_name} (${p.lecturer.email ?? "-"}) · ${vi ? "khớp theo" : "by"} ${p.matched_by}`
@@ -127,14 +155,16 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
                       </td>
                       <td className="px-3 py-2">
                         <span className={`inline-flex whitespace-nowrap rounded-[5px] border bg-white px-2 py-0.5 text-xs font-bold ${VERDICT_STYLE[p.verdict] ?? "border-slate-300 text-slate-600"}`}>
-                          {p.verdict}
+                          {c.verdicts[p.verdict] ?? p.verdict}
                         </span>
                       </td>
                       <td className="px-3 py-2 font-mono text-xs leading-relaxed">
-                        {p.matched_ids.map((v) => <div key={v.scopus_id} className="text-emerald-700">= {idText(v, vi)}</div>)}
-                        {p.new_ids.map((v) => <div key={v.scopus_id} className="font-bold text-[#3A5FC3]">+ {idText(v, vi)}</div>)}
-                        {p.unlinked_ids.map((v) => <div key={v.scopus_id} className="text-amber-700">? {idText(v, vi)}</div>)}
+                        {p.matched_ids.map((v) => <div key={v.scopus_id} className="text-emerald-700">= {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
+                        {p.new_ids.map((v) => <div key={v.scopus_id} className="font-bold text-[#3A5FC3]">+ {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
+                        {p.unlinked_ids.map((v) => <div key={v.scopus_id} className="text-amber-700">? {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
+                        {(p.pending_ids ?? []).map((v) => <div key={v.scopus_id} className="text-amber-700">{c.pending}: {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
                         {p.merge_report && <ScopusMergeReportDetails report={p.merge_report} />}
+                        {!p.merge_report && <p className="text-xs text-slate-500">{c.noGroup}</p>}
                       </td>
                     </tr>
                   ))}
@@ -170,6 +200,7 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
                         </td>
                         <td className="px-3 py-2">
                           <ScopusMergeReportDetails report={x} />
+                          {(result.id_context ?? []).filter((id) => x.ids.some((g) => g.scopus_id === id.scopus_id) || x.pending_scopus_ids.includes(id.scopus_id)).map((id) => <div key={id.scopus_id} className="my-2 font-mono text-xs">{id.scopus_id}: {idText(id, vi)}<ScopusIdentityReviewLinks id={id} /></div>)}
                         </td>
                         <td className="px-3 py-2 text-xs text-amber-700">{copy.internalOnly}</td>
                       </tr>
@@ -196,7 +227,8 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
                       <td className="px-3 py-2">{x.name}</td>
                       <td className="px-3 py-2 font-mono text-xs">{x.scopus_id} ({x.publication_count})</td>
                       <td className="px-3 py-2 text-xs">
-                        <div className="font-semibold text-slate-700">{x.verdict}</div>
+                        <div className="font-semibold text-slate-700">{c.verdicts[x.verdict] ?? x.verdict}</div>
+                        <ScopusIdentityReviewLinks id={x} />
                         {x.approved_for.length > 0 && (
                           <div className="text-slate-600">{vi ? "Đã gắn" : "Linked"}: {x.approved_for.join("; ")}</div>
                         )}

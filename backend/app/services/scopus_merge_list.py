@@ -42,6 +42,7 @@ class MergeRow:
     chosen_primary_scopus_id: str | None     # set by a reviewer; may differ from keep_scopus_id
     pending_scopus_ids: list[str] = field(default_factory=list)  # proposed, not yet approved
     distinct_publication_count: int = 0      # canonical UUID union, exclusions applied
+    conflicting_scopus_ids: list[str] = field(default_factory=list)
 
     @property
     def total_publications(self) -> int:
@@ -95,6 +96,8 @@ class MergeRow:
             codes.append("NO_PUBLICATION_BASIS")
         if self.pending_scopus_ids:
             codes.append("PENDING_IDS")
+        if self.conflicting_scopus_ids:
+            codes.append("IDENTITY_CONFLICT")
         return codes
 
     @property
@@ -126,6 +129,9 @@ class MergeRow:
                          + ", ".join(empty))
         if self.pending_scopus_ids:
             notes.append("Còn ID chờ duyệt: " + ", ".join(self.pending_scopus_ids))
+        if self.conflicting_scopus_ids:
+            notes.append("ID có ứng viên chờ duyệt cho giảng viên khác: "
+                         + ", ".join(self.conflicting_scopus_ids))
         if self.has_max_publication_tie:
             notes.append("Đồng hạng số bài cao nhất: " + ", ".join(self.top_scopus_ids))
         if "NO_PUBLICATION_BASIS" in codes:
@@ -183,6 +189,22 @@ def build_merge_list(db: Session) -> list[MergeRow]:
     ).all():
         pending[lid].append(sid)
 
+    conflicts: dict[uuid.UUID, list[str]] = defaultdict(list)
+    for lid, sid in db.execute(
+        select(LecturerScopusIdentity.lecturer_id, ScopusAuthor.scopus_id)
+        .join(ScopusAuthor, ScopusAuthor.id == LecturerScopusIdentity.scopus_author_id)
+        .join(LecturerScopusCandidate,
+              LecturerScopusCandidate.scopus_author_id == LecturerScopusIdentity.scopus_author_id)
+        .where(LecturerScopusIdentity.status == "APPROVED",
+               LecturerScopusIdentity.lecturer_id.in_(multi),
+               LecturerScopusCandidate.status == "PENDING",
+               LecturerScopusCandidate.lecturer_id != LecturerScopusIdentity.lecturer_id)
+        .distinct()
+        .order_by(ScopusAuthor.scopus_id)
+    ).all():
+        # An inactive competing profile can still have an unresolved proposal.
+        conflicts[lid].append(sid)
+
     rows: list[MergeRow] = []
     for lid, ids in multi.items():
         ordered = sorted(ids.values(), key=lambda i: (-i.publication_count, i.scopus_id))
@@ -195,6 +217,7 @@ def build_merge_list(db: Session) -> list[MergeRow]:
                 ids[chosen_identity].scopus_id if chosen_identity in ids else None),
             pending_scopus_ids=pending.get(lid, []),
             distinct_publication_count=int(distinct_counts.get(lid, 0)),
+            conflicting_scopus_ids=conflicts.get(lid, []),
         ))
     rows.sort(key=lambda r: (-len(r.ids), r.full_name))
     return rows
@@ -223,6 +246,7 @@ def row_view(row: MergeRow) -> dict:
         "publication_count_sum": row.total_publications,
         "distinct_publication_count": row.distinct_publication_count,
         "pending_scopus_ids": row.pending_scopus_ids, "line": row.line, "note": row.note,
+        "conflicting_scopus_ids": row.conflicting_scopus_ids,
     }
 
 
@@ -319,6 +343,8 @@ class IdStatus:
     publication_count: int
     approved_for: list[str] = field(default_factory=list)  # lecturers with an APPROVED link
     pending_for: list[str] = field(default_factory=list)   # lecturers with a PENDING candidate
+    approved_profiles: list[dict] = field(default_factory=list)
+    review_candidates: list[dict] = field(default_factory=list)
 
 
 def _who(lec: Lecturer) -> str:
@@ -351,13 +377,22 @@ def _id_statuses(db: Session, scopus_ids: set[str]) -> dict[str, IdStatus]:
                    LecturerScopusIdentity.scopus_author_id.in_(by_author))
         ).all():
             by_author[aid].approved_for.append(_who(lec))
-        for aid, lec in db.execute(
-            select(LecturerScopusCandidate.scopus_author_id, Lecturer)
+            by_author[aid].approved_profiles.append({
+                "lecturer_id": str(lec.id), "full_name": lec.full_name,
+                "is_active": lec.is_active})
+        for aid, lec, candidate_id, candidate_status in db.execute(
+            select(LecturerScopusCandidate.scopus_author_id, Lecturer,
+                   LecturerScopusCandidate.id, LecturerScopusCandidate.status)
             .join(Lecturer, Lecturer.id == LecturerScopusCandidate.lecturer_id)
-            .where(LecturerScopusCandidate.status == "PENDING",
-                   LecturerScopusCandidate.scopus_author_id.in_(by_author))
+            .where(LecturerScopusCandidate.scopus_author_id.in_(by_author))
+            .order_by(LecturerScopusCandidate.id)
         ).all():
-            by_author[aid].pending_for.append(_who(lec))
+            if candidate_status == "PENDING":
+                by_author[aid].pending_for.append(_who(lec))
+            by_author[aid].review_candidates.append({
+                "candidate_id": str(candidate_id), "lecturer_id": str(lec.id),
+                "full_name": lec.full_name, "is_active": lec.is_active,
+                "status": candidate_status})
     return out
 
 
@@ -397,15 +432,35 @@ def compare_list(db: Session, text: str) -> dict:
         ours = _approved_ids(db, lec.id) if lec is not None else []
         every_id |= set(ours)
         people.append((e, lec, how, ours))
+    merge_rows = build_merge_list(db)
+    scope_ids = {lec.id for _, lec, _, _ in people if lec is not None}
+    scope_ids.update(r.lecturer_id for r in merge_rows)
+    pending: dict[uuid.UUID, list[str]] = defaultdict(list)
+    if scope_ids:
+        for lid, sid in db.execute(
+            select(LecturerScopusCandidate.lecturer_id, ScopusAuthor.scopus_id)
+            .join(ScopusAuthor, ScopusAuthor.id == LecturerScopusCandidate.scopus_author_id)
+            .where(LecturerScopusCandidate.lecturer_id.in_(scope_ids),
+                   LecturerScopusCandidate.status == "PENDING")
+            .order_by(ScopusAuthor.scopus_id)
+        ).all():
+            pending[lid].append(sid)
+            every_id.add(sid)
+    every_id.update(i.scopus_id for r in merge_rows for i in r.ids)
     status = _id_statuses(db, every_id)
 
     def id_view(sid: str) -> dict:
         s = status[sid]
+        owners = {p["lecturer_id"] for p in s.approved_profiles}
+        conflict = any(c["status"] == "PENDING" and owners - {c["lecturer_id"]}
+                       for c in s.review_candidates)
         return {"scopus_id": sid, "publication_count": s.publication_count,
                 "preferred_name": s.preferred_name, "in_data": s.in_data,
-                "approved_for": s.approved_for, "pending_for": s.pending_for}
+                "approved_for": s.approved_for, "pending_for": s.pending_for,
+                "approved_profiles": s.approved_profiles,
+                "review_candidates": s.review_candidates,
+                "has_identity_conflict": conflict}
 
-    merge_rows = build_merge_list(db)
     reports = {r.lecturer_id: r for r in merge_rows}
     result_people = []
     for e, lec, how, ours in people:
@@ -434,10 +489,13 @@ def compare_list(db: Session, text: str) -> dict:
             "matched_ids": [id_view(s) for s in e.scopus_ids if s in mine],
             "new_ids": [id_view(s) for s in new_found],
             "unlinked_ids": [id_view(s) for s in missing],
+            "pending_ids": [id_view(s) for s in pending.get(lec.id, [])] if lec else [],
             "merge_report": row_view(reports[lec.id]) if lec and lec.id in reports else None,
             "review_note": "; ".join(filter(None, [
                 "Danh sách đối chiếu nội bộ, không phải yêu cầu gộp đã chốt",
                 "Có ID nguồn chưa được duyệt cho hồ sơ này" if missing else "",
+                ("Ứng viên chưa xác minh: " + ", ".join(pending[lec.id]))
+                if lec and pending.get(lec.id) else "",
                 reports[lec.id].note if lec and lec.id in reports
                 else "Chưa có nhóm từ 2 ID đã duyệt đang công tác",
             ])),
@@ -469,9 +527,21 @@ def compare_list(db: Session, text: str) -> dict:
     count: dict[str, int] = defaultdict(int)
     for item in [*result_people, *result_lookups, *system_only]:
         count[item["verdict"]] += 1
+    context = [id_view(sid) for sid in sorted(every_id)]
     return {
         "people": result_people, "scopus_ids": result_lookups, "system_only": system_only,
         "summary": dict(count), "parsed_lines": len(entries),
+        "scope_counts": {
+            "reference_people": len(result_people), "system_only": len(system_only),
+            "compared_people": len(result_people) + len(system_only),
+            "inactive_reference": sum(bool(p["lecturer"] and not p["lecturer"]["is_active"])
+                                      for p in result_people),
+            "unresolved_reference": sum(p["lecturer"] is None for p in result_people),
+            "active_merge_groups": len(merge_rows),
+            "ready_groups": sum(r.ready_for_scopus for r in merge_rows),
+            "needs_review_groups": sum(not r.ready_for_scopus for r in merge_rows),
+        },
+        "id_context": context,
         # External IDs are claims, never submission-ready links. Carry the context when copied.
         "text_scope": "INTERNAL_REVIEW",
         "text": "# DANH SÁCH RÀ SOÁT NỘI BỘ — KHÔNG DÙNG GỬI SCOPUS\n"
@@ -480,5 +550,11 @@ def compare_list(db: Session, text: str) -> dict:
         + "".join(f"# {x['verdict']}; {x['note'] or 'ID chính đã xác nhận'}\n{x['line']}\n"
                   for x in system_only)
         + "".join(f"# {x['name']} {x['scopus_id']}: {x['verdict']}\n"
-                  for x in result_lookups),
+                  for x in result_lookups)
+        + "".join(
+            f"# ID {x['scopus_id']}: đã duyệt: {', '.join(x['approved_for']) or '-'}; "
+            f"ứng viên chưa xác minh: {', '.join(x['pending_for']) or '-'}"
+            + ("; CẦN RÀ SOÁT XUNG ĐỘT, chưa kết luận sai người hoặc cần tách ID"
+               if x["has_identity_conflict"] else "") + "\n"
+            for x in context if x["pending_for"] or x["has_identity_conflict"]),
     }

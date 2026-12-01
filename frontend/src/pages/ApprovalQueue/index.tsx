@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -259,15 +260,19 @@ function NameEvidenceCard({ t, locale, evidence }: { t: T; locale: "vi" | "en"; 
 }
 
 export default function ApprovalQueuePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const { user } = useAuth();
   const { t: fullT, locale } = useI18n();
   const t = fullT.approvalQueue;
-  const [status, setStatus] = useState<CandidateStatus>("PENDING");
+  const [status, setStatus] = useState<CandidateStatus>(() => {
+    const value = searchParams.get("status");
+    return (["PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"] as string[]).includes(value ?? "") ? value as CandidateStatus : "PENDING";
+  });
   const [evidenceFilter, setEvidenceFilter] = useState<EvidenceFilter>("all");
   const [ambiguityFilter, setAmbiguityFilter] = useState<AmbiguitySelection>("all");
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState(() => (searchParams.get("q") ?? "").slice(0, 200));
+  const [search, setSearch] = useState(() => (searchParams.get("q") ?? "").slice(0, 200));
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [items, setItems] = useState<ReviewQueueItem[]>([]);
@@ -275,7 +280,10 @@ export default function ApprovalQueuePage() {
   const [queueLoading, setQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState<string | null>(null);
 
-  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(() => {
+    const id = searchParams.get("candidate_id");
+    return id && /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(id) ? id : null;
+  });
   const [detail, setDetail] = useState<ReviewCandidateDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -360,6 +368,10 @@ export default function ApprovalQueuePage() {
 
   const closeDetail = () => {
     if (decisionSubmitting) return;
+    if (searchParams.has("candidate_id")) {
+      const next = new URLSearchParams(searchParams); next.delete("candidate_id");
+      setSearchParams(next, { replace: true });
+    }
     setSelectedCandidateId(null);
     setDetail(null);
     setDetailError(null);
