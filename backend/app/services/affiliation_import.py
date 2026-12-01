@@ -44,6 +44,7 @@ from app.models.affiliation import (
     PublicationAuthorAffiliationResolution,
 )
 from app.models.publication import Publication, PublicationAuthor, ScopusAuthor
+from app.services.lecturer_dataset.known_publication_ingestion import normalize_doi_n0
 
 IMPORTER_VERSION = "affiliation-import/1"
 CONFLICT_REASONS = frozenset({"ID_CONFLICT", "ID_AMBIGUOUS"})
@@ -190,7 +191,7 @@ def _signature(item: ResolutionInput) -> tuple:
         item.external_position,
         item.external_author_orcid,
         item.source_work_id,
-        item.source_doi,
+        normalize_doi_n0(item.source_doi),
         tuple(
             (e.raw_index, e.raw_text, e.organization.key if e.organization else None) for e in item.entries
         ),
@@ -286,7 +287,10 @@ class AffiliationImportService:
                 report.conflict_reasons["AUTHOR_ORDER_MISMATCH"] += 1
                 report.count(bucket, "conflicted")
                 continue
-            if item.doi and (pub_doi or "").strip().lower() != item.doi.strip().lower():
+            if item.doi and (
+                normalize_doi_n0(item.doi) is None
+                or normalize_doi_n0(pub_doi) != normalize_doi_n0(item.doi)
+            ):
                 report.conflict_reasons["DOI_MISMATCH"] += 1
                 report.count(bucket, "conflicted")
                 continue
@@ -346,7 +350,8 @@ class AffiliationImportService:
         for r in res_rows:
             out[(r.publication_author_id, r.source_system, r.source_payload_sha256)] = (
                 r.link_status, r.link_method, r.unresolved_reason, r.affiliation_presence, r.external_position,
-                r.external_author_orcid, r.source_work_id, r.source_doi, tuple(entries.get(r.id, [])),
+                r.external_author_orcid, r.source_work_id, normalize_doi_n0(r.source_doi),
+                tuple(entries.get(r.id, [])),
             )
         return out
 

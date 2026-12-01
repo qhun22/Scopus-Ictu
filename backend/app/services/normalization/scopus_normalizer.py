@@ -18,7 +18,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
@@ -483,7 +482,7 @@ def link_provenance(
         if existing_by_raw_id is not None:
             existing_by_raw_id[raw_record.id] = link
         return True
-    except IntegrityError as exc:
+    except IntegrityError:
         # begin_nested() rolls back only its savepoint.  Never roll back the
         # outer batch here; completed work in that transaction remains usable.
         # Another concurrent process created the link first
@@ -677,6 +676,9 @@ def normalize_batch(
                     normalizer.counters.canonical_metadata_changed += 1
                 else:
                     normalizer.counters.canonical_existing += 1
+                normalizer.remember(raw, NormalizationResult(
+                    "EXISTING_METADATA_CHANGED" if changed else "EXISTING_UNCHANGED",
+                    canonical_pub, changed), intra_duplicate=True)
                 try:
                     link_provenance(db, canonical_pub, raw, provenance_by_raw_id)
                 except ProvenanceConflict:
@@ -684,10 +686,13 @@ def normalize_batch(
             else:
                 # Should not happen: cache should contain pub after first row
                 normalizer.counters.canonical_failed += 1
+                normalizer.remember(raw, NormalizationResult(
+                    "NORMALIZATION_ERROR", None), intra_duplicate=True)
             continue
 
         result = normalize_single_raw(db, raw, eid_cache, provenance_by_raw_id)
         normalizer.record(result)
+        normalizer.remember(raw, result)
 
         if eid is not None:
             seen_eids.add(eid)
@@ -708,6 +713,17 @@ class Normalizer:
     def __init__(self) -> None:
         self.counters = NormalizationCounters()
         self.errors: list[dict] = []
+        self.record_results: list[dict] = []
+
+    def remember(self, raw: RawScopusRecord, result: NormalizationResult,
+                 *, intra_duplicate: bool = False) -> None:
+        """Persist actual per-row outcomes, rather than guessing NEW from surviving provenance."""
+        self.record_results.append({
+            "raw_record_id": str(raw.id), "row_number": raw.row_number,
+            "eid": result.publication.eid if result.publication else normalize_eid(raw.eid_raw),
+            "outcome": result.outcome, "changed_fields": result.changed_fields,
+            "intra_duplicate": intra_duplicate,
+        })
 
     def record(self, result: NormalizationResult) -> None:
         outcome = result.outcome
@@ -747,6 +763,8 @@ class Normalizer:
             nested_authors = None
 
         summary = self.counters.to_dict()
+        summary["record_results_version"] = 1
+        summary["record_results"] = self.record_results
         summary["status"] = status
         if total_records is not None:
             summary["total_records"] = total_records
@@ -863,6 +881,7 @@ def normalize_import(
         normalizer.counters.canonical_failed += batch_normalizer.counters.canonical_failed
         normalizer.counters.canonical_intra_duplicate += batch_normalizer.counters.canonical_intra_duplicate
         normalizer.errors.extend(batch_normalizer.errors)
+        normalizer.record_results.extend(batch_normalizer.record_results)
 
         # Commit each completed batch so cancellation never invalidates earlier
         # canonical rows or provenance links.

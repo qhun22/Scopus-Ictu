@@ -1,6 +1,31 @@
 import { TranslationSchema } from "../types";
 
 export const en: TranslationSchema = {
+  publicationSourceHistory: {
+    importResults: 'Normalization results by source row',
+    importResultsHint: 'Latest normalization pass, for valid raw rows only. Counts are per row; EIDs can repeat. Metadata labels compare against canonical data; open a publication to compare source versions and author lists.',
+    noLedger: 'This older import has no stored per-row outcomes. New-publication labels are not inferred; open a publication to review provenance and source versions.',
+    partial: 'Normalization is incomplete; only partial per-row results are available.',
+    publication: 'Publication / source history', fieldsChanged: 'Metadata fields differing from canonical',
+    duplicate: 'Duplicate EID row', previous: 'Previous', next: 'Next',
+    title: 'Source history and metadata changes',
+    description: 'Choose two CSV records to compare source observations. The canonical column is the current stored data, not a source version.',
+    retention: 'Read-only comparison: no metadata or author-list changes are applied. Papers absent from a later file are retained. New-paper counts appear in each import’s normalization results.',
+    error: 'Could not load source history.', loading: 'Loading source history...',
+    sources: 'Source records', row: 'row', importId: 'Import', hash: 'Row SHA-256',
+    insufficient: 'Fewer than two provenance-linked source records are available. Canonical data does not establish old/new source versions.',
+    before: 'Earlier source', after: 'Later source', choose: 'Choose a source record', compare: 'Compare sources',
+    choosePair: 'Choose two different source records, then compare. Duplicate rows or imports with no established time order require explicit selection.',
+    sameImport: 'Both rows belong to one import and do not represent two different CSV snapshots.',
+    authorWarning: 'The source author list or order changed. Review each position; this comparison does not change stored author links or review decisions.',
+    normalizedHint: 'Equivalent DOI spelling, whitespace or numeric forms are distinguished from content changes. History labels compare the preceding source row, not whole-file change totals.',
+    field: 'Field', beforeValue: 'Earlier source value', afterValue: 'Later source value',
+    canonical: 'Current canonical', status: 'Result', empty: 'Empty cell', absent: 'Column absent',
+    notCanonical: 'Not stored in canonical metadata',
+    outcomes: { NEW: 'New publication', INVALID_EID: 'Invalid EID', NORMALIZATION_ERROR: 'Normalization error', BASELINE_SOURCE: 'Earliest surviving source observation', EXISTING_UNCHANGED: 'Content unchanged', EXISTING_METADATA_CHANGED: 'Metadata changed' },
+    statuses: { SAME: 'Unchanged', MISSING: 'No data', CLEANED: 'Different representation, same canonical form', ADDED: 'Value added', REMOVED: 'Value removed', CHANGED: 'Content changed' },
+    fields: { title: 'Title', doi: 'DOI', year: 'Year', source_title: 'Source title', document_type: 'Document type', publication_stage: 'Publication stage', cited_by_count: 'Cited by', volume: 'Volume', issue: 'Issue', art_no: 'Article number', page_start: 'First page', page_end: 'Last page', open_access_status: 'Open access', authors: 'Authors', author_full_names: 'Full author names', author_ids: 'Scopus Author IDs in order', affiliations: 'CSV affiliations', authors_with_affiliations: 'CSV authors with affiliations' },
+  },
   scopusReconciliation: {
     instructions: 'Paste a reference list or choose TXT/CSV/TSV. Comparison is read-only; additional approved IDs are distinct from unverified candidates.',
     placeholder: 'Synthetic example:\nSample Lecturer A sample@example.invalid 10000000001 (5) 10000000002 (2)',

@@ -16,11 +16,13 @@ from app.core.database import get_session
 from app.core.exceptions import APIError
 from app.models.governance import User
 from app.models.master_lecturer import Lecturer
+from app.schemas.publication_source_versions import ImportPublicationChanges
 from app.schemas.scopus_import import (
     ScopusImportConfigResponse,
     ScopusImportListResponse,
     ScopusImportResponse,
 )
+from app.services.publication_source_versions import build_import_publication_changes
 from app.services.scopus_import_service import (
     DuplicateImportConfirmationRequired,
     ImportAlreadyFinished,
@@ -33,7 +35,6 @@ from app.services.scopus_import_service import (
     delete_scopus_import,
     get_import,
     get_import_stats,
-    is_import_eligible_for_normalization,
     list_imports,
     normalize_existing_import,
     process_import_job,
@@ -41,12 +42,27 @@ from app.services.scopus_import_service import (
     rollback_lecturer_import,
     validate_upload_filename,
 )
-from app.schemas.scopus_import import NormalizationResponse
 
 router = APIRouter()
 AdminUser = Annotated[User, Depends(require_role("ADMIN"))]
 DatabaseSession = Annotated[Session, Depends(get_session)]
 READ_CHUNK_BYTES = 1024 * 1024
+
+
+@router.get("/{import_id}/publication-changes", response_model=ImportPublicationChanges)
+def import_publication_changes(
+    import_id: uuid.UUID, _admin: AdminUser, db: DatabaseSession,
+    offset: int = Query(default=0, ge=0), limit: int = Query(default=25, ge=1, le=100),
+) -> ImportPublicationChanges:
+    """Paginated actual normalization outcomes with links to immutable source rows."""
+    try:
+        result = build_import_publication_changes(db, import_id, offset, limit)
+    except SQLAlchemyError as exc:
+        raise APIError(status_code=503, code="DATABASE_UNAVAILABLE",
+                       detail="Không thể đọc kết quả chuẩn hóa lúc này.") from exc
+    if result is None:
+        raise APIError(status_code=404, code="IMPORT_NOT_FOUND", detail="Không tìm thấy đợt nhập.")
+    return ImportPublicationChanges.model_validate(result)
 
 
 @router.get("/config", response_model=ScopusImportConfigResponse)
@@ -376,7 +392,7 @@ def normalize_import_endpoint(
     EXISTING_UNCHANGED counters without creating duplicates.
     """
     try:
-        counters = normalize_existing_import(db, import_id, actor=admin)
+        normalize_existing_import(db, import_id, actor=admin)
         item = get_import(db, import_id)
         if item is None:
             raise APIError(
