@@ -149,3 +149,31 @@ def test_author_normalize_is_post_only(client: TestClient) -> None:
         f"Expected 405 Method Not Allowed for GET /api/v1/authors/normalize-import/{{uuid}}, "
         f"got {response.status_code}. Body: {response.text[:200]}"
     )
+
+
+@pytest.mark.parametrize("with_frontend", [False, True])
+def test_wrong_method_is_405_with_or_without_the_built_frontend(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, with_frontend: bool
+) -> None:
+    """Both run modes, explicitly: API only, and one port that also serves frontend/dist.
+
+    A Mount("/") for the frontend used to swallow wrong-method API calls as a static 404.
+    """
+    from app.main import create_app
+
+    dist = tmp_path / "dist"
+    if with_frontend:
+        (dist / "assets").mkdir(parents=True)
+        (dist / "index.html").write_text("<!doctype html><title>t</title>", encoding="utf-8")
+        (dist / "assets" / "a.js").write_text("x", encoding="utf-8")
+    monkeypatch.setenv("FRONTEND_DIST_DIR", str(dist))
+    local = TestClient(create_app(), raise_server_exceptions=False)
+
+    wrong = local.get(f"/api/v1/authors/normalize-import/{uuid.uuid4()}")
+    assert wrong.status_code == 405
+    assert local.get("/health").status_code == 200
+    assert local.get("/api/v1/authors").status_code in (401, 403)
+    assert local.get("/api/v1/no-such-route").status_code == 404
+    assert local.get("/").status_code == (200 if with_frontend else 404)
+    if with_frontend:
+        assert local.get("/assets/a.js").text == "x"
