@@ -614,6 +614,73 @@ def _for_llm(content: Any, role: str | None) -> Any:
     return content
 
 
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+_MASKED = re.compile(r"email-(\d+)@masked\.invalid")
+
+
+class _EmailMask:
+    """Data minimisation for the external LLM (decision 01/12/2026, every role).
+
+    E-mail addresses in the question, the conversation and tool results are replaced by
+    stand-ins ("email-1@masked.invalid") before anything goes to Claude/Gemini. A tool call
+    that uses a stand-in is run locally with the real address, and the final reply gets back
+    only the addresses the asker may see (their own words; tool data only for ADMIN).
+    """
+
+    def __init__(self) -> None:
+        self._real: list[str] = []
+        self._visible: set[int] = set()
+
+    def text(self, value: str, *, visible: bool) -> str:
+        def swap(match: re.Match[str]) -> str:
+            if _MASKED.fullmatch(match.group(0)):
+                return match.group(0)
+            address = match.group(0)
+            if address not in self._real:
+                self._real.append(address)
+            number = self._real.index(address) + 1
+            if visible:
+                self._visible.add(number)
+            return f"email-{number}@masked.invalid"
+
+        return _EMAIL.sub(swap, value)
+
+    def data(self, value: Any, *, visible: bool) -> Any:
+        if isinstance(value, str):
+            return self.text(value, visible=visible)
+        if isinstance(value, dict):
+            return {k: self.data(v, visible=visible) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.data(v, visible=visible) for v in value]
+        return value
+
+    def turns(self, turns: list[dict]) -> list[dict]:
+        out = []
+        for t in turns:
+            t = dict(t)
+            if t.get("text"):
+                t["text"] = self.text(t["text"], visible=t["role"] == "user")
+            out.append(t)
+        return out
+
+    def restore(self, value: Any, *, only_visible: bool) -> Any:
+        """Stand-ins back to real addresses (tool arguments: all; the reply: visible ones)."""
+
+        if isinstance(value, str):
+            def back(match: re.Match[str]) -> str:
+                number = int(match.group(1))
+                if number > len(self._real) or (only_visible and number not in self._visible):
+                    return "(email ẩn)"
+                return self._real[number - 1]
+
+            return _MASKED.sub(back, value)
+        if isinstance(value, dict):
+            return {k: self.restore(v, only_visible=only_visible) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.restore(v, only_visible=only_visible) for v in value]
+        return value
+
+
 async def _run_llm(
     provider: Provider,
     system: str,
@@ -627,6 +694,8 @@ async def _run_llm(
 
     used: list[str] = []
     sections: list[str] = []
+    mask = _EmailMask()
+    turns = mask.turns(turns)
     usage = {"llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "cached_tokens": 0}
     max_rounds = MAX_TOOL_ROUNDS + (1 if ctx.role == "ADMIN" else 0)
     for step in range(max_rounds + 1):
@@ -640,8 +709,8 @@ async def _run_llm(
             if not text or OUT_OF_SCOPE in text:
                 return ChatAnswer(reply=REFUSAL[lang], out_of_scope=True, **usage)
             return ChatAnswer(
-                reply=_plain_marks(_drop_unknown_links(text)), tools_used=used,
-                guide_sections=sections,
+                reply=_plain_marks(_drop_unknown_links(mask.restore(text, only_visible=True))),
+                tools_used=used, guide_sections=sections,
                 **usage,
             )
         if step == max_rounds:
@@ -656,13 +725,15 @@ async def _run_llm(
         for call in turn.tool_calls[:4]:
             name = call["name"]
             if name in allowed:
-                content = await run_in_threadpool(run_tool, name, call.get("args") or {}, ctx)
+                args = mask.restore(call.get("args") or {}, only_visible=False)
+                content = await run_in_threadpool(run_tool, name, args, ctx)
             else:
                 content = {"error": "Công cụ này không được phép với vai trò hiện tại."}
             used.append(name)
             if name == "search_guide":
                 sections += [s["title"] for s in content.get("sections", []) if "title" in s]
-            results.append({"id": call["id"], "name": name, "content": _for_llm(content, ctx.role)})
+            safe = mask.data(_for_llm(content, ctx.role), visible=ctx.role == "ADMIN")
+            results.append({"id": call["id"], "name": name, "content": safe})
         turns.append({"role": "tool", "results": results})
 
     # Tool budget used up: ask once more WITHOUT tools so the model answers from the
@@ -679,7 +750,8 @@ async def _run_llm(
     text = (final.text or "").strip()
     if text and OUT_OF_SCOPE not in text and not final.tool_calls:
         return ChatAnswer(
-            reply=_plain_marks(_drop_unknown_links(text)), tools_used=used,
+            reply=_plain_marks(_drop_unknown_links(mask.restore(text, only_visible=True))),
+            tools_used=used,
             guide_sections=sections, **usage,
         )
     raise ChatbotError(

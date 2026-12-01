@@ -75,7 +75,9 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
         onChange={(e) => setText(e.target.value)}
         rows={8}
         className="w-full rounded-[5px] border border-slate-300 p-3 font-mono text-xs focus:border-[#3A5FC3] focus:outline-none"
-        placeholder="Đặng Quang Á 36852696600 (5) 55331947800 (2)"
+        placeholder={vi
+          ? "Ví dụ minh họa (không phải dữ liệu thật):\nGiảng viên mẫu A 10000000001 (5) 10000000002 (2)\nGiảng viên mẫu B 10000000003 (3) 10000000004 (1)"
+          : "Illustrative example (not real data):\nSample Lecturer A 10000000001 (5) 10000000002 (2)\nSample Lecturer B 10000000003 (3) 10000000004 (1)"}
       />
       <div className="flex flex-wrap items-center gap-2">
         <label className={buttonClass("secondary", "md")}>

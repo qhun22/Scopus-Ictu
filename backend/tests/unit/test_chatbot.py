@@ -600,12 +600,10 @@ def test_reviewer_catalog_shows_only_the_emails_the_review_pages_show(monkeypatc
     assert "mau2@example.invalid" not in reply and "mau3@ictu.edu.vn" not in reply
 
 
-@pytest.mark.parametrize(("role", "sees_email"), [
-    ("ADMIN", True), ("REVIEWER", False), ("LECTURER", False), (None, False),
-])
-def test_tool_output_sent_to_the_llm_carries_no_email_except_for_admin(
-    monkeypatch, role, sees_email,
-):
+@pytest.mark.parametrize("role", ["ADMIN", "REVIEWER", "LECTURER", None])
+def test_no_real_email_reaches_the_llm_for_any_role(monkeypatch, role):
+    """Data minimisation (01/12/2026): question, history and tool results go to the
+    provider with stand-in addresses only, ADMIN included."""
     sent = []
 
     class _ToolThenText:
@@ -616,23 +614,84 @@ def test_tool_output_sent_to_the_llm_carries_no_email_except_for_admin(
 
         async def complete(self, system, turns, tools_):
             self.calls += 1
+            sent.append(repr(turns))
             if self.calls == 1:
                 return ProviderTurn(tool_calls=[{"id": "1", "name": "search_guide", "args": {}}])
-            sent.extend(r["content"] for t in turns if t["role"] == "tool" for r in t["results"])
             return ProviderTurn(text="Trả lời từ LLM.")
 
     monkeypatch.setattr(service, "run_tool", lambda *a: {
         "lecturers": [{"full_name": "Nguyễn Văn Mẫu", "email": "mau1@ictu.edu.vn",
                        "merged_into": {"email": "mau9@ictu.edu.vn"}}],
-        "email": "self@ictu.edu.vn",
+        "note": "liên hệ mau2@ictu.edu.vn",
     })
     service.answer_cache._items.clear()
     asyncio.run(service.answer(
-        _ToolThenText(), _ctx(role), [{"role": "user", "content": "so sánh hai trang này"}],
+        _ToolThenText(), _ctx(role),
+        [{"role": "user", "content": "hỏi về self@ictu.edu.vn"},
+         {"role": "assistant", "content": "đã ghi nhận ban@ictu.edu.vn"},
+         {"role": "user", "content": "so sánh hai trang này giúp mình"}],
         local_first=False, llm_allowed=lambda: True,
     ))
-    assert sent, "the tool result must reach the model"
-    assert ("@ictu.edu.vn" in repr(sent)) is sees_email
+    assert len(sent) == 2, "the tool result must reach the model"
+    assert "@ictu.edu.vn" not in "".join(sent)
+    assert "@masked.invalid" in sent[-1]
+
+
+def test_admin_email_lookup_through_the_llm_still_uses_the_real_address(monkeypatch):
+    seen_args = []
+
+    class _LookupByEmail:
+        label = "llm"
+
+        def __init__(self):
+            self.calls = 0
+
+        async def complete(self, system, turns, tools_):
+            self.calls += 1
+            if self.calls == 1:
+                masked = turns[-1]["text"].split()[-1]  # the stand-in the model was given
+                return ProviderTurn(tool_calls=[{
+                    "id": "1", "name": "search_catalog", "args": {"q": masked, "lookup": True},
+                }])
+            shown = turns[-1]["results"][0]["content"]["lecturers"][0]["email"]
+            return ProviderTurn(text=f"Hồ sơ có email {shown}.")
+
+    def fake(name, args, ctx):
+        seen_args.append(args)
+        return {"lecturers_total": 1, "lecturers": [{"full_name": "Mẫu", "email": args["q"]}]}
+
+    monkeypatch.setattr(service, "run_tool", fake)
+    monkeypatch.setattr(service, "_is_admin_diagnostic", lambda q: True)  # force the LLM path
+    result = asyncio.run(service.answer(
+        _LookupByEmail(), _ctx("ADMIN"),
+        [{"role": "user", "content": "kiểm tra vì sao hồ sơ bị lỗi mau1@ictu.edu.vn"}],
+        local_first=False, llm_allowed=lambda: True,
+    ))
+    assert seen_args[0]["q"] == "mau1@ictu.edu.vn"  # the tool ran locally on the real address
+    assert result.reply == "Hồ sơ có email mau1@ictu.edu.vn."  # restored for ADMIN
+
+
+def test_reviewer_reply_never_restores_an_address_from_tool_data(monkeypatch):
+    class _EchoTool:
+        label = "llm"
+
+        def __init__(self):
+            self.calls = 0
+
+        async def complete(self, system, turns, tools_):
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderTurn(tool_calls=[{"id": "1", "name": "search_guide", "args": {}}])
+            return ProviderTurn(text=f"Ghi chú: {turns[-1]['results'][0]['content']['note']}")
+
+    monkeypatch.setattr(service, "run_tool", lambda *a: {"note": "liên hệ mau2@ictu.edu.vn"})
+    service.answer_cache._items.clear()
+    result = asyncio.run(service.answer(
+        _EchoTool(), _ctx("REVIEWER"),
+        [{"role": "user", "content": "so sánh hai trang này giúp mình"}],
+        local_first=False, llm_allowed=lambda: True,
+    ))
+    assert "mau2@ictu.edu.vn" not in result.reply and "(email ẩn)" in result.reply
 
 
 def test_typo_in_lecturer_word_still_counts_lecturers(monkeypatch):
