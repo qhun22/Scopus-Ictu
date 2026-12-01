@@ -1,6 +1,35 @@
 import { TranslationSchema } from "../types";
 
 export const en: TranslationSchema = {
+  scopusMergeReport: {
+    title: "Scopus ID merge review report",
+    description: "Active lecturers with 2+ approved IDs. CSV keeps all warnings. Submission TXT and copy include only groups with a confirmed primary and no warnings. Counts cover imported data.",
+    systemTab: "System list", compareTab: "Compare an external list",
+    loadError: "Could not load the list.", exportError: "Could not export the file.",
+    loading: "Loading...", close: "Close",
+    summary: "{total} groups · {ready} eligible for export · {review} need review",
+    lecturer: "Lecturer", ids: "Scopus IDs and paper counts", review: "Review status",
+    confirmed: "Confirmed primary", suggested: "Suggested by paper count", secondary: "Secondary ID",
+    ready: "Eligible for Scopus submission export", needsReview: "Needs review",
+    distinctTotal: "Distinct publications", sumTotal: "Sum across IDs (may overlap)",
+    pendingIds: "Pending IDs", copy: "Copy eligible groups for Scopus",
+    copied: "Copied {count} eligible groups.", copyError: "Copy failed",
+    copyHint: "Download the TXT file instead.", downloadTxt: "Download Scopus submission TXT",
+    downloadCsv: "Download full review CSV", exporting: "Exporting...",
+    emptyReady: "No groups are eligible for Scopus submission export yet. All groups remain in the review CSV.",
+    internalOnly: "Comparison is for internal review and may contain unapproved IDs. Do not send this copied text to Scopus.",
+    copyInternal: "Copy internal review with warnings",
+    copiedInternal: "Copied the internal review and warnings.", noWarnings: "No outstanding warnings",
+    warnings: {
+      NOT_MULTIPLE_IDS: "Fewer than 2 approved IDs to request a merge.",
+      NO_CONFIRMED_PRIMARY: "No confirmed primary ID.",
+      INVALID_CONFIRMED_PRIMARY: "The selected primary is no longer in the approved group.",
+      PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS: "The confirmed primary differs from the ID with most papers. The choice is preserved and needs review.",
+      MAX_PUBLICATION_COUNT_TIE: "Several IDs tie for the most papers. Any confirmed choice is preserved.",
+      ZERO_PUBLICATION_COUNT: "An ID has no counted publications in imported data.",
+      NO_PUBLICATION_BASIS: "Paper counts provide insufficient evidence.", PENDING_IDS: "Some IDs await review.",
+    },
+  },
   publicationMobile: {
     title: "Scientific publications",
     searchPlaceholder: "Title, DOI, EID...",

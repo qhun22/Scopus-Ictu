@@ -1,6 +1,35 @@
 import { TranslationSchema } from "../types";
 
 export const vi: TranslationSchema = {
+  scopusMergeReport: {
+    title: "Báo cáo rà soát gộp Scopus ID",
+    description: "Giảng viên đang công tác có từ 2 ID đã duyệt. CSV giữ toàn bộ cảnh báo. TXT và sao chép gửi Scopus chỉ chứa hồ sơ có ID chính đã xác nhận và không còn cảnh báo. Số bài tính trên dữ liệu đã nhập.",
+    systemTab: "Danh sách của hệ thống", compareTab: "Đối chiếu danh sách bên ngoài",
+    loadError: "Không tải được danh sách.", exportError: "Không xuất được tệp.",
+    loading: "Đang tải...", close: "Đóng",
+    summary: "{total} hồ sơ · {ready} đủ điều kiện xuất · {review} cần rà soát",
+    lecturer: "Giảng viên", ids: "Scopus ID và số bài", review: "Trạng thái rà soát",
+    confirmed: "ID chính đã xác nhận", suggested: "ID đề xuất theo số bài", secondary: "ID phụ",
+    ready: "Đủ điều kiện xuất gửi Scopus", needsReview: "Cần rà soát",
+    distinctTotal: "Công bố riêng biệt", sumTotal: "Tổng cộng theo ID (có thể trùng)",
+    pendingIds: "ID chờ duyệt", copy: "Sao chép hồ sơ đủ điều kiện gửi Scopus",
+    copied: "Đã sao chép {count} hồ sơ đủ điều kiện.", copyError: "Không sao chép được",
+    copyHint: "Hãy tải tệp TXT.", downloadTxt: "Tải TXT gửi Scopus",
+    downloadCsv: "Tải CSV rà soát (đầy đủ)", exporting: "Đang xuất...",
+    emptyReady: "Chưa có hồ sơ đủ điều kiện xuất gửi Scopus. Các hồ sơ vẫn có trong CSV rà soát.",
+    internalOnly: "Danh sách đối chiếu chỉ phục vụ rà soát nội bộ, có thể chứa ID chưa được duyệt. Không dùng bản sao chép này để gửi Scopus.",
+    copyInternal: "Sao chép bản rà soát nội bộ (kèm cảnh báo)",
+    copiedInternal: "Đã sao chép bản rà soát nội bộ và cảnh báo.", noWarnings: "Không còn cảnh báo",
+    warnings: {
+      NOT_MULTIPLE_IDS: "Chưa có từ 2 ID đã duyệt để đề nghị gộp.",
+      NO_CONFIRMED_PRIMARY: "Chưa có ID chính được xác nhận.",
+      INVALID_CONFIRMED_PRIMARY: "ID chính đã chọn không còn thuộc nhóm ID đã duyệt.",
+      PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS: "ID chính đã xác nhận khác ID nhiều bài nhất. Giữ nguyên lựa chọn và cần rà soát.",
+      MAX_PUBLICATION_COUNT_TIE: "Nhiều ID đồng hạng số bài cao nhất. Giữ nguyên lựa chọn đã xác nhận nếu có.",
+      ZERO_PUBLICATION_COUNT: "Có ID chưa có công bố được tính trong dữ liệu đã nhập.",
+      NO_PUBLICATION_BASIS: "Chưa đủ căn cứ dựa trên số bài.", PENDING_IDS: "Còn ID chờ duyệt.",
+    },
+  },
   publicationMobile: {
     title: "CÔNG BỐ KHOA HỌC",
     searchPlaceholder: "Tên, DOI, EID...",

@@ -534,30 +534,27 @@ def scopus_merge_list(
     db: Annotated[Session, Depends(get_session)],
     format: Annotated[str, Query(pattern="^(json|csv|txt)$")] = "json",
 ) -> Any:
-    """Read-only list for asking Scopus to merge author profiles: one row per active lecturer
-    with 2+ approved IDs, the ID with the most publications first (the one to keep). csv/txt
-    downloads are audited; nothing is merged or changed."""
+    """JSON/CSV: internal review report. TXT: confirmed-primary rows with no warnings.
+
+    Downloads are audited; no identity or primary choice is changed.
+    """
     from datetime import UTC, datetime
 
     from app.models.governance import AuditEvent
-    from app.services.scopus_merge_list import build_merge_list, to_csv, to_text
+    from app.services.scopus_merge_list import build_merge_list, report_view, to_csv, to_text
 
     rows = build_merge_list(db)
     if format == "json":
-        return {"total": len(rows), "items": [{
-            "lecturer_id": str(r.lecturer_id), "full_name": r.full_name, "email": r.email,
-            "faculty": r.faculty, "keep_scopus_id": r.keep_scopus_id,
-            "chosen_primary_scopus_id": r.chosen_primary_scopus_id,
-            "ids": [{"scopus_id": i.scopus_id, "publication_count": i.publication_count}
-                    for i in r.ids],
-            "total_publications": r.total_publications, "pending_scopus_ids": r.pending_scopus_ids,
-            "line": r.line, "note": r.note,
-        } for r in rows], "text": to_text(rows)}
+        return report_view(rows)
     now = datetime.now(UTC)
     db.add(AuditEvent(
         entity_type="lecturer", entity_id=admin.id, action="SCOPUS_MERGE_LIST_EXPORTED",
         actor_type="USER", actor_user_id=admin.id,
-        event_metadata={"record_count": len(rows), "format": format.upper(),
+        event_metadata={"record_count": (sum(r.ready_for_scopus for r in rows)
+                                         if format == "txt" else len(rows)),
+                        "report_record_count": len(rows),
+                        "scope": "READY_FOR_SCOPUS" if format == "txt" else "INTERNAL_REVIEW",
+                        "format": format.upper(),
                         "exported_at": now.isoformat()},
     ))
     db.commit()
@@ -566,8 +563,9 @@ def scopus_merge_list(
         body, media, ext = to_csv(rows), "text/csv; charset=utf-8", "csv"
     else:
         body, media, ext = to_text(rows).encode("utf-8"), "text/plain; charset=utf-8", "txt"
+    label = "de_nghi_gop_scopus_id" if format == "txt" else "ra_soat_gop_scopus_id"
     return Response(content=body, media_type=media, headers={
-        "Content-Disposition": f'attachment; filename="de_nghi_gop_scopus_id_{stamp}.{ext}"'})
+        "Content-Disposition": f'attachment; filename="{label}_{stamp}.{ext}"'})
 
 
 class ScopusMergeCompareRequest(BaseModel):

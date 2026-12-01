@@ -1,6 +1,21 @@
 export type Locale = "vi" | "en";
 
 export interface TranslationSchema {
+  scopusMergeReport: {
+    title: string; description: string; systemTab: string; compareTab: string;
+    loadError: string; exportError: string; loading: string; close: string;
+    summary: string; lecturer: string; ids: string; review: string;
+    confirmed: string; suggested: string; secondary: string; ready: string; needsReview: string;
+    distinctTotal: string; sumTotal: string; pendingIds: string; copy: string;
+    copied: string; copyError: string; copyHint: string; downloadTxt: string;
+    downloadCsv: string; exporting: string; emptyReady: string; internalOnly: string;
+    copyInternal: string; copiedInternal: string; noWarnings: string;
+    warnings: {
+      NOT_MULTIPLE_IDS: string; NO_CONFIRMED_PRIMARY: string; INVALID_CONFIRMED_PRIMARY: string;
+      PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS: string; MAX_PUBLICATION_COUNT_TIE: string;
+      ZERO_PUBLICATION_COUNT: string; NO_PUBLICATION_BASIS: string; PENDING_IDS: string;
+    };
+  };
   publicationMobile: { title: string; searchPlaceholder: string; loadError: string; pageSize: string };
   personalProfile: {
     account: string;

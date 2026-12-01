@@ -3,6 +3,8 @@ import { getApiErrorMessage } from "../../api/errors";
 import { compareScopusMergeList, type MergeCompareResult, type MergeIdView } from "../../api/lecturers";
 import { buttonClass } from "../../components/ui/Button";
 import { useToast } from "../../contexts/ToastContext";
+import { useI18n } from "../../i18n";
+import ScopusMergeReportDetails from "./ScopusMergeReportDetails";
 
 const VERDICT_STYLE: Record<string, string> = {
   "Khớp": "border-emerald-400 text-emerald-700",
@@ -26,6 +28,8 @@ function idText(v: MergeIdView, vi: boolean): string {
 /** Paste an external list of lecturers and Scopus IDs; see what the system confirms or adds. Read-only. */
 export default function ScopusMergeCompare({ locale }: { locale: string }) {
   const vi = locale === "vi";
+  const { t } = useI18n();
+  const copy = t.scopusMergeReport;
   const toast = useToast();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +54,7 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
     if (!result) return;
     try {
       await navigator.clipboard.writeText(result.text);
-      toast.success(vi ? "Đã sao chép" : "Copied", vi ? "Danh sách đã bổ sung ID hệ thống tìm thêm." : "List with the extra IDs found.");
+      toast.success(copy.copyInternal, copy.copiedInternal);
     } catch {
       toast.error(vi ? "Không sao chép được" : "Copy failed", "");
     }
@@ -58,6 +62,9 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
 
   return (
     <div className="space-y-4">
+      <p className="rounded-[5px] border border-amber-300 bg-amber-50 p-3 text-amber-800">
+        {copy.internalOnly}
+      </p>
       <p className="text-slate-600">
         {vi
           ? "Dán danh sách giảng viên và Scopus ID cần đối chiếu (dạng \"Tên ID (số bài) ID (số bài)\", bảng copy từ trang Hướng dẫn gộp tài khoản Scopus của nhà trường, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
@@ -80,7 +87,7 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
         </button>
         {result && (
           <button type="button" className={buttonClass("secondary", "md")} onClick={copyEnriched}>
-            {vi ? "Sao chép danh sách đầy đủ (đã bổ sung)" : "Copy full enriched list"}
+            {copy.copyInternal}
           </button>
         )}
       </div>
@@ -125,6 +132,7 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
                         {p.matched_ids.map((v) => <div key={v.scopus_id} className="text-emerald-700">= {idText(v, vi)}</div>)}
                         {p.new_ids.map((v) => <div key={v.scopus_id} className="font-bold text-[#3A5FC3]">+ {idText(v, vi)}</div>)}
                         {p.unlinked_ids.map((v) => <div key={v.scopus_id} className="text-amber-700">? {idText(v, vi)}</div>)}
+                        {p.merge_report && <ScopusMergeReportDetails report={p.merge_report} />}
                       </td>
                     </tr>
                   ))}
@@ -158,14 +166,10 @@ export default function ScopusMergeCompare({ locale }: { locale: string }) {
                           <div className="font-semibold text-slate-800">{x.lecturer.full_name}</div>
                           <div className="text-xs text-slate-500">{x.lecturer.email ?? "-"}</div>
                         </td>
-                        <td className="px-3 py-2 font-mono text-xs">
-                          {x.ids.map((i, k) => (
-                            <span key={i.scopus_id} className={`mr-2 inline-block ${k === 0 ? "font-bold text-emerald-700" : "text-slate-700"}`}>
-                              {i.scopus_id} ({i.publication_count})
-                            </span>
-                          ))}
+                        <td className="px-3 py-2">
+                          <ScopusMergeReportDetails report={x} />
                         </td>
-                        <td className="px-3 py-2 text-xs text-amber-700">{x.note}</td>
+                        <td className="px-3 py-2 text-xs text-amber-700">{copy.internalOnly}</td>
                       </tr>
                     ))}
                   </tbody>

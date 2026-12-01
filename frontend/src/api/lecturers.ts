@@ -222,10 +222,19 @@ export interface ScopusMergeListItem {
   full_name: string;
   email: string | null;
   faculty: string | null;
+  /** Legacy deterministic most-papers ID; never use as a confirmed primary. */
   keep_scopus_id: string;
   chosen_primary_scopus_id: string | null;
+  confirmed_primary_scopus_id: string | null;
+  suggested_primary_scopus_id: string | null;
+  has_max_publication_tie: boolean;
+  ready_for_scopus: boolean;
+  warning_codes: string[];
   ids: { scopus_id: string; publication_count: number }[];
+  /** Legacy sum of per-ID counts; overlaps are possible. */
   total_publications: number;
+  publication_count_sum: number;
+  distinct_publication_count: number;
   pending_scopus_ids: string[];
   line: string;
   note: string;
@@ -234,7 +243,10 @@ export interface ScopusMergeListItem {
 export interface ScopusMergeList {
   total: number;
   items: ScopusMergeListItem[];
-  /** One line per lecturer, the exact form sent to Scopus. */
+  ready_total: number;
+  needs_review_total: number;
+  text_scope: "READY_FOR_SCOPUS";
+  /** Only confirmed-primary groups without warnings, in the existing simple TXT format. */
   text: string;
 }
 
@@ -267,25 +279,23 @@ export interface MergeComparePerson {
   matched_ids: MergeIdView[];
   new_ids: MergeIdView[];
   unlinked_ids: MergeIdView[];
+  merge_report: ScopusMergeListItem | null;
+  review_note: string;
   line: string;
 }
 
 export interface MergeCompareResult {
   people: MergeComparePerson[];
   scopus_ids: (MergeIdView & { name: string; verdict: string })[];
-  /** Lecturers with 2+ approved IDs that the pasted list does not mention (new merge requests). */
-  system_only: {
+  /** Internal review groups not mentioned in the pasted list. */
+  system_only: (ScopusMergeListItem & {
     lecturer: { id: string; full_name: string; email: string | null; faculty: string | null };
-    ids: { scopus_id: string; publication_count: number }[];
-    keep_scopus_id: string;
-    chosen_primary_scopus_id: string | null;
-    line: string;
-    note: string;
     verdict: string;
-  }[];
+  })[];
   summary: Record<string, number>;
   parsed_lines: number;
-  /** Enriched merge lines (system + list), ready to send back. */
+  text_scope: "INTERNAL_REVIEW";
+  /** Annotated INTERNAL review text including unverified external claims; never send to Scopus. */
   text: string;
 }
 
