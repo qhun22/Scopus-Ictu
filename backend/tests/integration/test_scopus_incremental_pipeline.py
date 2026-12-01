@@ -201,9 +201,13 @@ def pipeline(isolated_db_engine, monkeypatch, tmp_path):
         raise AssertionError("External HTTP is forbidden for synthetic incremental fixtures")
 
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", no_network)
-    import requests
-
-    monkeypatch.setattr(requests.sessions.Session, "request", no_network)
+    try:
+        import requests
+    except ModuleNotFoundError as exc:
+        if exc.name != "requests":
+            raise
+    else:
+        monkeypatch.setattr(requests.sessions.Session, "request", no_network)
     # Every actual service commit releases a savepoint within this guarded test transaction.
     with isolated_db_engine.connect() as connection:
         outer = connection.begin()
