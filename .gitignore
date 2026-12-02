@@ -84,15 +84,18 @@ data/diagram-skills-package/
 *.dump.sha256
 .env.*
 !.env.example
+!.env.prod.example
 
-# --- Workspace phoi hop chung Hun12 (local only) ---
+# --- Agent history lives in sibling ../Hun12, never inside a source checkout ---
 /Hun12/
 # Thu muc cu da hop nhat vao Hun12 (07/11/2026); giu de khong vo tinh day len neu bi tao lai.
 /Hun1/
 /Hun2/
 
 # Moved out of repo
-docs/
+/docs/*
+!/docs/deployment/
+!/docs/adr/
 scripts/
 !backend/scripts/
 *.bat
@@ -100,3 +103,8 @@ scripts/
 
 # --- Claude Code local tool config (per-machine, not shared) ---
 /.claude/
+
+# Tool caches and compiled/test output, including accidental future recreation
+.ruff_cache/
+backend/.tmp/
+backend/.tmp_*/

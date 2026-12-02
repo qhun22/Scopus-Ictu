@@ -11,17 +11,21 @@ services:
       - ./backend:/app
     environment:
       - ENVIRONMENT=local
+      - DB_HOST=db
       # Database, CORS, and secret values are injected from a local
       # .env file (see `.env.example`). Do NOT commit credentials here.
     env_file:
       - .env
 
   frontend:
+    build:
+      target: development
     ports:
       - "5173:5173"
     volumes:
       - ./frontend:/app
-    command: ["npm", "run", "dev"]
+      - /app/node_modules
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 
   db:
     ports:

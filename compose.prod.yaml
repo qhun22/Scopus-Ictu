@@ -1,52 +1,85 @@
-# compose.prod.yaml — production reference overrides.
-# Concrete secrets MUST come from the deployment environment, not this file.
-
+# Use only with compose.yaml, never together with compose.local.yaml.
+# Secrets live in an operator-owned --env-file outside the release checkout.
+name: scopus-ictu
 services:
+  db:
+    # Match the accepted local backup's PostgreSQL major version; no downgrade.
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${DB_ADMIN_USER:?Set a dedicated database administrator role}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      POSTGRES_DB: ${DB_NAME:?Set the application database name}
+    restart: unless-stopped
+    logging: &rotated_logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    # No host-published database port. db_data is retained across releases.
+
   backend:
-    # Production backend must receive ALL required Settings (see
-    # `backend/app/core/config.py`) from the deployment environment
-    # (CI/CD secrets, vault, etc.). DO NOT use `env_file: .env` here —
-    # production has no committed `.env` file. Every variable below is
-    # interpolated from the deployment environment.
-    #
-    # Optional variables use Compose's `${VAR:-default}` syntax so that
-    # operators who do not explicitly export them still get sensible
-    # values; required variables have NO default and MUST be provided.
+    image: scopus-ictu/backend:${RELEASE_TAG:?Set an immutable source SHA tag}
     environment:
       ENVIRONMENT: prod
-
-      # --- Database (Pydantic Settings `DB_*` aliases) ---
-      DB_DRIVER: ${DB_DRIVER:-postgresql+psycopg2}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_HOST: ${DB_HOST}
-      DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME}
-
-      # --- Security ---
-      SECRET_KEY: ${SECRET_KEY}
+      DB_DRIVER: postgresql+psycopg2
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?Set the non-superuser application role}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      DB_NAME: ${DB_NAME:?Set the application database name}
+      SECRET_KEY: ${SECRET_KEY:?}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
-
-      # --- CORS (comma-separated list) ---
-      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS}
-
-      # --- Offline input paths ---
-      DSPACE_SNAPSHOT_PATH: ${DSPACE_SNAPSHOT_PATH}
-      SCOPUS_RAW_DIR: ${SCOPUS_RAW_DIR}
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:?Set the exact HTTPS origin}
+      DSPACE_SNAPSHOT_PATH: /app/data/snapshots
+      SCOPUS_RAW_DIR: /app/data/raw_scopus
+      AFFILIATION_ONLINE_CACHE_DIR: /app/data/online
+      SCOPUS_IMPORT_MAX_BYTES: ${SCOPUS_IMPORT_MAX_BYTES:-20971520}
+      SCOPUS_IMPORT_BATCH_SIZE: ${SCOPUS_IMPORT_BATCH_SIZE:-100}
+      SCOPUS_NORMALIZATION_BATCH_SIZE: ${SCOPUS_NORMALIZATION_BATCH_SIZE:-500}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_OAUTH_ALLOWED_ORIGINS: ${GOOGLE_OAUTH_ALLOWED_ORIGINS:-}
+      GOOGLE_ALLOWED_EMAIL_DOMAIN: ${GOOGLE_ALLOWED_EMAIL_DOMAIN:-ictu.edu.vn}
+      CHATBOT_PROVIDER: ${CHATBOT_PROVIDER:-none}
+      CHATBOT_API_KEY: ${CHATBOT_API_KEY:-}
+      CHATBOT_MODEL: ${CHATBOT_MODEL:-}
+      CHATBOT_FALLBACK_PROVIDER: ${CHATBOT_FALLBACK_PROVIDER:-}
+      CHATBOT_FALLBACK_API_KEY: ${CHATBOT_FALLBACK_API_KEY:-}
+      CHATBOT_FALLBACK_MODEL: ${CHATBOT_FALLBACK_MODEL:-}
+      CHATBOT_LOCAL_FIRST: ${CHATBOT_LOCAL_FIRST:-true}
+      CHATBOT_DAILY_LLM_LIMIT: ${CHATBOT_DAILY_LLM_LIMIT:-200}
+    volumes:
+      - ingestion_data:/app/data
+    # Only the frontend container can reach this un-published service on the
+    # Compose network. Public scheme headers come from Cloudflare through host cloudflared.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
+    logging: *rotated_logs
 
   frontend:
-    environment:
-      - NODE_ENV=production
+    image: scopus-ictu/frontend:${RELEASE_TAG:?Set an immutable source SHA tag}
+    build:
+      target: runtime
+      args:
+        VITE_API_BASE_URL: ""
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
+    logging: *rotated_logs
 
-  db:
-    restart: unless-stopped
-    # Map the backend-style `DB_*` variables (defined in `.env.example`)
-    # to the variables the `postgres:16-alpine` image consumes natively.
-    # Concrete values MUST come from the deployment environment
-    # (CI/CD secrets, vault, etc.) — DO NOT commit credentials here.
-    environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+volumes:
+  ingestion_data:

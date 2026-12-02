@@ -27,7 +27,8 @@ backend/scripts/            operational CLIs (python -m scripts.<name>)
 backend/tests/{unit,integration,fixtures}
 frontend/src/{api,components,contexts,i18n,layouts,pages,types,utils}
 data/                 local-only datasets (gitignored except schemas/fixtures)
-docs/                 adr, design, planning, qa (gate handovers), freeze, research
+docs/deployment/      product deployment, backup and operating instructions
+../Hun12/             internal agent history (main checkout sibling; never runtime)
 ```
 
 ## Commands
@@ -114,7 +115,7 @@ decisions are echoed, never modified.
 ## Database and migrations
 
 - Migrations are append-only. Never rewrite a published revision; add a new one.
-- Current head: `e8b2c6a94f17` (users.has_password / users.google_linked), single head; verify with
+- Current head: `b3d9e1f7a2c4` (current source graph; verify before operating), single head; verify with
   `python -m alembic heads`.
 - `python -m alembic revision --autogenerate -m "describe change"`.
 
@@ -158,20 +159,24 @@ upgrade + full pytest with a Postgres 16 service, then `npm run build`. Keep bot
 
 ## Work conventions
 
-- Gated milestones (E3, Gate D.2, …) are delivered as handovers in `docs/qa/<gate>/`:
-  `*_HANDOVER.md` (date, status, changed vs. unchanged files), `*_VALIDATION.json`,
-  `*_TEST_RESULTS.txt`, `*_IMPLEMENTATION.diff`. Follow this shape when asked to do a
-  gated task, and state explicitly when "no commit, no push, no DB connection".
-- Design records go in `docs/adr/` (append-only decisions: EID canonical identity,
-  offline ingestion, append-only audit, evidence separation).
-- Commit messages are Vietnamese, imperative-ish, describing the change intent.
-- Do not commit, push, run migrations against real data, or touch reviewer data unless
-  explicitly asked. Prefer showing the diff over committing.
+- New internal task/gate reports, test evidence, prompts and handoffs belong in the external Hun12 task folder, not source docs/qa. Keep date/status/changed-files/validation/evidence provenance explicit; do not open a new gate without request.
+- Product architecture decisions belong in docs/adr; product installation/operation instructions belong in docs/deployment. Internal thesis planning/session reports remain in the archive.
+- Commit messages are Vietnamese. Do not commit/push, migrate real data or change reviewer data unless explicitly authorized.
 
 ## Docs map
 
-- `README.md` — scope table M0–M4 and local setup.
-- `CLAUDE.md` — Claude Code variant of this file.
-- `docs/planning/KE_HOACH_V4_HOAN_THIEN_DO_AN_TRUOC_14_10.md` — thesis completion plan.
-- `docs/design/` — architecture, DB, auth, use cases, Figma handoff.
-- `docs/qa/` — acceptance evidence per gate; `docs/freeze/` — frozen milestone specs.
+- README.md: project scope and local setup.
+- docs/deployment/PRODUCTION_RUNBOOK.md: Linux/VPS preparation, backup verification and rollback.
+- docs/adr/: product architecture decisions required by maintainers.
+- External Hun12/AGENT_WORKSPACE_GUIDE.md: canonical archive location and coordination.
+- Historical planning/design/QA reports remain retrievable through the archive relocation manifest.
+
+## Agent logs and shared workspace (updated 02/12/2026)
+
+- Product source stays in the main repository; internal agent history lives in the sibling `../Hun12` of the **main checkout**, outside Git. Do not create Hun12/Hun1/Hun2 in a source checkout or a nested worktree.
+- Read the external `Hun12/AGENT_WORKSPACE_GUIDE.md`, `README.md` and `STATUS.md` before work. Nested/sibling worktrees must resolve the main checkout via `git worktree list` or use a local operator-supplied path; do not infer the archive from the nested worktree's parent. No absolute workstation path may become a runtime/production dependency.
+- Append your own task/status entries only. Use a unique agent/date/task filename; preserve other agents' history, active files and worktrees. Coordinate before moving shared resources.
+- Source cleanup means move/organize/preserve/verify, never delete/overwrite/deduplicate. Before moving: confirm stable files and no lock, validate absolute source/target boundaries, preserve origin and SHA-256 manifest. If destination exists, keep both under distinct provenance paths; never force a locked move.
+- Legacy agent roots are preserved as external `Hun12/Hun1` and `Hun12/Hun2`. Historical evidence keeps original bytes and old path references; consult the relocation manifest instead of rewriting archival reports.
+- Test artifacts/cache/temp belong in the external `_ScopusIctu_Test/<agent>/<DDMM>/<timestamp-task>` area, with controlled output paths and the unchanged DB safety guard. Internal logs/screenshots/prompts go to the external Hun12; product setup/architecture/deployment/test documentation remains in the repository.
+- Never package archives, real data, secrets, dumps or account records into Git/Docker releases. Agent logs are not runtime dependencies. Do not commit/push unless separately requested.
