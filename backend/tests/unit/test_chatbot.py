@@ -1251,3 +1251,34 @@ def test_permission_questions_get_the_guest_answer(question):
 def test_bai_cua_toi_is_on_topic():
     result = _ask(MockProvider(), _ctx("LECTURER"), "cho em hỏi bài của tôi đâu hết rồi ạ")
     assert result.out_of_scope is False
+
+
+@pytest.mark.parametrize(
+    ("question", "author"),
+    [
+        ("Dinh, Khanh-Linh có bao nhiêu công bố", "Dinh, Khanh-Linh"),
+        ("Nguyen, Van A có mấy bài?", "Nguyen, Van A"),
+        ("Thầy Nguyen Van A có bao nhiêu công bố", "Nguyen Van A"),
+    ],
+)
+def test_count_question_opening_with_author_name_counts_that_author(question, author):
+    from app.services.chatbot import rules
+
+    chosen = rules.route(question, [], {s["name"] for s in specs_for(None)})
+    assert chosen is not None
+    assert (chosen.tool, chosen.args) == ("list_publications", {"author_name": author})
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Hệ thống có bao nhiêu công bố",
+        "Khoa CNTT có bao nhiêu công bố",
+        "Trường ICTU có bao nhiêu công bố",
+    ],
+)
+def test_count_question_without_author_name_stays_system_total(question):
+    from app.services.chatbot import rules
+
+    chosen = rules.route(question, [], {s["name"] for s in specs_for(None)})
+    assert chosen is not None and "author_name" not in chosen.args

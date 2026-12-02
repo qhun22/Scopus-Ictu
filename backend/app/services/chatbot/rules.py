@@ -161,6 +161,34 @@ _AUTHOR_NAME = re.compile(
     r"(?:tác giả|tac gia|author)\s+(.+?)\s+(?:có|co|đã|da|viết|has|wrote)\b", re.IGNORECASE
 )
 
+# "Dinh, Khanh-Linh có bao nhiêu công bố": a capitalised name opening a count question without
+# the word "tác giả". Without this the question fell through to the system-wide total.
+_LEADING_AUTHOR = re.compile(
+    r"^\s*(?P<name>[^\W\d_][\w.'\-]*(?:,?\s+[^\W\d_][\w.'\-]*){1,4})\s*,?\s+"
+    r"(?:có|co|đã|da|viết|viet)\s+(?:tất cả\s+|tat ca\s+)?(?:bao nhiêu|bao nhieu|mấy|may)\b"
+)
+
+
+def leading_author(text: str) -> str | None:
+    """Author name that opens a count question ("Dinh, Khanh-Linh có mấy bài"), else ``None``."""
+
+    match = _LEADING_AUTHOR.match(text)
+    # Only a count of papers; "Khoa CNTT có bao nhiêu giảng viên" is not about an author.
+    rest = text[match.end():] if match else ""
+    if not match or not re.search(r"\b(?:bài|bai|công bố|cong bo|paper)", rest, re.IGNORECASE):
+        return None
+    name = re.sub(
+        r"^(?:thầy|thay|cô|co|giảng viên|giang vien|gv|ts|pgs|tác giả|tac gia)\.?\s+", "",
+        match.group("name").strip(" ,."), flags=re.IGNORECASE,
+    )
+    folded = fold_text(name)
+    if re.match(r"(?:khoa|bo mon|phong|vien|truong|trung tam|nhom)\b", folded):
+        return None
+    words = name.replace(",", " ").split()
+    if not all(w[:1].isupper() for w in words) or not _looks_like_name(name.replace(",", " ")):
+        return None
+    return name
+
 # "có giảng viên X (trong hệ thống) không", "giảng viên X là ai", "tìm thầy X", "thông tin về X"
 _PERSON = r"(?:giảng viên|giang vien|gv|thầy|thay|cô|tác giả|tac gia|người|nguoi)"
 _LOOKUP_PATTERNS = (
@@ -624,6 +652,9 @@ def route(text: str, history: list[str], tool_names: set[str]) -> Route | None:
             return Route(
                 "list_publications", {"author_name": author.group(1).strip()[:120]}, certain=True
             )
+        named = leading_author(text)
+        if named:
+            return Route("list_publications", {"author_name": named[:120]}, certain=True)
         # A specific year ("năm 2021 có mấy bài", "thế năm 2021?") is that year's list.
         if year and _stat_focus(q) in {"publications", "overview", "by_year"}:
             return Route("list_publications", {"year": int(year.group(0))}, certain=True)
