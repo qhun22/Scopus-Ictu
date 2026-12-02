@@ -406,6 +406,14 @@ export default function PublicationsPage() {
     v && v.trim() ? v.trim() : NULL_STRING[locale];
 
   const pc = t.publicationPortal;
+  // Scopus vocabulary values (Document Type, Publication Stage) shown in the current locale;
+  // filters still send the raw value, unknown values fall back to the raw text.
+  const labelOf = (labels: Record<string, string>, v: string | null) => {
+    const raw = v?.trim();
+    return raw ? labels[raw.toLowerCase()] ?? raw : NULL_STRING[locale];
+  };
+  const fmtDocType = (v: string | null) => labelOf(pc.docTypeLabels, v);
+  const fmtStage = (v: string | null) => labelOf(pc.stageLabels, v);
   // Short reading citation: Authors (Year). Title. Source. DOI — Scopus profile names only.
   const citationAuthors = (names: string[] | undefined) => {
     const list = (names ?? []).filter((n) => n.trim());
@@ -637,7 +645,7 @@ export default function PublicationsPage() {
           >
             <option value="">{locale === "vi" ? "Loại tài liệu: Tất cả" : "Doc. type: All"}</option>
             {filterOptions?.document_types.map((o) => (
-              <option key={o.value} value={o.value}>{o.value} ({o.count})</option>
+              <option key={o.value} value={o.value}>{fmtDocType(o.value)} ({o.count})</option>
             ))}
           </select>
 
@@ -650,7 +658,7 @@ export default function PublicationsPage() {
           >
             <option value="">{locale === "vi" ? "Giai đoạn: Tất cả" : "Stage: All"}</option>
             {filterOptions?.publication_stages.map((o) => (
-              <option key={o.value} value={o.value}>{o.value} ({o.count})</option>
+              <option key={o.value} value={o.value}>{fmtStage(o.value)} ({o.count})</option>
             ))}
           </select>
 
@@ -744,8 +752,8 @@ export default function PublicationsPage() {
                           )}
                         </p>
                         <div className="flex flex-wrap gap-1.5 text-xs text-slate-600">
-                          {pub.document_type && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{pub.document_type}</span>}
-                          {pub.publication_stage && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{pub.publication_stage}</span>}
+                          {pub.document_type && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{fmtDocType(pub.document_type)}</span>}
+                          {pub.publication_stage && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{fmtStage(pub.publication_stage)}</span>}
                           {pub.open_access_status && <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-800">{colOa}</span>}
                           <span className="break-all px-0.5 py-0.5 text-slate-500">EID {pub.eid}</span>
                         </div>
@@ -777,7 +785,7 @@ export default function PublicationsPage() {
                   <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
                     <span className="font-medium">#{(page - 1) * pageSize + index + 1}</span>
                     <span className="rounded border border-slate-200 bg-slate-50 px-2 py-1 font-semibold text-slate-700">{fmtYear(pub.year)}</span>
-                    <span className="min-w-0 break-words">{fmtField(pub.document_type)}</span>
+                    <span className="min-w-0 break-words">{fmtDocType(pub.document_type)}</span>
                   </div>
                   <h2 className="break-words text-sm font-semibold leading-6 text-slate-800">
                     {isAdmin ? (
@@ -789,7 +797,7 @@ export default function PublicationsPage() {
                   <p className="break-words text-sm leading-5 text-slate-500">{fmtField(pub.source_title)}</p>
                   <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px] leading-5">
                     <dt className="text-slate-500">{colEid}</dt><dd className="break-all text-slate-700">{pub.eid}</dd>
-                    <dt className="text-slate-500">{colStage}</dt><dd className="break-words text-slate-700">{fmtField(pub.publication_stage)}</dd>
+                    <dt className="text-slate-500">{colStage}</dt><dd className="break-words text-slate-700">{fmtStage(pub.publication_stage)}</dd>
                     <dt className="text-slate-500">{colOa}</dt><dd className="break-words text-slate-700">{fmtField(pub.open_access_status)}</dd>
                   </dl>
                   {isAdmin ? (
@@ -872,10 +880,10 @@ export default function PublicationsPage() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap border-r border-b border-slate-100 px-2.5 py-3.5 font-medium text-slate-700 align-middle">
-                      {fmtField(pub.document_type)}
+                      {fmtDocType(pub.document_type)}
                     </td>
                     <td className="whitespace-nowrap border-r border-b border-slate-100 px-2.5 py-3.5 font-medium text-slate-700 align-middle">
-                      {fmtField(pub.publication_stage)}
+                      {fmtStage(pub.publication_stage)}
                     </td>
                     <td className="max-w-[160px] border-r border-b border-slate-100 px-2.5 py-3.5 align-middle">
                       <span className="block line-clamp-2 break-words font-medium text-slate-700">

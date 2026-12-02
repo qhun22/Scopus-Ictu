@@ -294,15 +294,6 @@ class BibtexRead(BaseModel):
     filename: str
 
 
-class TopLecturerStat(BaseModel):
-    """A lecturer counted only through APPROVED Scopus identities (public profile fields)."""
-
-    lecturer_id: UUID
-    full_name: str
-    faculty: str | None = None
-    publication_count: int
-
-
 class ExplorationStatistics(BaseModel):
     total_publications: int = 0
     publication_categories: dict[str, int] = Field(default_factory=dict)
@@ -311,9 +302,8 @@ class ExplorationStatistics(BaseModel):
     source_types: dict[str, int] = Field(default_factory=dict)
     author_positions: dict[str, int] = Field(default_factory=dict)
     position_denominator: Literal["PUBLICATIONS", "AUTHOR_SLOTS"] = "PUBLICATIONS"
-    # Publication list only (None elsewhere): top lecturers within the filtered set and the
-    # latest canonical publication update time across the whole dataset.
-    top_lecturers: list[TopLecturerStat] | None = None
+    # Publication list only (None elsewhere): latest canonical publication update time
+    # across the whole dataset.
     data_updated_at: datetime | None = None
 
 

@@ -183,18 +183,10 @@ export interface ExplorationStatistics {
   position_denominator: "PUBLICATIONS" | "AUTHOR_SLOTS";
   /** Lower-cased Scopus "Source Type" statements; "UNKNOWN" when absent or inconsistent. */
   source_types?: Record<string, number>;
-  /** Publication list only: lecturers ranked via APPROVED Scopus identities in the filtered set. */
-  top_lecturers?: TopLecturerStat[] | null;
   /** Publication list only: latest canonical publication update across the dataset. */
   data_updated_at?: string | null;
 }
 
-export interface TopLecturerStat {
-  lecturer_id: string;
-  full_name: string;
-  faculty: string | null;
-  publication_count: number;
-}
 
 export interface PublicationListQuery {
   page?: number;

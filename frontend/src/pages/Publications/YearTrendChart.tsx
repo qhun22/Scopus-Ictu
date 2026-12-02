@@ -83,6 +83,8 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
   const highlight = latest && latest.total > 0 ? latest : peak;
   const level = referenceLevel(peak?.total ?? 0);
   const hasFuture = rows.some((r) => r.future && r.total > 0);
+  // Table lists only years that have publications, newest first (the chart keeps gap years).
+  const tableRows = rows.filter((r) => r.total > 0).reverse();
 
   const pointRadius = (year: number, base: number) => (year === selectedYear ? 6 : year === highlight?.year ? 5 : base);
   const chartData = {
@@ -254,23 +256,23 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
       {unknownYear > 0 && <p className="mt-1 text-xs text-amber-700">{fill(c.unknownYear, { n: nf(unknownYear) })}</p>}
 
       {/* The same numbers as a table; each year button applies the year filter (keyboard path). */}
-      <details className="mt-2 text-sm" data-testid="yearly-counts">
+      <details className="mt-2 text-xs" data-testid="yearly-counts">
         <summary className="cursor-pointer select-none text-xs font-semibold text-brand">{c.yearlyCounts}</summary>
-        <div className="mt-2 max-h-80 overflow-auto rounded-[5px] border border-slate-200">
-          <table className="w-full text-right text-sm tabular-nums">
+        <div className="mt-2 max-h-64 max-w-full overflow-auto rounded-[5px] border border-slate-200 sm:w-fit">
+          <table className="w-full text-right text-xs tabular-nums sm:w-auto">
             <thead className="sticky top-0 bg-slate-50 text-slate-700">
               <tr>
-                <th scope="col" className="px-3 py-2 text-left font-semibold">{c.colYear}</th>
-                <th scope="col" className="px-3 py-2 font-semibold">{c.trendArticle}</th>
-                <th scope="col" className="px-3 py-2 font-semibold">{c.trendConference}</th>
-                <th scope="col" className="px-3 py-2 font-semibold">{c.trendOther}</th>
-                <th scope="col" className="px-3 py-2 font-semibold">{c.trendTotal}</th>
+                <th scope="col" className="px-2.5 py-1 text-left font-semibold">{c.colYear}</th>
+                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendArticle}</th>
+                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendConference}</th>
+                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendOther}</th>
+                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendTotal}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.map((r) => (
+              {tableRows.map((r) => (
                 <tr key={r.year} className={r.year === selectedYear ? "bg-brand-subtle" : undefined}>
-                  <th scope="row" className="px-3 py-1.5 text-left font-semibold">
+                  <th scope="row" className="px-2.5 py-0.5 text-left font-semibold">
                     <button
                       type="button"
                       aria-pressed={r.year === selectedYear}
@@ -282,10 +284,10 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
                       {r.year}{r.future ? " *" : ""}
                     </button>
                   </th>
-                  <td className="px-3 py-1.5 text-slate-700">{nf(r.article)}</td>
-                  <td className="px-3 py-1.5 text-slate-700">{nf(r.conference)}</td>
-                  <td className="px-3 py-1.5 text-slate-700">{nf(r.other)}</td>
-                  <td className="px-3 py-1.5 font-semibold text-slate-900">{nf(r.total)}</td>
+                  <td className="px-2.5 py-0.5 text-slate-700">{nf(r.article)}</td>
+                  <td className="px-2.5 py-0.5 text-slate-700">{nf(r.conference)}</td>
+                  <td className="px-2.5 py-0.5 text-slate-700">{nf(r.other)}</td>
+                  <td className="px-2.5 py-0.5 font-semibold text-slate-900">{nf(r.total)}</td>
                 </tr>
               ))}
             </tbody>

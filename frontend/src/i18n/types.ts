@@ -14,13 +14,12 @@ export interface TranslationSchema {
     overviewTitle: string; scopeAll: string; scopeFiltered: string; updatedAt: string; updatedHint: string;
     byYear: string; yearHint: string; unknownYear: string; categories: string; documentTypeAxis: string;
     articleNote: string; sourceTypes: string; sourceTypeUnknownNote: string;
-    sourceTypeLabels: Record<string, string>; topLecturers: string; topLecturersNote: string;
-    topEmpty: string; publicationsUnit: string; method: string; methodItems: string[];
-    positionsToggle: string; viewMode: string; viewTable: string; viewCitation: string;
+    sourceTypeLabels: Record<string, string>; docTypeLabels: Record<string, string>;
+    stageLabels: Record<string, string>; publicationsUnit: string; positionsToggle: string;
+    viewMode: string; viewTable: string; viewCitation: string;
     authorFilter: string; authorFilterPlaceholder: string; exportScopeNote: string;
     moreAuthors: string; noAuthors: string; citationNote: string; noYear: string; filterByYear: string;
-    clearYear: string; share: string; yearFacetNote: string;
-    trendArticle: string; trendConference: string; trendOther: string; trendTotal: string;
+    clearYear: string; trendArticle: string; trendConference: string; trendOther: string; trendTotal: string;
     trendFuture: string; trendFutureShort: string; futureNote: string; yearlyCounts: string;
     peakLabel: string; referenceLine: string; colYear: string; trendTableNote: string;
   };

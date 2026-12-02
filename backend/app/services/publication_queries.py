@@ -256,7 +256,6 @@ def list_publications(
     statistics = exploration_statistics(
         session, list(session.scalars(statement).all()), scopus_id=_trim_optional(scopus_id)
     )
-    statistics["top_lecturers"] = top_approved_lecturers(session, statement)
     statistics["data_updated_at"] = session.scalar(select(func.max(Publication.updated_at)))
 
     page_authors = load_authors(session, [row.id for row in rows])
@@ -284,46 +283,6 @@ def list_publications(
         exploration_statistics=statistics,
     )
 
-
-TOP_LECTURER_LIMIT = 5
-
-
-def top_approved_lecturers(session: Session, statement, limit: int = TOP_LECTURER_LIMIT) -> list:
-    """Active lecturers ranked by distinct publications in ``statement``'s filtered set.
-
-    Counted only through APPROVED lecturer-Scopus identities (never candidates or name
-    matches) and minus per-lecturer exclusions; ties are broken by name. Only the public
-    profile fields already shown by author lookup are returned (no staff code or email).
-    """
-
-    scoped = statement.order_by(None).with_only_columns(Publication.id).subquery()
-    publication_count = func.count(func.distinct(PublicationAuthor.publication_id))
-    rows = session.execute(
-        select(Lecturer.id, Lecturer.full_name, Lecturer.faculty, publication_count)
-        .join(LecturerScopusIdentity, LecturerScopusIdentity.lecturer_id == Lecturer.id)
-        .join(
-            PublicationAuthor,
-            PublicationAuthor.scopus_author_id == LecturerScopusIdentity.scopus_author_id,
-        )
-        .where(
-            LecturerScopusIdentity.status == "APPROVED",
-            Lecturer.is_active.is_(True),
-            PublicationAuthor.publication_id.in_(select(scoped.c.id)),
-            not_excluded(Lecturer.id, PublicationAuthor.publication_id),
-        )
-        .group_by(Lecturer.id, Lecturer.full_name, Lecturer.faculty)
-        .order_by(publication_count.desc(), Lecturer.full_name.asc(), Lecturer.id.asc())
-        .limit(limit)
-    ).all()
-    return [
-        {
-            "lecturer_id": lecturer_id,
-            "full_name": full_name,
-            "faculty": faculty,
-            "publication_count": int(count),
-        }
-        for lecturer_id, full_name, faculty, count in rows
-    ]
 
 
 def _distinct_value_counts(

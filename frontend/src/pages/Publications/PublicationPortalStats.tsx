@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { useI18n } from "../../i18n";
 import type { ExplorationStatistics } from "../../types/publication";
 import { formatTimestamp } from "../../utils/dateTime";
@@ -44,7 +43,6 @@ export default function PublicationPortalStats({ value, filtered, selectedYear, 
     .sort((a, b) => b[1] - a[1]);
   const sourceTypes = Object.entries(value.source_types ?? {}).sort((a, b) =>
     a[0] === "UNKNOWN" ? 1 : b[0] === "UNKNOWN" ? -1 : b[1] - a[1]);
-  const top = value.top_lecturers ?? [];
 
   return (
     <section className="min-w-0 space-y-3" aria-labelledby="pub-overview-title" data-testid="publication-overview">
@@ -62,9 +60,9 @@ export default function PublicationPortalStats({ value, filtered, selectedYear, 
         )}
       </div>
 
-      <div className="grid min-w-0 gap-3 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         {/* Publications by year */}
-        <div className={`${card} lg:col-span-2 2xl:col-span-1`} data-testid="year-trend">
+        <div className={card} data-testid="year-trend">
           <YearTrendChart data={yearData} unknownYear={unknownYear} selectedYear={selectedYear} onSelectYear={onSelectYear} />
         </div>
 
@@ -99,44 +97,12 @@ export default function PublicationPortalStats({ value, filtered, selectedYear, 
           </dl>
           <p className="mt-2 text-xs leading-5 text-slate-500">{c.sourceTypeUnknownNote}</p>
         </div>
-
-        {/* Top lecturers (approved links only) */}
-        <div className={card}>
-          <h3 className="text-sm font-semibold text-slate-800">{c.topLecturers}</h3>
-          {top.length ? (
-            <ol className="mt-3 space-y-2" data-testid="overview-top-lecturers">
-              {top.map((lecturer, index) => (
-                <li key={lecturer.lecturer_id} className="flex items-start gap-2.5 text-sm">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{index + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <Link to={`/search?q=${encodeURIComponent(lecturer.full_name)}`} className="break-words font-semibold text-slate-800 hover:text-brand hover:underline">
-                      {lecturer.full_name}
-                    </Link>
-                    {lecturer.faculty && <p className="truncate text-xs text-slate-500" title={lecturer.faculty}>{lecturer.faculty}</p>}
-                  </div>
-                  <span className="shrink-0 tabular-nums"><b className="text-slate-800">{nf(lecturer.publication_count)}</b></span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="mt-3 text-sm text-slate-500">{c.topEmpty}</p>
-          )}
-          <p className="mt-3 text-xs leading-5 text-slate-500">{c.topLecturersNote}</p>
-        </div>
       </div>
 
-      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-        <details className={`${card} text-sm`}>
-          <summary className="cursor-pointer select-none font-semibold text-slate-800">{c.positionsToggle}</summary>
-          <div className="mt-3"><PublicationStatistics value={value} /></div>
-        </details>
-        <details className={`${card} text-sm`} data-testid="overview-method">
-          <summary className="cursor-pointer select-none font-semibold text-slate-800">{c.method}</summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
-            {c.methodItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </details>
-      </div>
+      <details className={`${card} text-sm`}>
+        <summary className="cursor-pointer select-none font-semibold text-slate-800">{c.positionsToggle}</summary>
+        <div className="mt-3"><PublicationStatistics value={value} /></div>
+      </details>
     </section>
   );
 }
