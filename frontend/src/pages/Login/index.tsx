@@ -206,12 +206,13 @@ export default function LoginPage() {
   return (
     <>
       <PageLoadingBar showOverlay={false} />
-      <main className="flex min-h-screen items-center justify-center bg-[#eef2f7] px-4 py-10 sm:px-6">
-      <div className="w-full max-w-[960px] overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.06)]">
+      <main className="flex min-h-[100dvh] items-stretch justify-center overflow-x-hidden bg-white sm:items-center sm:bg-[#eef2f7] sm:px-6 sm:py-10">
+      {/* Phone: the white form fills the whole screen; larger screens: a centred card. */}
+      <div className="flex w-full max-w-[960px] flex-col justify-center overflow-hidden bg-white sm:block sm:rounded-[5px] sm:border sm:border-slate-200/80 sm:shadow-[0_20px_50px_rgba(15,23,42,0.06)]">
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Cột trái: Branding ICTU */}
-          <section className="flex flex-col items-center justify-center bg-[#fbfcfe] p-10 text-center md:border-r md:border-slate-200/80 md:p-14">
-            <div className="relative flex h-28 w-28 items-center justify-center">
+          <section className="flex flex-col items-center justify-center bg-white px-6 sm:bg-[#fbfcfe] pb-0 pt-6 text-center md:border-r md:border-slate-200/80 md:px-8 md:py-14">
+            <div className="relative flex h-16 w-16 items-center justify-center sm:h-28 sm:w-28">
               {!logoLoaded && (
                 <div className="absolute inset-0 rounded-full bg-slate-200 shadow-md ring-4 ring-white animate-pulse" />
               )}
@@ -229,31 +230,32 @@ export default function LoginPage() {
                     setLogoLoaded(true);
                   }
                 }}
-                className={`h-28 w-28 rounded-full bg-white object-contain shadow-md ring-4 ring-white transition-opacity duration-500 ${logoLoaded ? "opacity-100" : "opacity-0"}`}
+                className={`h-16 w-16 rounded-full bg-white object-contain sm:h-28 sm:w-28 shadow-md ring-4 ring-white transition-opacity duration-500 ${logoLoaded ? "opacity-100" : "opacity-0"}`}
               />
             </div>
 
-            <p className="mt-7 text-xs font-semibold uppercase leading-relaxed tracking-wider text-[#334155] sm:text-sm sm:tracking-widest">
+            {/* Phone: logo only. Desktop: the university name stays on one line. */}
+            <p className="mt-7 hidden whitespace-nowrap text-[clamp(0.55rem,1.1vw,0.75rem)] font-semibold uppercase leading-relaxed tracking-[0.02em] text-[#334155] md:block">
               ĐẠI HỌC CÔNG NGHỆ THÔNG TIN & TRUYỀN THÔNG THÁI NGUYÊN
             </p>
 
-            <h1 className="brand-title mt-3 font-black uppercase tracking-wide text-[#3A5FC3]">
+            <h1 className="brand-title mt-3 hidden font-black uppercase tracking-wide text-[#3A5FC3] md:block">
               CỔNG THÔNG TIN SCOPUS ICTU
             </h1>
           </section>
 
           {/* Cột phải: Form Đăng nhập */}
-          <section className="flex flex-col justify-center bg-white p-8 sm:p-10 md:p-12">
-            <h2 className="text-center text-2xl font-bold uppercase tracking-tight text-slate-800 md:text-[26px]">
+          <section className="flex flex-col justify-center bg-white px-5 pb-6 pt-4 sm:p-10 md:p-12">
+            <h2 className="text-center text-xl font-bold uppercase tracking-tight text-slate-800 sm:text-2xl md:text-[26px]">
               ĐĂNG NHẬP TÀI KHOẢN
             </h2>
 
-            <form noValidate onSubmit={handleSubmit} className="mt-7 space-y-5">
+            <form noValidate onSubmit={handleSubmit} className="mt-4 space-y-3 sm:mt-7 sm:space-y-5">
               {/* Trường 1: Email */}
               <div>
                 <label
                   htmlFor="email"
-                  className="mb-2 block text-sm font-semibold text-slate-700"
+                  className="mb-1.5 block text-sm font-semibold text-slate-700 sm:mb-2"
                 >
                   Email
                 </label>
@@ -307,7 +309,7 @@ export default function LoginPage() {
               <div>
                 <label
                   htmlFor="password"
-                  className="mb-2 block text-sm font-semibold text-slate-700"
+                  className="mb-1.5 block text-sm font-semibold text-slate-700 sm:mb-2"
                 >
                   Mật khẩu
                 </label>
@@ -405,7 +407,7 @@ export default function LoginPage() {
               </div>
 
               {/* Phân cách "HOẶC" */}
-              <div className="relative my-4 flex items-center justify-center">
+              <div className="relative my-2 flex items-center justify-center sm:my-4">
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-slate-200" />
                 </div>
