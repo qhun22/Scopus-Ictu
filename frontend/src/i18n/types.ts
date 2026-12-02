@@ -18,10 +18,12 @@ export interface TranslationSchema {
     stageLabels: Record<string, string>; publicationsUnit: string; positionsToggle: string;
     viewMode: string; viewTable: string; viewCitation: string;
     authorFilter: string; authorFilterPlaceholder: string; exportScopeNote: string;
-    moreAuthors: string; noAuthors: string; citationNote: string; noYear: string; filterByYear: string;
+    moreAuthors: string; noAuthors: string; citationNote: string; citationInternalAuthor: string; citationScopusAuthor: string; noYear: string; filterByYear: string;
     clearYear: string; trendArticle: string; trendConference: string; trendOther: string; trendTotal: string;
     trendFuture: string; trendFutureShort: string; futureNote: string; yearlyCounts: string;
     peakLabel: string; referenceLine: string; colYear: string; trendTableNote: string;
+    detailsToggle: string; moreInfo: string; moreStats: string; statsRegion: string;
+    showingRange: string; updatedShort: string; filtersRegion: string;
   };
   publicationSourceHistory: {
     importResults: string; importResultsHint: string; noLedger: string; partial: string;

@@ -39,6 +39,7 @@ from app.schemas.publication_api import (
     PublicationFilterOption,
     PublicationFilterOptions,
     PublicationLecturerLinkRead,
+    PublicationListAuthor,
     PublicationListItem,
     PublicationListResponse,
     PublicationProvenanceRead,
@@ -258,7 +259,9 @@ def list_publications(
     )
     statistics["data_updated_at"] = session.scalar(select(func.max(Publication.updated_at)))
 
-    page_authors = load_authors(session, [row.id for row in rows])
+    page_ids = [row.id for row in rows]
+    page_authors = load_authors(session, page_ids)
+    approved_positions = _approved_link_positions(session, page_ids)
 
     return PublicationListResponse(
         items=[
@@ -274,6 +277,21 @@ def list_publications(
                 publication_stage=row.publication_stage,
                 open_access_status=row.open_access_status,
                 author_names=[a.preferred_name for a in page_authors[row.id] if a.preferred_name],
+                volume=row.volume,
+                issue=row.issue,
+                art_no=row.art_no,
+                page_start=row.page_start,
+                page_end=row.page_end,
+                authors=[
+                    PublicationListAuthor(
+                        author_order=a.author_order,
+                        scopus_id=a.scopus_id,
+                        preferred_name=a.preferred_name,
+                        approved_ictu_link=(row.id, a.author_order) in approved_positions,
+                    )
+                    for a in page_authors[row.id]
+                    if a.preferred_name
+                ],
             )
             for row in rows
         ],
@@ -462,6 +480,28 @@ def _approved_lecturer_link_rows(
             Lecturer.full_name.asc(),
         )
     ).all()
+
+
+def _approved_link_positions(
+    session: Session, publication_ids: Sequence[uuid.UUID]
+) -> set[tuple[uuid.UUID, int]]:
+    """(publication_id, author_order) pairs backed by an APPROVED, non-excluded lecturer link."""
+
+    if not publication_ids:
+        return set()
+    rows = session.execute(
+        select(PublicationAuthor.publication_id, PublicationAuthor.author_order)
+        .join(
+            LecturerScopusIdentity,
+            LecturerScopusIdentity.scopus_author_id == PublicationAuthor.scopus_author_id,
+        )
+        .where(
+            PublicationAuthor.publication_id.in_(publication_ids),
+            LecturerScopusIdentity.status == "APPROVED",
+            not_excluded(LecturerScopusIdentity.lecturer_id, PublicationAuthor.publication_id),
+        )
+    ).all()
+    return {(pid, order) for pid, order in rows}
 
 
 def _accept_decisions_by_identity(

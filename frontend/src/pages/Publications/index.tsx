@@ -16,6 +16,9 @@ import { saveBlob } from "../../utils/saveBlob";
 import Button from "../../components/ui/Button";
 import PublicationDetailModal from "./PublicationDetailModal";
 import PublicationPortalStats from "./PublicationPortalStats";
+import CitationEntry from "./citation";
+import InfoTip from "./InfoTip";
+import { formatTimestamp } from "../../utils/dateTime";
 import type { ExplorationStatistics } from "../../types/publication";
 import { getAppScrollTop, scrollAppTo } from "../../utils/appScroll";
 import { getSearch } from "../../api/search";
@@ -24,15 +27,14 @@ const DEFAULT_PAGE_SIZE = 20;
 const FILTER_DELAY_MS = 350;
 const LIST_STATE_KEY = "pub-list-state";
 const VIEW_MODE_KEY = "pub-view-mode";
-const CITATION_AUTHOR_LIMIT = 6;
 
 type ViewMode = "table" | "citation";
 
 function readViewMode(): ViewMode {
   try {
-    return localStorage.getItem(VIEW_MODE_KEY) === "citation" ? "citation" : "table";
+    return localStorage.getItem(VIEW_MODE_KEY) === "table" ? "table" : "citation";
   } catch {
-    return "table";
+    return "citation";
   }
 }
 
@@ -413,26 +415,11 @@ export default function PublicationsPage() {
     return raw ? labels[raw.toLowerCase()] ?? raw : NULL_STRING[locale];
   };
   const fmtDocType = (v: string | null) => labelOf(pc.docTypeLabels, v);
+  const nfmt = (n: number) => n.toLocaleString(locale === "vi" ? "vi-VN" : "en-US");
+  const fill = (template: string, values: Record<string, string>) =>
+    template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
   const fmtStage = (v: string | null) => labelOf(pc.stageLabels, v);
-  // Short reading citation: Authors (Year). Title. Source. DOI — Scopus profile names only.
-  const citationAuthors = (names: string[] | undefined) => {
-    const list = (names ?? []).filter((n) => n.trim());
-    if (!list.length) return pc.noAuthors;
-    const shown = list.slice(0, CITATION_AUTHOR_LIMIT).join("; ");
-    const rest = list.length - CITATION_AUTHOR_LIMIT;
-    return rest > 0 ? `${shown}; ${pc.moreAuthors.replace("{n}", String(rest))}` : shown;
-  };
-  const doiHref = (doi: string) => {
-    const bare = doi.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
-    return /^10\.\d{4,9}\/\S+$/.test(bare) ? { bare, href: `https://doi.org/${bare}` } : null;
-  };
   const exportScopeLimited = !!authorDebounced.trim() || !!scopusIdFilter || appliedFilters.missing_doi;
-  const statsFiltered = hasAnyInputForStats();
-  function hasAnyInputForStats() {
-    return !!scopusIdFilter || !!qDebounced || !!authorDebounced.trim() || appliedFilters.year !== undefined ||
-      !!appliedFilters.document_type || !!appliedFilters.publication_stage ||
-      !!appliedFilters.open_access_status || appliedFilters.missing_doi;
-  }
 
   // ── Labels ────────────────────────────────────────────────────────────
   const colStt = "STT";
@@ -497,7 +484,7 @@ export default function PublicationsPage() {
   };
 
   return (
-    <div className="publications-page app-page-container min-w-0 space-y-4 pb-24 sm:space-y-5 xl:pb-0">
+    <div className="publications-page app-page-container min-w-0 space-y-4 pb-24 xl:pb-0">
       {/* ── Page Header ──────────────────────────────────────────────────── */}
       <div className="flex flex-col items-stretch justify-between gap-3 xl:flex-row xl:items-start">
         <div className="min-w-0">
@@ -506,6 +493,12 @@ export default function PublicationsPage() {
           </h1>
           <p className="mt-0.5 text-sm text-slate-500">{subtitleText}</p>
         </div>
+        <div className="flex flex-col items-start gap-1.5 xl:items-end">
+        {exploration?.data_updated_at && (
+          <p className="text-xs text-slate-500" title={pc.updatedHint} data-testid="overview-updated">
+            {pc.updatedShort}: <span className="font-semibold text-slate-700">{formatTimestamp(exploration.data_updated_at)}</span>
+          </p>
+        )}
         {isAdmin && (
           <div className="flex flex-col items-end gap-1">
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -535,6 +528,7 @@ export default function PublicationsPage() {
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* Overview of the filtered set; kept on screen (dimmed) while a new filter loads. */}
@@ -542,7 +536,6 @@ export default function PublicationsPage() {
         <div className={`min-w-0 transition-opacity ${isFiltering ? "opacity-60" : ""}`} aria-busy={isFiltering}>
           <PublicationPortalStats
             value={exploration}
-            filtered={statsFiltered}
             selectedYear={appliedFilters.year}
             onSelectYear={handleSelectYear}
             yearFacet={filterOptions?.year_counts ? { counts: filterOptions.year_counts, unknown: filterOptions.unknown_year_count ?? 0 } : null}
@@ -572,8 +565,8 @@ export default function PublicationsPage() {
         </div>
       )}
 
-      {/* ── Filter Bar: row 1 = search + reset, row 2 = filters + apply ───── */}
-      <div className="pub-filters rounded-[5px] border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
+      {/* ── Filter Bar: row 1 = search + reset, row 2 = filters (apply live) ── */}
+      <div className="pub-filters space-y-2 rounded-[5px] border border-slate-200 bg-white p-3" role="search" aria-label={pc.filtersRegion}>
         {/* Row 1: search + reset */}
         <div className="flex min-w-0 items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -588,8 +581,12 @@ export default function PublicationsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t.publicationMobile.searchPlaceholder}
-              className="h-control w-full rounded-[5px] border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#3A5FC3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
+              title={t.publicationExploration.keywordHint}
+              className="h-control w-full rounded-[5px] border border-slate-200 bg-slate-50/50 pl-9 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#3A5FC3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
             />
+            <div className="absolute inset-y-0 right-0 flex items-center pr-2.5">
+              <InfoTip label={pc.moreInfo} align="right" text={t.publicationExploration.keywordHint} />
+            </div>
           </div>
 
           <Button
@@ -608,7 +605,7 @@ export default function PublicationsPage() {
         </div>
 
         {/* Row 2: filters — equal-width columns, apply live on change */}
-        <div className={`grid min-w-0 grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3 ${isAdmin ? "2xl:!grid-cols-6" : "2xl:!grid-cols-5"}`}>
+        <div className={`grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-3 ${isAdmin ? "xl:!grid-cols-6" : "xl:!grid-cols-5"}`}>
           {/* Author — Scopus preferred name, matched by the list API's author_name filter */}
           <input
             type="search"
@@ -689,25 +686,33 @@ export default function PublicationsPage() {
             </label>
           )}
         </div>
-        <p className="text-xs text-slate-500">{t.publicationExploration.keywordHint}</p>
       </div>
 
-      {/* ── View mode: table (default) or reading citations ─────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label={pc.viewMode} className="inline-flex rounded-[5px] border border-slate-200 bg-white p-0.5" data-testid="view-mode">
-          {(["table", "citation"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={viewMode === mode}
-              onClick={() => setViewMode(mode)}
-              className={`h-8 rounded-[4px] px-3 text-sm font-semibold transition-colors ${viewMode === mode ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50"}`}
-            >
-              {mode === "table" ? pc.viewTable : pc.viewCitation}
-            </button>
-          ))}
+      {/* ── Result count (left) + view mode: citation (default) | table (right) ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2" data-testid="result-bar">
+        <p className="text-sm text-slate-600" aria-live="polite" data-testid="result-count">
+          {loading && items.length === 0 ? loadingLabel : fill(pc.showingRange, {
+            from: nfmt(items.length ? (page - 1) * pageSize + 1 : 0),
+            to: nfmt((page - 1) * pageSize + items.length),
+            n: nfmt(total),
+          })}
+        </p>
+        <div className="flex items-center gap-2">
+          {viewMode === "citation" && <InfoTip label={pc.moreInfo} align="right" text={pc.citationNote} />}
+          <div role="group" aria-label={pc.viewMode} className="inline-flex rounded-[5px] border border-slate-200 bg-white p-0.5" data-testid="view-mode">
+            {(["citation", "table"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={viewMode === mode}
+                onClick={() => setViewMode(mode)}
+                className={`h-8 rounded-[4px] px-3 text-sm font-semibold transition-colors ${viewMode === mode ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50"}`}
+              >
+                {mode === "table" ? pc.viewTable : pc.viewCitation}
+              </button>
+            ))}
+          </div>
         </div>
-        {viewMode === "citation" && <p className="min-w-0 flex-1 text-xs text-slate-500 sm:text-right">{pc.citationNote}</p>}
       </div>
 
       {/* ── Table ───────────────────────────────────────────────────────── */}
@@ -726,39 +731,34 @@ export default function PublicationsPage() {
             ) : items.length === 0 ? (
               <p className="p-6 text-center text-sm text-slate-500">{noDataLabel}</p>
             ) : (
-              <ol className="divide-y divide-slate-200/80" start={(page - 1) * pageSize + 1}>
+              <ol className="divide-y divide-slate-200/80">
                 {items.map((pub, index) => {
-                  const doi = pub.doi ? doiHref(pub.doi) : null;
                   const detailHref = `/publications/${encodeURIComponent(pub.eid)}`;
+                  const stage = pub.publication_stage?.trim();
                   return (
-                    <li key={pub.eid} className="flex min-w-0 gap-3 p-3.5 sm:p-4">
-                      <span className="w-8 shrink-0 pt-0.5 text-right text-sm tabular-nums text-slate-500">{(page - 1) * pageSize + index + 1}.</span>
-                      <div className="min-w-0 flex-1 space-y-1.5 text-sm leading-6 text-slate-700">
-                        <p className="break-words">
-                          <span>{citationAuthors(pub.author_names)}</span>{" "}
-                          <span>({pub.year ?? pc.noYear}).</span>{" "}
-                          {isAdmin ? (
-                            <button type="button" className="text-left font-semibold text-slate-900 hover:text-brand hover:underline" onClick={() => setSelectedEid(pub.eid)}>{pub.title}</button>
-                          ) : (
-                            <Link to={detailHref} onClick={saveListState} className="font-semibold text-slate-900 hover:text-brand hover:underline">{pub.title}</Link>
-                          )}
-                          {". "}
-                          {pub.source_title?.trim() && <i className="text-slate-700">{pub.source_title.trim()}.</i>}
-                          {doi && (
-                            <>
-                              {" "}
-                              <a href={doi.href} target="_blank" rel="noopener noreferrer" className="break-all text-brand hover:underline">https://doi.org/{doi.bare}</a>
-                            </>
-                          )}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5 text-xs text-slate-600">
-                          {pub.document_type && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{fmtDocType(pub.document_type)}</span>}
-                          {pub.publication_stage && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{fmtStage(pub.publication_stage)}</span>}
-                          {pub.open_access_status && <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-800">{colOa}</span>}
-                          <span className="break-all px-0.5 py-0.5 text-slate-500">EID {pub.eid}</span>
+                    <CitationEntry
+                      key={pub.eid}
+                      pub={pub}
+                      number={(page - 1) * pageSize + index + 1}
+                      labels={{
+                        noAuthors: pc.noAuthors,
+                        noYear: pc.noYear,
+                        internalAuthorTitle: pc.citationInternalAuthor,
+                        scopusAuthorTitle: pc.citationScopusAuthor,
+                      }}
+                      onInternalNavigate={saveListState}
+                      title={isAdmin ? (
+                        <button type="button" className="text-left font-semibold text-slate-900 hover:text-brand hover:underline" onClick={() => setSelectedEid(pub.eid)}>{pub.title}</button>
+                      ) : (
+                        <Link to={detailHref} onClick={saveListState} className="font-semibold text-slate-900 hover:text-brand hover:underline">{pub.title}</Link>
+                      )}
+                      badges={(pub.document_type || (stage && stage.toLowerCase() !== "final")) ? (
+                        <div className="flex flex-wrap gap-1 text-[11px] leading-4 text-slate-600">
+                          {pub.document_type && <span className="rounded-[4px] border border-slate-200 bg-slate-50 px-1.5 py-px">{fmtDocType(pub.document_type)}</span>}
+                          {stage && stage.toLowerCase() !== "final" && <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-px text-amber-800">{fmtStage(stage)}</span>}
                         </div>
-                      </div>
-                    </li>
+                      ) : null}
+                    />
                   );
                 })}
               </ol>

@@ -7,15 +7,17 @@ import { saveBlob } from "../../utils/saveBlob";
 
 const panel = "min-w-0 rounded-[5px] border border-slate-200 bg-white p-4 sm:p-5 space-y-3";
 
-export function PublicationStatistics({ value }: { value?: ExplorationStatistics | null }) {
+export function PublicationStatistics({ value, positionsOnly = false }: { value?: ExplorationStatistics | null; positionsOnly?: boolean }) {
   const { t } = useI18n();
   const c = t.publicationExploration;
   if (!value) return null;
-  return <section className={panel} data-testid="exploration-statistics">
-    <h2 className="font-bold text-slate-800">{c.statistics} · {value.total_publications}</h2>
+  const blocks = ([[c.categories, value.publication_categories, c.categoryLabels], [c.positions, value.author_positions, c.positionLabels]] as const)
+    .filter(([title]) => !positionsOnly || title === c.positions);
+  return <section className={positionsOnly ? "min-w-0 space-y-3" : panel} data-testid="exploration-statistics">
+    {!positionsOnly && <h2 className="font-bold text-slate-800">{c.statistics} · {value.total_publications}</h2>}
     <p className="text-sm text-slate-600">{value.position_denominator === "AUTHOR_SLOTS" ? c.slotScope : c.publicationScope}</p>
-    <div className="grid gap-4 sm:grid-cols-2">
-      {([[c.categories, value.publication_categories, c.categoryLabels], [c.positions, value.author_positions, c.positionLabels]] as const).map(([title, counts, labels]) => <div key={title}>
+    <div className={`grid gap-4 ${positionsOnly ? "sm:max-w-md" : "sm:grid-cols-2"}`}>
+      {blocks.map(([title, counts, labels]) => <div key={title}>
         <h3 className="mb-2 text-sm font-semibold">{title}</h3>
         <dl className="space-y-1 text-sm">{Object.entries(counts).map(([key, count]) => <div key={key} className="flex justify-between gap-3"><dt>{labels[key] ?? key}</dt><dd className="font-semibold tabular-nums">{count}</dd></div>)}</dl>
       </div>)}

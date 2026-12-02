@@ -27,6 +27,24 @@ class PublicationListItem(BaseModel):
     # Scopus preferred names in author order (the same public names as the detail page),
     # for the citation view; never lecturer names.
     author_names: list[str] = Field(default_factory=list)
+    # Citation metadata exactly as normalized from Scopus (None when the source had none).
+    volume: str | None = None
+    issue: str | None = None
+    art_no: str | None = None
+    page_start: str | None = None
+    page_end: str | None = None
+    # Same author order as author_names, with the Scopus Author ID and whether that position
+    # has an APPROVED lecturer link (a boolean only; no lecturer data in the public list).
+    authors: list[PublicationListAuthor] = Field(default_factory=list)
+
+
+class PublicationListAuthor(BaseModel):
+    """One author position in a list item's citation."""
+
+    author_order: int
+    scopus_id: str
+    preferred_name: str
+    approved_ictu_link: bool = False
 
 
 class PublicationListResponse(BaseModel):
@@ -307,6 +325,7 @@ class ExplorationStatistics(BaseModel):
     data_updated_at: datetime | None = None
 
 
+PublicationListItem.model_rebuild()
 PublicationListResponse.model_rebuild()
 PublicationFilterOptions.model_rebuild()
 PublicationDetailResponse.model_rebuild()

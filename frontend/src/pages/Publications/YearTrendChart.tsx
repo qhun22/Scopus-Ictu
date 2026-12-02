@@ -14,6 +14,7 @@ import {
 } from "chart.js";
 import { useI18n } from "../../i18n";
 import { buildYearSeries } from "../Dashboard/charts/PublicationsByYearChart";
+import InfoTip from "./InfoTip";
 
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Tooltip);
 
@@ -59,20 +60,27 @@ function typeCount(types: Record<string, number> | undefined, name: string): num
   return Object.entries(types).reduce((sum, [key, n]) => (key.trim().toLowerCase() === name ? sum + n : sum), 0);
 }
 
-export default function YearTrendChart({ data, unknownYear, selectedYear, onSelectYear }: Props) {
-  const { locale, t } = useI18n();
-  const c = t.publicationPortal;
-  const nf = (n: number) => n.toLocaleString(locale === "vi" ? "vi-VN" : "en-US");
-  const currentYear = new Date().getFullYear();
+export interface TrendRow { year: number; total: number; article: number; conference: number; other: number; future: boolean }
 
+/** One row per year on a continuous axis (gap years = 0); years after the current one are flagged. */
+export function buildTrendRows(data: YearTypeCount[]): TrendRow[] {
+  const currentYear = new Date().getFullYear();
   const byYear = new Map(data.map((d) => [d.year, d]));
   const { points } = buildYearSeries(data.map((d) => ({ year: d.year, count: d.count })));
-  const rows = points.map((p) => {
+  return points.map((p) => {
     const types = byYear.get(p.year)?.document_types;
     const article = typeCount(types, "article");
     const conference = typeCount(types, "conference paper");
     return { year: p.year, total: p.count, article, conference, other: Math.max(0, p.count - article - conference), future: p.year > currentYear };
   });
+}
+
+export default function YearTrendChart({ data, unknownYear, selectedYear, onSelectYear }: Props) {
+  const { locale, t } = useI18n();
+  const c = t.publicationPortal;
+  const nf = (n: number) => n.toLocaleString(locale === "vi" ? "vi-VN" : "en-US");
+
+  const rows = buildTrendRows(data);
   const labels = rows.map((r) => String(r.year));
   // Lines stop at the current year; later years (already recorded, e.g. articles in press)
   // are shown only as open circles so a partial future year never reads as a trend.
@@ -83,16 +91,14 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
   const highlight = latest && latest.total > 0 ? latest : peak;
   const level = referenceLevel(peak?.total ?? 0);
   const hasFuture = rows.some((r) => r.future && r.total > 0);
-  // Table lists only years that have publications, newest first (the chart keeps gap years).
-  const tableRows = rows.filter((r) => r.total > 0).reverse();
 
   const pointRadius = (year: number, base: number) => (year === selectedYear ? 6 : year === highlight?.year ? 5 : base);
   const chartData = {
     labels,
     datasets: [
-      { label: c.trendArticle, data: line((r) => r.article), borderColor: COLORS.article, backgroundColor: COLORS.article, borderWidth: 2, tension: 0.2, pointRadius: rows.map((r) => (r.year === selectedYear ? 4 : 0)), pointHoverRadius: 4 },
-      { label: c.trendConference, data: line((r) => r.conference), borderColor: COLORS.conference, backgroundColor: COLORS.conference, borderWidth: 2, tension: 0.2, pointRadius: rows.map((r) => (r.year === selectedYear ? 4 : 0)), pointHoverRadius: 4 },
-      { label: c.trendTotal, data: line((r) => r.total), borderColor: COLORS.total, backgroundColor: COLORS.total, borderWidth: 3, tension: 0.2, pointRadius: rows.map((r) => pointRadius(r.year, 0)), pointHoverRadius: 5 },
+      { label: c.trendArticle, data: line((r) => r.article), borderColor: COLORS.article, backgroundColor: COLORS.article, borderWidth: 2, tension: 0, pointRadius: rows.map((r) => (r.year === selectedYear ? 4 : 0)), pointHoverRadius: 4 },
+      { label: c.trendConference, data: line((r) => r.conference), borderColor: COLORS.conference, backgroundColor: COLORS.conference, borderWidth: 2, tension: 0, pointRadius: rows.map((r) => (r.year === selectedYear ? 4 : 0)), pointHoverRadius: 4 },
+      { label: c.trendTotal, data: line((r) => r.total), borderColor: COLORS.total, backgroundColor: COLORS.total, borderWidth: 3, tension: 0, pointRadius: rows.map((r) => pointRadius(r.year, 0)), pointHoverRadius: 5 },
       {
         label: c.trendFuture,
         data: rows.map((r) => (r.future ? r.total : null)),
@@ -209,6 +215,7 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
         grid: { display: false },
         ticks: {
           autoSkip: true,
+          autoSkipPadding: 12,
           maxRotation: 0,
           font: (ctx) => ({ size: 12, weight: rows[ctx.index]?.year === highlight?.year || rows[ctx.index]?.year === selectedYear ? "bold" : "normal" }),
           color: (ctx) => (rows[ctx.index]?.year === highlight?.year || rows[ctx.index]?.year === selectedYear ? COLORS.total : "#475569"),
@@ -228,7 +235,10 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
   return (
     <div className="min-w-0">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold text-slate-800">{c.byYear}</h3>
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-semibold text-slate-800">{c.byYear}</h3>
+          <InfoTip label={c.moreInfo} text={`${c.yearHint}${hasFuture ? ` ${c.futureNote}` : ""}`} />
+        </div>
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" aria-hidden="true">
           {legend.map((item) => (
             <li key={item.label} className="flex items-center gap-1.5" style={{ color: item.color }}>
@@ -239,62 +249,78 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
         </ul>
       </div>
       {rows.length ? (
-        <div className="relative h-52 sm:h-60">
+        <div className="relative h-52 lg:h-56">
           <Line data={chartData} options={options} plugins={[overlay]} role="img" aria-label={ariaLabel} />
         </div>
       ) : (
         <p className="py-8 text-center text-sm text-slate-500">—</p>
       )}
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
-        <p>{c.yearHint}{hasFuture ? ` ${c.futureNote}` : ""}</p>
-        {selectedYear !== undefined && (
-          <button type="button" onClick={() => onSelectYear(undefined)} className="font-semibold text-brand hover:underline">
-            {c.clearYear} ({selectedYear})
-          </button>
-        )}
-      </div>
-      {unknownYear > 0 && <p className="mt-1 text-xs text-amber-700">{fill(c.unknownYear, { n: nf(unknownYear) })}</p>}
-
-      {/* The same numbers as a table; each year button applies the year filter (keyboard path). */}
-      <details className="mt-2 text-xs" data-testid="yearly-counts">
-        <summary className="cursor-pointer select-none text-xs font-semibold text-brand">{c.yearlyCounts}</summary>
-        <div className="mt-2 max-h-64 max-w-full overflow-auto rounded-[5px] border border-slate-200 sm:w-fit">
-          <table className="w-full text-right text-xs tabular-nums sm:w-auto">
-            <thead className="sticky top-0 bg-slate-50 text-slate-700">
-              <tr>
-                <th scope="col" className="px-2.5 py-1 text-left font-semibold">{c.colYear}</th>
-                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendArticle}</th>
-                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendConference}</th>
-                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendOther}</th>
-                <th scope="col" className="px-2.5 py-1 font-semibold">{c.trendTotal}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {tableRows.map((r) => (
-                <tr key={r.year} className={r.year === selectedYear ? "bg-brand-subtle" : undefined}>
-                  <th scope="row" className="px-2.5 py-0.5 text-left font-semibold">
-                    <button
-                      type="button"
-                      aria-pressed={r.year === selectedYear}
-                      aria-label={fill(c.filterByYear, { y: r.year })}
-                      disabled={r.total === 0}
-                      onClick={() => onSelectYear(r.year === selectedYear ? undefined : r.year)}
-                      className="text-slate-800 hover:text-brand hover:underline disabled:text-slate-400 disabled:no-underline"
-                    >
-                      {r.year}{r.future ? " *" : ""}
-                    </button>
-                  </th>
-                  <td className="px-2.5 py-0.5 text-slate-700">{nf(r.article)}</td>
-                  <td className="px-2.5 py-0.5 text-slate-700">{nf(r.conference)}</td>
-                  <td className="px-2.5 py-0.5 text-slate-700">{nf(r.other)}</td>
-                  <td className="px-2.5 py-0.5 font-semibold text-slate-900">{nf(r.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {(selectedYear !== undefined || unknownYear > 0) && (
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2 text-xs">
+          {unknownYear > 0 ? <p className="text-amber-700">{fill(c.unknownYear, { n: nf(unknownYear) })}</p> : <span />}
+          {selectedYear !== undefined && (
+            <button type="button" onClick={() => onSelectYear(undefined)} className="font-semibold text-brand hover:underline">
+              {c.clearYear} ({selectedYear})
+            </button>
+          )}
         </div>
-        <p className="mt-1 text-xs text-slate-500">{c.trendTableNote}</p>
-      </details>
+      )}
+    </div>
+  );
+}
+
+/** The chart's numbers as a table; each year button applies the year filter (keyboard path). */
+export function YearlyCountsTable({ rows, selectedYear, onSelectYear }: { rows: TrendRow[]; selectedYear?: number; onSelectYear: (year: number | undefined) => void }) {
+  const { locale, t } = useI18n();
+  const c = t.publicationPortal;
+  const nf = (n: number) => n.toLocaleString(locale === "vi" ? "vi-VN" : "en-US");
+  // Only years that have publications, newest first (the chart keeps gap years).
+  const tableRows = rows.filter((r) => r.total > 0).reverse();
+  // Split into up to three side-by-side tables so the panel stays short on wide screens.
+  const perColumn = Math.max(6, Math.ceil(tableRows.length / 3));
+  const chunks: TrendRow[][] = [];
+  for (let i = 0; i < tableRows.length; i += perColumn) chunks.push(tableRows.slice(i, i + perColumn));
+  return (
+    <div data-testid="yearly-counts">
+      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {chunks.map((chunk, index) => (
+          <div key={index} className="min-w-0 overflow-x-auto rounded-[5px] border border-slate-200">
+            <table className="w-full text-right text-xs tabular-nums">
+              <thead className="bg-slate-50 text-slate-700">
+                <tr>
+                  <th scope="col" className="px-3 py-1.5 text-left font-semibold">{c.colYear}</th>
+                  <th scope="col" className="px-3 py-1.5 font-semibold">{c.trendArticle}</th>
+                  <th scope="col" className="px-3 py-1.5 font-semibold">{c.trendConference}</th>
+                  <th scope="col" className="px-3 py-1.5 font-semibold">{c.trendOther}</th>
+                  <th scope="col" className="px-3 py-1.5 font-semibold">{c.trendTotal}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {chunk.map((r) => (
+                  <tr key={r.year} className={r.year === selectedYear ? "bg-brand-subtle" : undefined}>
+                    <th scope="row" className="px-3 py-1 text-left font-semibold">
+                      <button
+                        type="button"
+                        aria-pressed={r.year === selectedYear}
+                        aria-label={fill(c.filterByYear, { y: r.year })}
+                        onClick={() => onSelectYear(r.year === selectedYear ? undefined : r.year)}
+                        className="text-slate-800 hover:text-brand hover:underline"
+                      >
+                        {r.year}{r.future ? " *" : ""}
+                      </button>
+                    </th>
+                    <td className="px-3 py-1 text-slate-700">{nf(r.article)}</td>
+                    <td className="px-3 py-1 text-slate-700">{nf(r.conference)}</td>
+                    <td className="px-3 py-1 text-slate-700">{nf(r.other)}</td>
+                    <td className="px-3 py-1 font-semibold text-slate-900">{nf(r.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-slate-500">{c.trendTableNote}</p>
     </div>
   );
 }
