@@ -49,6 +49,7 @@ from app.services.publication_exploration import (
     build_bibtex,
     complete_author_list,
     exploration_statistics,
+    load_authors,
     load_sources,
     publication_category,
     supplement,
@@ -252,6 +253,14 @@ def list_publications(
         .limit(page_size)
     ).all()
 
+    statistics = exploration_statistics(
+        session, list(session.scalars(statement).all()), scopus_id=_trim_optional(scopus_id)
+    )
+    statistics["top_lecturers"] = top_approved_lecturers(session, statement)
+    statistics["data_updated_at"] = session.scalar(select(func.max(Publication.updated_at)))
+
+    page_authors = load_authors(session, [row.id for row in rows])
+
     return PublicationListResponse(
         items=[
             PublicationListItem(
@@ -265,16 +274,56 @@ def list_publications(
                 document_type=row.document_type,
                 publication_stage=row.publication_stage,
                 open_access_status=row.open_access_status,
+                author_names=[a.preferred_name for a in page_authors[row.id] if a.preferred_name],
             )
             for row in rows
         ],
         total=int(total),
         page=page,
         page_size=page_size,
-        exploration_statistics=exploration_statistics(
-            session, list(session.scalars(statement).all()), scopus_id=_trim_optional(scopus_id)
-        ),
+        exploration_statistics=statistics,
     )
+
+
+TOP_LECTURER_LIMIT = 5
+
+
+def top_approved_lecturers(session: Session, statement, limit: int = TOP_LECTURER_LIMIT) -> list:
+    """Active lecturers ranked by distinct publications in ``statement``'s filtered set.
+
+    Counted only through APPROVED lecturer-Scopus identities (never candidates or name
+    matches) and minus per-lecturer exclusions; ties are broken by name. Only the public
+    profile fields already shown by author lookup are returned (no staff code or email).
+    """
+
+    scoped = statement.order_by(None).with_only_columns(Publication.id).subquery()
+    publication_count = func.count(func.distinct(PublicationAuthor.publication_id))
+    rows = session.execute(
+        select(Lecturer.id, Lecturer.full_name, Lecturer.faculty, publication_count)
+        .join(LecturerScopusIdentity, LecturerScopusIdentity.lecturer_id == Lecturer.id)
+        .join(
+            PublicationAuthor,
+            PublicationAuthor.scopus_author_id == LecturerScopusIdentity.scopus_author_id,
+        )
+        .where(
+            LecturerScopusIdentity.status == "APPROVED",
+            Lecturer.is_active.is_(True),
+            PublicationAuthor.publication_id.in_(select(scoped.c.id)),
+            not_excluded(Lecturer.id, PublicationAuthor.publication_id),
+        )
+        .group_by(Lecturer.id, Lecturer.full_name, Lecturer.faculty)
+        .order_by(publication_count.desc(), Lecturer.full_name.asc(), Lecturer.id.asc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "lecturer_id": lecturer_id,
+            "full_name": full_name,
+            "faculty": faculty,
+            "publication_count": int(count),
+        }
+        for lecturer_id, full_name, faculty, count in rows
+    ]
 
 
 def _distinct_value_counts(
@@ -327,6 +376,17 @@ def get_publication_filter_options(
         .order_by(Publication.year.desc())
     ).all()
 
+    year_scope = conditions_excluding(year=None)
+    year_counts = session.execute(
+        select(Publication.year, func.count())
+        .where(Publication.year.isnot(None), *year_scope)
+        .group_by(Publication.year)
+        .order_by(Publication.year.asc())
+    ).all()
+    unknown_year_count = session.scalar(
+        select(func.count()).select_from(Publication).where(Publication.year.is_(None), *year_scope)
+    ) or 0
+
     missing_doi_count = session.scalar(
         select(func.count())
         .select_from(Publication)
@@ -345,6 +405,8 @@ def get_publication_filter_options(
             session, Publication.open_access_status, conditions_excluding(open_access_status=None)
         ),
         missing_doi_count=int(missing_doi_count),
+        year_counts=[{"year": int(y), "count": int(n)} for y, n in year_counts],
+        unknown_year_count=int(unknown_year_count),
     )
 
 

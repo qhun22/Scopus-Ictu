@@ -15,7 +15,7 @@ import { useI18n } from "../../i18n";
 import { saveBlob } from "../../utils/saveBlob";
 import Button from "../../components/ui/Button";
 import PublicationDetailModal from "./PublicationDetailModal";
-import { PublicationStatistics } from "./PublicationExploration";
+import PublicationPortalStats from "./PublicationPortalStats";
 import type { ExplorationStatistics } from "../../types/publication";
 import { getAppScrollTop, scrollAppTo } from "../../utils/appScroll";
 import { getSearch } from "../../api/search";
@@ -23,6 +23,18 @@ import { getSearch } from "../../api/search";
 const DEFAULT_PAGE_SIZE = 20;
 const FILTER_DELAY_MS = 350;
 const LIST_STATE_KEY = "pub-list-state";
+const VIEW_MODE_KEY = "pub-view-mode";
+const CITATION_AUTHOR_LIMIT = 6;
+
+type ViewMode = "table" | "citation";
+
+function readViewMode(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_MODE_KEY) === "citation" ? "citation" : "table";
+  } catch {
+    return "table";
+  }
+}
 
 const NULL_YEAR: Record<"vi" | "en", string> = { vi: "Chưa rõ", en: "Unknown" };
 const NULL_STRING: Record<"vi" | "en", string> = { vi: "Chưa cập nhật", en: "Not available" };
@@ -40,6 +52,7 @@ interface SavedListState {
   scrollTop: number;
   q: string;
   yearInput: string;
+  authorInput?: string;
   appliedFilters: AppliedFilters;
   page: number;
   pageSize: number;
@@ -112,6 +125,19 @@ export default function PublicationsPage() {
   // ── Year: free-text, debounced live filter (same pattern as the search box) ──
   const [yearInput, setYearInput] = useState(saved?.yearInput ?? "");
 
+  // ── Author: Scopus preferred-name substring (existing `author_name` API filter) ──
+  const initialAuthor = saved?.authorInput ?? "";
+  const [authorInput, setAuthorInput] = useState(initialAuthor);
+  const [authorDebounced, setAuthorDebounced] = useState(initialAuthor);
+  const authorForApi = authorDebounced.trim() || undefined;
+
+  // ── Table or citation list; a per-viewer preference only ──
+  const [viewMode, setViewModeState] = useState<ViewMode>(readViewMode);
+  const setViewMode = (mode: ViewMode) => {
+    setViewModeState(mode);
+    try { localStorage.setItem(VIEW_MODE_KEY, mode); } catch {}
+  };
+
   // ── Applied filter state (each control writes here directly — filtering is
   //     live, no separate "Apply" step) ──────────────────────────────────
 
@@ -155,6 +181,7 @@ export default function PublicationsPage() {
     getPublicationFilterOptions({
       q: qForApi,
       scopus_id: effectiveScopusId,
+      author_name: authorForApi,
       ...appliedFilters,
     })
       .then((opts) => {
@@ -166,7 +193,7 @@ export default function PublicationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [qForApi, effectiveScopusId, appliedFilters]);
+  }, [qForApi, effectiveScopusId, authorForApi, appliedFilters]);
 
   // ── Export state (ADMIN only) ─────────────────────────────────────────────
   const [exportingFormat, setExportingFormat] = useState<"csv" | "json" | null>(null);
@@ -185,6 +212,7 @@ export default function PublicationsPage() {
       scrollTop: getAppScrollTop(),
       q,
       yearInput,
+      authorInput,
       appliedFilters,
       page,
       pageSize,
@@ -220,6 +248,7 @@ export default function PublicationsPage() {
             page_size: currentPageSize,
             q: qForApi,
             scopus_id: effectiveScopusId,
+            author_name: authorForApi,
             ...appliedFilters,
           },
           { signal: controller.signal },
@@ -252,7 +281,7 @@ export default function PublicationsPage() {
         setLoadingMore(false);
       }
     },
-    [qForApi, effectiveScopusId, appliedFilters],
+    [qForApi, effectiveScopusId, authorForApi, appliedFilters],
   );
 
   // Restore scroll once, after the first data load on mount (a page other than
@@ -283,7 +312,17 @@ export default function PublicationsPage() {
     // closure); we list page + pageSize + appliedFilters + qDebounced to drive
     // the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize, appliedFilters, qDebounced, scopusIdFilter]);
+  }, [page, pageSize, appliedFilters, qDebounced, authorDebounced, scopusIdFilter]);
+
+  // ── Debounce the author box the same way as the search box ──────────────
+  useEffect(() => {
+    if (authorInput === authorDebounced) return;
+    const timer = window.setTimeout(() => {
+      setAuthorDebounced(authorInput);
+      setPage(1);
+    }, FILTER_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [authorInput, authorDebounced]);
 
   // ── Debounce free-text search + reset to page 1 when it changes ─────────
   useEffect(() => {
@@ -319,6 +358,8 @@ export default function PublicationsPage() {
     setQ("");
     setQDebounced("");
     setYearInput("");
+    setAuthorInput("");
+    setAuthorDebounced("");
     setAppliedFilters({
       year: undefined,
       document_type: undefined,
@@ -327,6 +368,12 @@ export default function PublicationsPage() {
       missing_doi: false,
     });
     setPage(1);
+  };
+
+  // A chart bar / year chip applies the same year filter as typing it in the year box.
+  const handleSelectYear = (year: number | undefined) => {
+    setYearInput(year === undefined ? "" : String(year));
+    setFilter("year", year);
   };
 
   const handlePageSizeChange = (newSize: number) => {
@@ -340,6 +387,8 @@ export default function PublicationsPage() {
     !!q ||
     !!qDebounced ||
     !!yearInput ||
+    !!authorInput ||
+    !!authorDebounced ||
     !!appliedFilters.year ||
     !!appliedFilters.document_type ||
     !!appliedFilters.publication_stage ||
@@ -355,6 +404,27 @@ export default function PublicationsPage() {
 
   const fmtField = (v: string | null) =>
     v && v.trim() ? v.trim() : NULL_STRING[locale];
+
+  const pc = t.publicationPortal;
+  // Short reading citation: Authors (Year). Title. Source. DOI — Scopus profile names only.
+  const citationAuthors = (names: string[] | undefined) => {
+    const list = (names ?? []).filter((n) => n.trim());
+    if (!list.length) return pc.noAuthors;
+    const shown = list.slice(0, CITATION_AUTHOR_LIMIT).join("; ");
+    const rest = list.length - CITATION_AUTHOR_LIMIT;
+    return rest > 0 ? `${shown}; ${pc.moreAuthors.replace("{n}", String(rest))}` : shown;
+  };
+  const doiHref = (doi: string) => {
+    const bare = doi.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
+    return /^10\.\d{4,9}\/\S+$/.test(bare) ? { bare, href: `https://doi.org/${bare}` } : null;
+  };
+  const exportScopeLimited = !!authorDebounced.trim() || !!scopusIdFilter || appliedFilters.missing_doi;
+  const statsFiltered = hasAnyInputForStats();
+  function hasAnyInputForStats() {
+    return !!scopusIdFilter || !!qDebounced || !!authorDebounced.trim() || appliedFilters.year !== undefined ||
+      !!appliedFilters.document_type || !!appliedFilters.publication_stage ||
+      !!appliedFilters.open_access_status || appliedFilters.missing_doi;
+  }
 
   // ── Labels ────────────────────────────────────────────────────────────
   const colStt = "STT";
@@ -449,6 +519,9 @@ export default function PublicationsPage() {
                 </Button>
               ))}
             </div>
+            {exportScopeLimited && (
+              <p className="max-w-xs text-right text-xs text-amber-700" data-testid="export-scope-note">{pc.exportScopeNote}</p>
+            )}
             {exportError && (
               <p className="text-sm font-medium text-rose-500">{exportError}</p>
             )}
@@ -456,8 +529,18 @@ export default function PublicationsPage() {
         )}
       </div>
 
-      {!loading && !error && <details className="min-w-0" data-testid="statistics-disclosure"><summary className="cursor-pointer text-sm font-semibold text-[#3A5FC3]">{t.publicationExploration.statistics}</summary><PublicationStatistics value={exploration} /></details>}
-      <p className="text-xs text-slate-500">{t.publicationExploration.keywordHint}</p>
+      {/* Overview of the filtered set; kept on screen (dimmed) while a new filter loads. */}
+      {exploration && !error && (
+        <div className={`min-w-0 transition-opacity ${isFiltering ? "opacity-60" : ""}`} aria-busy={isFiltering}>
+          <PublicationPortalStats
+            value={exploration}
+            filtered={statsFiltered}
+            selectedYear={appliedFilters.year}
+            onSelectYear={handleSelectYear}
+            yearFacet={filterOptions?.year_counts ? { counts: filterOptions.year_counts, unknown: filterOptions.unknown_year_count ?? 0 } : null}
+          />
+        </div>
+      )}
       {scopusIdFilter && (
         <div
           className="rounded-[5px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
@@ -517,7 +600,17 @@ export default function PublicationsPage() {
         </div>
 
         {/* Row 2: filters — equal-width columns, apply live on change */}
-        <div className={`grid min-w-0 grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 xl:grid-cols-3 ${isAdmin ? "xl:!grid-cols-5" : "xl:!grid-cols-4"}`}>
+        <div className={`grid min-w-0 grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3 ${isAdmin ? "2xl:!grid-cols-6" : "2xl:!grid-cols-5"}`}>
+          {/* Author — Scopus preferred name, matched by the list API's author_name filter */}
+          <input
+            type="search"
+            aria-label={pc.authorFilter}
+            value={authorInput}
+            onChange={(e) => setAuthorInput(e.target.value.slice(0, 255))}
+            placeholder={pc.authorFilterPlaceholder}
+            className="h-control w-full rounded-[5px] border border-slate-200 bg-white px-2.5 text-sm text-slate-800 placeholder:text-slate-500 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
+            data-testid="author-filter"
+          />
           {/* Year — free-text, filters live once a full 4-digit year is typed */}
           <input
             type="text"
@@ -584,14 +677,87 @@ export default function PublicationsPage() {
                 className="cursor-pointer"
               />
               {locale === "vi" ? "Thiếu DOI" : "Missing DOI"}
-              {filterOptions && <span className="text-slate-400">({filterOptions.missing_doi_count})</span>}
+              {filterOptions && <span className="text-slate-500">({filterOptions.missing_doi_count})</span>}
             </label>
           )}
         </div>
+        <p className="text-xs text-slate-500">{t.publicationExploration.keywordHint}</p>
+      </div>
+
+      {/* ── View mode: table (default) or reading citations ─────────────────── */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={pc.viewMode} className="inline-flex rounded-[5px] border border-slate-200 bg-white p-0.5" data-testid="view-mode">
+          {(["table", "citation"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={viewMode === mode}
+              onClick={() => setViewMode(mode)}
+              className={`h-8 rounded-[4px] px-3 text-sm font-semibold transition-colors ${viewMode === mode ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50"}`}
+            >
+              {mode === "table" ? pc.viewTable : pc.viewCitation}
+            </button>
+          ))}
+        </div>
+        {viewMode === "citation" && <p className="min-w-0 flex-1 text-xs text-slate-500 sm:text-right">{pc.citationNote}</p>}
       </div>
 
       {/* ── Table ───────────────────────────────────────────────────────── */}
       <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
+        {viewMode === "citation" ? (
+          <div className="relative" aria-busy={isFiltering} data-testid="citation-list">
+            {error ? (
+              <div role="alert" className="space-y-3 p-5 text-center text-sm text-slate-600">
+                <p>{t.publicationMobile.loadError}</p>
+                <Button variant="secondary" onClick={() => { void fetchPublications(page, pageSize, ++genRef.current); }}>{t.home.retry}</Button>
+              </div>
+            ) : loading && items.length === 0 ? (
+              <div role="status" className="flex min-h-36 items-center justify-center gap-2 p-4 text-sm text-slate-500">
+                <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-slate-200 border-t-brand" />{loadingLabel}
+              </div>
+            ) : items.length === 0 ? (
+              <p className="p-6 text-center text-sm text-slate-500">{noDataLabel}</p>
+            ) : (
+              <ol className="divide-y divide-slate-200/80" start={(page - 1) * pageSize + 1}>
+                {items.map((pub, index) => {
+                  const doi = pub.doi ? doiHref(pub.doi) : null;
+                  const detailHref = `/publications/${encodeURIComponent(pub.eid)}`;
+                  return (
+                    <li key={pub.eid} className="flex min-w-0 gap-3 p-3.5 sm:p-4">
+                      <span className="w-8 shrink-0 pt-0.5 text-right text-sm tabular-nums text-slate-500">{(page - 1) * pageSize + index + 1}.</span>
+                      <div className="min-w-0 flex-1 space-y-1.5 text-sm leading-6 text-slate-700">
+                        <p className="break-words">
+                          <span>{citationAuthors(pub.author_names)}</span>{" "}
+                          <span>({pub.year ?? pc.noYear}).</span>{" "}
+                          {isAdmin ? (
+                            <button type="button" className="text-left font-semibold text-slate-900 hover:text-brand hover:underline" onClick={() => setSelectedEid(pub.eid)}>{pub.title}</button>
+                          ) : (
+                            <Link to={detailHref} onClick={saveListState} className="font-semibold text-slate-900 hover:text-brand hover:underline">{pub.title}</Link>
+                          )}
+                          {". "}
+                          {pub.source_title?.trim() && <i className="text-slate-700">{pub.source_title.trim()}.</i>}
+                          {doi && (
+                            <>
+                              {" "}
+                              <a href={doi.href} target="_blank" rel="noopener noreferrer" className="break-all text-brand hover:underline">https://doi.org/{doi.bare}</a>
+                            </>
+                          )}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 text-xs text-slate-600">
+                          {pub.document_type && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{pub.document_type}</span>}
+                          {pub.publication_stage && <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5">{pub.publication_stage}</span>}
+                          {pub.open_access_status && <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-800">{colOa}</span>}
+                          <span className="break-all px-0.5 py-0.5 text-slate-500">EID {pub.eid}</span>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            {loadingMore && !error && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 text-sm text-slate-600">{loadingLabel}</div>}
+          </div>
+        ) : (<>
         <div className="relative xl:hidden" aria-busy={isFiltering}>
           {error ? (
             <div role="alert" className="space-y-3 p-5 text-center text-sm text-slate-600">
@@ -750,6 +916,7 @@ export default function PublicationsPage() {
             </div>
           )}
         </div>
+        </>)}
 
         {/* ── Footer: count + pagination ──────────────────────────────────── */}
         <div className="pub-pagination flex flex-col items-stretch justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-3.5 py-3 text-xs text-slate-500 xl:flex-row xl:flex-wrap xl:items-center xl:px-4 xl:text-sm">

@@ -65,6 +65,9 @@ export interface PublicationFilterOptions {
   publication_stages: PublicationFilterOption[];
   open_access_statuses: PublicationFilterOption[];
   missing_doi_count: number;
+  /** Per-year counts within every OTHER applied filter (not the year filter itself). */
+  year_counts?: Array<{ year: number; count: number }>;
+  unknown_year_count?: number;
 }
 
 /**

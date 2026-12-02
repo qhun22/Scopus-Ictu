@@ -24,6 +24,9 @@ class PublicationListItem(BaseModel):
     document_type: str | None
     publication_stage: str | None
     open_access_status: str | None
+    # Scopus preferred names in author order (the same public names as the detail page),
+    # for the citation view; never lecturer names.
+    author_names: list[str] = Field(default_factory=list)
 
 
 class PublicationListResponse(BaseModel):
@@ -53,6 +56,15 @@ class PublicationFilterOptions(BaseModel):
     publication_stages: list[PublicationFilterOption]
     open_access_statuses: list[PublicationFilterOption]
     missing_doi_count: int
+    # Publications per year within every OTHER applied filter (faceted like the dropdowns),
+    # so the year chart stays a usable year picker while a year is selected.
+    year_counts: list[PublicationYearCount] = Field(default_factory=list)
+    unknown_year_count: int = 0
+
+
+class PublicationYearCount(BaseModel):
+    year: int
+    count: int
 
 
 class AffiliationOrganizationRead(BaseModel):
@@ -280,13 +292,29 @@ class BibtexRead(BaseModel):
     filename: str
 
 
+class TopLecturerStat(BaseModel):
+    """A lecturer counted only through APPROVED Scopus identities (public profile fields)."""
+
+    lecturer_id: UUID
+    full_name: str
+    faculty: str | None = None
+    publication_count: int
+
+
 class ExplorationStatistics(BaseModel):
     total_publications: int = 0
     publication_categories: dict[str, int] = Field(default_factory=dict)
     publication_count_by_year: dict[str, int] = Field(default_factory=dict)
+    # Lower-cased Scopus "Source Type" statements; "UNKNOWN" when absent or inconsistent.
+    source_types: dict[str, int] = Field(default_factory=dict)
     author_positions: dict[str, int] = Field(default_factory=dict)
     position_denominator: Literal["PUBLICATIONS", "AUTHOR_SLOTS"] = "PUBLICATIONS"
+    # Publication list only (None elsewhere): top lecturers within the filtered set and the
+    # latest canonical publication update time across the whole dataset.
+    top_lecturers: list[TopLecturerStat] | None = None
+    data_updated_at: datetime | None = None
 
 
 PublicationListResponse.model_rebuild()
+PublicationFilterOptions.model_rebuild()
 PublicationDetailResponse.model_rebuild()

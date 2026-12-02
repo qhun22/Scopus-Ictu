@@ -10,6 +10,17 @@ export interface TranslationSchema {
     positionHint: string; incomplete: string; position: string; lecturerProfile: string;
     categoryLabels: Record<string, string>; positionLabels: Record<string, string>;
   };
+  publicationPortal: {
+    overviewTitle: string; scopeAll: string; scopeFiltered: string; updatedAt: string; updatedHint: string;
+    byYear: string; yearHint: string; unknownYear: string; categories: string; documentTypeAxis: string;
+    articleNote: string; sourceTypes: string; sourceTypeUnknownNote: string;
+    sourceTypeLabels: Record<string, string>; topLecturers: string; topLecturersNote: string;
+    topEmpty: string; publicationsUnit: string; method: string; methodItems: string[];
+    positionsToggle: string; viewMode: string; viewTable: string; viewCitation: string;
+    authorFilter: string; authorFilterPlaceholder: string; exportScopeNote: string;
+    moreAuthors: string; noAuthors: string; citationNote: string; noYear: string; filterByYear: string;
+    clearYear: string; share: string; yearFacetNote: string;
+  };
   publicationSourceHistory: {
     importResults: string; importResultsHint: string; noLedger: string; partial: string;
     publication: string; fieldsChanged: string; duplicate: string; previous: string; next: string;

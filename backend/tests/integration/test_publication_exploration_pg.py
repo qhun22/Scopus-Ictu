@@ -148,3 +148,49 @@ def test_safe_source_content_and_existing_rbac(db_session, catalog, role):
             )
     finally:
         app.dependency_overrides.clear()
+
+
+def test_list_statistics_source_type_top_lecturers_and_freshness(db_session, catalog):
+    """Source Type is its own axis; top lecturers come only from APPROVED identities."""
+    stats = list_publications(db_session).exploration_statistics
+    # Never inferred from Document Type: a missing or absent statement stays UNKNOWN.
+    assert stats.source_types == {
+        "journal": 2, "conference proceeding": 1, "book": 2, "UNKNOWN": 2,
+    }
+    assert stats.publication_categories["ARTICLE_UNSPECIFIED"] == 1
+    # The lecturer's two APPROVED IDs reach publications 0-3; the CANDIDATE ID does not
+    # add publications 4-5, and a publication counts once however many IDs appear.
+    assert [(t.full_name, t.publication_count) for t in stats.top_lecturers] == [
+        ("Giảng viên Minh họa", 4)
+    ]
+    assert stats.data_updated_at is not None
+    # Scoped to the active filters, like every other statistic on the list page.
+    assert list_publications(db_session, year=2025).exploration_statistics.top_lecturers == []
+    lid = catalog["lecturer"].id
+    admin = User(
+        id=uuid.uuid4(),
+        email="admin-top@example.invalid",
+        password_hash="test",
+        role="ADMIN",
+        display_name="Synthetic Admin",
+    )
+    db_session.add(admin)
+    db_session.flush()
+    exclusion = PublicationExclusionService(db_session)
+    exclusion.exclude(lid, catalog["publications"][2].id, admin.id, "Synthetic exclusion")
+    top = list_publications(db_session).exploration_statistics.top_lecturers
+    assert [t.publication_count for t in top] == [3]
+    catalog["lecturer"].is_active = False
+    db_session.flush()
+    assert list_publications(db_session).exploration_statistics.top_lecturers == []
+
+
+def test_filter_options_year_counts_are_faceted(db_session, catalog):
+    """The year chart ignores only its own year filter, like the dropdown counts."""
+    from app.services.publication_queries import get_publication_filter_options
+
+    options = get_publication_filter_options(db_session, year=2026)
+    assert [(y.year, y.count) for y in options.year_counts] == [(2025, 3), (2026, 4)]
+    assert options.unknown_year_count == 0
+    scoped = get_publication_filter_options(db_session, document_type="Review", year=2025)
+    assert [(y.year, y.count) for y in scoped.year_counts] == [(2026, 1)]
