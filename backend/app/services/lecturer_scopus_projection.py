@@ -30,6 +30,7 @@ from app.schemas.lecturer_scopus_projection import (
 )
 from app.services.primary_scopus_identity import primary_view
 from app.services.publication_exclusions import not_excluded
+from app.services.publication_exploration import exploration_statistics
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
@@ -313,7 +314,31 @@ class LecturerScopusProjectionService:
                 aggregate_row.citation_unknown_publication_count
             ),
             approved_identity_count=int(approved_identity_count),
+            exploration_statistics=self._exploration_statistics(lecturer_id, publication_set),
         )
+
+    def _exploration_statistics(self, lecturer_id: uuid.UUID, publication_set):
+        # Reuse the exact projection/exclusion set; one exclusive position per publication.
+        publications = list(
+            self._session.scalars(
+                select(Publication).where(Publication.id.in_(select(publication_set.c.publication_id)))
+            ).all()
+        )
+        orders = defaultdict(list)
+        for pid, order in self._session.execute(
+            select(PublicationAuthor.publication_id, PublicationAuthor.author_order)
+            .join(
+                LecturerScopusIdentity,
+                LecturerScopusIdentity.scopus_author_id == PublicationAuthor.scopus_author_id,
+            )
+            .where(
+                LecturerScopusIdentity.lecturer_id == lecturer_id,
+                LecturerScopusIdentity.status == "APPROVED",
+                PublicationAuthor.publication_id.in_(select(publication_set.c.publication_id)),
+            )
+        ):
+            orders[pid].append(order)
+        return exploration_statistics(self._session, publications, linked_orders=orders)
 
     def _publication_set(self, lecturer_id: uuid.UUID):
         """Return the distinct canonical publication set for approved identities."""

@@ -7,6 +7,7 @@ import type { LecturerPublication } from "../../types/lecturerScopus";
 import { distinctValues, FILTER_KEYS, filterPublications, SORT_KEYS, type FilterKey, type PublicationFilters } from "./publicationFilters";
 import useMyPublications from "./useMyPublications";
 import usePublicationSearch from "./usePublicationSearch";
+import { PublicationStatistics } from "../Publications/PublicationExploration";
 
 type Copy = TranslationSchema["myPublications"];
 const controlClass = "h-control w-full min-w-0 rounded-control border border-line bg-white px-2.5 text-sm text-ink-body focus:border-line focus:outline-none";
@@ -96,6 +97,7 @@ export default function MyPublicationsPage() {
         <Button variant="secondary" className="mt-4" onClick={() => void reload()}>{copy.retry}</Button>
       </div>}
       {!loading && response && <>
+        <details><summary className="cursor-pointer text-sm font-semibold text-brand">{t.publicationExploration.statistics}</summary><PublicationStatistics value={response.aggregates.exploration_statistics} /></details>
         <section aria-label={copy.summaryTitle} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {([
             [copy.totalPublications, response.aggregates.total_publications],

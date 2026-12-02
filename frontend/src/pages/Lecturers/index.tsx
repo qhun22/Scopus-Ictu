@@ -31,6 +31,7 @@ import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
 import ScopusIdentitiesSummary, { type ScopusIdentitiesEditorHandle } from "./ScopusIdentitiesSummary";
 import ScopusMergeListModal from "./ScopusMergeListModal";
+import LecturerPublicationStatistics from "./LecturerPublicationStatistics";
 
 export default function LecturersPage() {
   const toast = useToast();
@@ -1975,6 +1976,7 @@ export default function LecturersPage() {
                     )}
 
                     <ScopusIdentitiesSummary ref={scopusEditorRef} key={selectedLecturer.id} lecturerId={selectedLecturer.id} disabled={isDetailBusy} />
+                    <LecturerPublicationStatistics key={`stats-${selectedLecturer.id}`} lecturerId={selectedLecturer.id} />
 
                     {editError && <p className="mt-2 text-[14px] font-medium text-rose-600">{editError}</p>}
                   </section>

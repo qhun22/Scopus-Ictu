@@ -38,6 +38,9 @@ FIELDS = {
     "author_ids": "Author(s) ID",
     "affiliations": "Affiliations",
     "authors_with_affiliations": "Authors with affiliations",
+    "author_keywords": "Author Keywords",
+    "index_keywords": "Index Keywords",
+    "abstract": "Abstract",
 }
 AUTHOR_FIELDS = {"authors", "author_full_names", "author_ids"}
 

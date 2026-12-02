@@ -33,6 +33,7 @@ class PublicationListResponse(BaseModel):
     total: int
     page: int
     page_size: int
+    exploration_statistics: ExplorationStatistics | None = None
 
 
 class PublicationFilterOption(BaseModel):
@@ -206,6 +207,7 @@ class PublicationLecturerLinkRead(BaseModel):
     """Approved lecturer link at a concrete publication author position."""
 
     author_order: int
+    lecturer_id: UUID | None = None
     scopus_id: str
     full_name: str
     staff_code: str | None
@@ -249,3 +251,42 @@ class PublicationDetailResponse(BaseModel):
     affiliation_summary: AffiliationSummaryRead | None = None
     approved_lecturer_links: list[PublicationLecturerLinkRead]
     provenance: list[PublicationProvenanceRead]
+    source_supplement: SourceSupplement | None = None
+    bibtex: BibtexRead | None = None
+    author_list_complete: bool = False
+    publication_category: str = "OTHER_UNKNOWN"
+    author_positions: dict[int, str] = Field(default_factory=dict)
+
+
+class SourceSupplementVersion(BaseModel):
+    source_version: int
+    author_keywords: list[str] = Field(default_factory=list)
+    index_keywords: list[str] = Field(default_factory=list)
+    abstract: str | None = None
+    provenance: PublicationProvenanceRead | None = None
+
+
+class SourceSupplement(BaseModel):
+    policy: Literal["SOURCE_VERSIONS_NOT_VERIFIED"] = "SOURCE_VERSIONS_NOT_VERIFIED"
+    has_differences: bool = False
+    versions: list[SourceSupplementVersion] = Field(default_factory=list)
+
+
+class BibtexRead(BaseModel):
+    text: str
+    citation_key: str
+    entry_type: str
+    author_name_basis: str
+    filename: str
+
+
+class ExplorationStatistics(BaseModel):
+    total_publications: int = 0
+    publication_categories: dict[str, int] = Field(default_factory=dict)
+    publication_count_by_year: dict[str, int] = Field(default_factory=dict)
+    author_positions: dict[str, int] = Field(default_factory=dict)
+    position_denominator: Literal["PUBLICATIONS", "AUTHOR_SLOTS"] = "PUBLICATIONS"
+
+
+PublicationListResponse.model_rebuild()
+PublicationDetailResponse.model_rebuild()

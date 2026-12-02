@@ -15,6 +15,8 @@ import { useI18n } from "../../i18n";
 import { saveBlob } from "../../utils/saveBlob";
 import Button from "../../components/ui/Button";
 import PublicationDetailModal from "./PublicationDetailModal";
+import { PublicationStatistics } from "./PublicationExploration";
+import type { ExplorationStatistics } from "../../types/publication";
 import { getAppScrollTop, scrollAppTo } from "../../utils/appScroll";
 import { getSearch } from "../../api/search";
 
@@ -68,6 +70,7 @@ export default function PublicationsPage() {
   // ── Data state ────────────────────────────────────────────────────────────
   const [items, setItems] = useState<PublicationListItem[]>([]);
   const [total, setTotal] = useState(0);
+  const [exploration, setExploration] = useState<ExplorationStatistics | null>(null);
   // Name of the author behind ?scopus_id=, looked up by that ID (never taken from the URL, so a
   // crafted link cannot show a wrong name). Null while unknown: the chip then shows the ID only.
   const [filterAuthorName, setFilterAuthorName] = useState<string | null>(null);
@@ -95,6 +98,15 @@ export default function PublicationsPage() {
   const [q, setQ] = useState(initialQ);
   const [qDebounced, setQDebounced] = useState(initialQ);
   const qForApi = qDebounced || undefined;
+  const linkedQ = searchParams.get("q") ?? "";
+  const previousLinkedQ = useRef(linkedQ);
+  useEffect(() => {
+    if (previousLinkedQ.current === linkedQ) return;
+    previousLinkedQ.current = linkedQ;
+    setQ(linkedQ);
+    setQDebounced(linkedQ);
+    setPage(1);
+  }, [linkedQ]);
   const effectiveScopusId = scopusIdFilter;
 
   // ── Year: free-text, debounced live filter (same pattern as the search box) ──
@@ -218,6 +230,7 @@ export default function PublicationsPage() {
 
         setItems(data.items);
         setTotal(data.total);
+        setExploration(data.exploration_statistics ?? null);
         setDisplayedPagination({ page: currentPage, pageSize: currentPageSize });
       } catch (err) {
         // AbortError is silent — neither error nor state is updated.
@@ -443,6 +456,8 @@ export default function PublicationsPage() {
         )}
       </div>
 
+      {!loading && !error && <details className="min-w-0" data-testid="statistics-disclosure"><summary className="cursor-pointer text-sm font-semibold text-[#3A5FC3]">{t.publicationExploration.statistics}</summary><PublicationStatistics value={exploration} /></details>}
+      <p className="text-xs text-slate-500">{t.publicationExploration.keywordHint}</p>
       {scopusIdFilter && (
         <div
           className="rounded-[5px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"

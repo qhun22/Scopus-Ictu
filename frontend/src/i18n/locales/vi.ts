@@ -1,6 +1,25 @@
 import { TranslationSchema } from "../types";
 
 export const vi: TranslationSchema = {
+  publicationExploration: {
+    title: 'Nội dung từ nguồn Scopus CSV',
+    sourceNotice: 'Đây là metadata của từng bản ghi nguồn, chưa phải giá trị canonical đã xác minh. Mặc định hiển thị nguồn đầu tiên còn truy vết; không tự chọn nguồn mới nhất.',
+    differences: 'Các phiên bản nguồn có nội dung khác nhau. Chọn từng nguồn để xem; canonical không bị thay đổi.',
+    sourceVersion: 'Bản ghi nguồn', authorKeywords: 'Từ khóa tác giả', indexKeywords: 'Từ khóa chỉ mục',
+    abstract: 'Tóm tắt', missing: 'Nguồn chưa cung cấp dữ liệu.',
+    keywordHint: 'Nhấn từ khóa để tìm công bố. Tìm kiếm gồm metadata công bố và từ khóa trong mọi bản ghi CSV liên kết, kể cả phiên bản khác nhau; kết quả không xác nhận metadata mới.',
+    bibtex: 'Trích dẫn BibTeX', copy: 'Sao chép BibTeX', copied: 'Đã sao chép', copyError: 'Không sao chép được. Có thể chọn nội dung hoặc tải file .bib.',
+    download: 'Tải .bib', literalNames: 'Tên tác giả được giữ nguyên từ công bố, theo thứ tự nguồn; không suy diễn họ/tên hoặc thay bằng tên giảng viên.',
+    missingNames: 'Chưa đủ nguồn nhất quán để xuất danh sách tên tác giả. BibTeX bỏ trường author; cần bổ sung thủ công trước khi dùng trích dẫn.',
+    positions: 'Vị trí tác giả', statistics: 'Thống kê khai thác công bố', categories: 'Phân loại công bố',
+    publicationScope: 'Vị trí đếm theo công bố riêng biệt trong toàn bộ tập tương ứng; mỗi công bố chỉ thuộc một nhóm.',
+    slotScope: 'Phân loại đếm theo công bố riêng biệt; vị trí đếm theo từng vị trí tác giả trong tập công bố đang lọc, không phải số công bố.',
+    positionHint: 'Một tác giả được tách riêng khỏi đầu/cuối. Nhiều vị trí của cùng giảng viên là nhập nhằng. Thứ tự không xác định mức đóng góp, tác giả liên hệ hoặc đóng góp ngang nhau.',
+    incomplete: 'Chưa đủ bằng chứng danh sách tác giả đầy đủ; không khẳng định tác giả cuối hoặc công bố một tác giả.',
+    position: 'Vị trí', lecturerProfile: 'Mở hồ sơ giảng viên',
+    categoryLabels: { JOURNAL_ARTICLE: 'Bài báo tạp chí', CONFERENCE_PAPER: 'Bài hội thảo', REVIEW: 'Tổng quan', BOOK: 'Sách', BOOK_CHAPTER: 'Chương sách', ARTICLE_UNSPECIFIED: 'Article — chưa rõ loại nguồn', OTHER_UNKNOWN: 'Khác / chưa rõ' },
+    positionLabels: { SINGLE_AUTHOR: 'Một tác giả', FIRST_AUTHOR: 'Tác giả đầu', MIDDLE_AUTHOR: 'Tác giả giữa', LAST_AUTHOR: 'Tác giả cuối', AMBIGUOUS: 'Vị trí nhập nhằng', UNKNOWN: 'Chưa xác định' },
+  },
   publicationSourceHistory: {
     importResults: 'Kết quả chuẩn hóa theo dòng nguồn',
     importResultsHint: 'Kết quả của lần chuẩn hóa gần nhất, chỉ gồm các dòng nguồn hợp lệ. Số liệu đếm theo dòng, có thể có EID trùng. Nhãn metadata phản ánh so sánh với canonical; mở công bố để so hai phiên bản nguồn và danh sách tác giả.',

@@ -207,7 +207,11 @@ def test_t02_no_approved_identity(projection_session: Session) -> None:
     assert identities == []
     assert publications.items == []
     assert publications.total == 0
-    assert aggregates.model_dump() == {
+    result = aggregates.model_dump()
+    exploration = result.pop("exploration_statistics")
+    assert exploration["total_publications"] == 0
+    assert sum(exploration["author_positions"].values()) == 0
+    assert result == {
         "total_publications": 0,
         "publication_count_by_year": {},
         "unknown_year_count": 0,
