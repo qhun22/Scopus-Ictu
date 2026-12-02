@@ -140,7 +140,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
   const retryLabel = locale === "vi" ? "Thử lại" : "Retry";
   const colAuthorOrder = locale === "vi" ? "STT" : "#";
   const colScopusId = "Scopus ID";
-  const colAffiliation = locale === "vi" ? "Đơn vị theo tác giả & độ tin cậy" : "Author affiliation & confidence";
+  const colAffiliation = !user ? (locale === "vi" ? "Đơn vị" : "Affiliation") : locale === "vi" ? "Đơn vị theo tác giả & độ tin cậy" : "Author affiliation & confidence";
   const colName = locale === "vi" ? "Tên ưu tiên" : "Preferred Name";
   const colStaffCode = locale === "vi" ? "Mã cán bộ" : "Staff Code";
   const colDepartment = locale === "vi" ? "Khoa / Bộ môn" : "Faculty / Dept";
@@ -163,7 +163,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
 
   if (loading) {
     return (
-      <div className="flex min-h-64 items-center justify-center">
+      <div role="status" className="flex min-h-[calc(100dvh-11rem)] items-center justify-center">
         <div className="flex flex-col items-center gap-3 text-slate-400">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-[#3A5FC3]" />
           <span className="text-sm">{loadingLabel}</span>
@@ -222,7 +222,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
           <h2 className="text-base font-bold text-slate-800">
             {sectionMeta}
           </h2>
-          {doiUrl && (
+          {user && doiUrl && (
             <a
               href={doiUrl}
               target="_blank"

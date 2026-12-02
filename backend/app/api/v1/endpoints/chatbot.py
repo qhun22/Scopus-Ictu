@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import random
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, status
@@ -94,7 +95,8 @@ async def chatbot_message(
                 provider,
                 ctx,
                 messages,
-                local_first=settings.chatbot_local_first,
+                local_first=settings.chatbot_local_first
+                and random.random() >= settings.chatbot_llm_share,
                 fallback=build_fallback_provider(),
                 llm_allowed=lambda: daily_budget.take(settings.chatbot_daily_llm_limit),
             )

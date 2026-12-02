@@ -189,3 +189,37 @@ export default function PublicationPortalStats({ value, selectedYear, onSelectYe
     </section>
   );
 }
+
+/**
+ * Same footprint as the loaded overview (year chart, category donut, toggle row),
+ * shown only while its real statistics request is in flight — no layout jump.
+ */
+export function PublicationPortalStatsSkeleton({ label }: { label: string }) {
+  const bar = "animate-pulse rounded bg-slate-200/80";
+  return (
+    <section className="min-w-0 space-y-3" role="status" aria-busy="true" aria-label={label} data-testid="publication-overview-loading">
+      <span className="sr-only">{label}</span>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]" aria-hidden="true">
+        <div className={card}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span className={`${bar} h-4 w-40`} />
+            <span className={`${bar} h-3 w-48`} />
+          </div>
+          <div className={`${bar} h-52 w-full lg:h-56`} />
+        </div>
+        <div className={`${card} flex flex-col`}>
+          <span className={`${bar} mb-3 h-4 w-36`} />
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-4 sm:flex-row lg:flex-col xl:flex-row">
+            <span className="h-36 w-36 shrink-0 animate-pulse rounded-full border-[18px] border-slate-200/80" />
+            <div className="w-full min-w-0 flex-1 space-y-2.5">
+              {[0, 1, 2, 3, 4].map((i) => <span key={i} className={`${bar} block h-3.5 w-full`} />)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-[5px] border border-slate-200 bg-white p-2.5" aria-hidden="true">
+        {[28, 24, 32].map((w) => <span key={w} className={`${bar} h-5`} style={{ width: `${w * 4}px` }} />)}
+      </div>
+    </section>
+  );
+}

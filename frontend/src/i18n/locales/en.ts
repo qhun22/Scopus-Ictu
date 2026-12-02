@@ -170,7 +170,7 @@ export const en: TranslationSchema = {
     },
   },
   publicationMobile: {
-    title: "Scientific publications",
+    title: "ICTU scientific publications",
     searchPlaceholder: "Title, DOI, EID...",
     loadError: "Could not load publications. Please try again.",
     pageSize: "Publications per page",
@@ -393,6 +393,7 @@ export const en: TranslationSchema = {
     typeToConfirmSuffix: "to confirm:",
     clickToAutofill: "Click to autofill",
     backToTop: "Back to top",
+    goBack: "Go back",
   },
   roles: {
     ADMIN: "Administrator",
@@ -1360,6 +1361,8 @@ export const en: TranslationSchema = {
     send: "Send",
     close: "Close",
     open: "Open assistant",
+    hint: "Looking for a publication? Ask the assistant.",
+    hintDismiss: "Hide tip",
     greeting: "Hi! I'm the Scopus ICTU assistant. I can help you find lecturer profiles, ORCID identifiers, publications, Scopus authors and guidance on using the system.",
     thinking: "Looking it up...",
     notConfigured: "The assistant is not enabled on the server (CHATBOT_PROVIDER / CHATBOT_API_KEY not set).",

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "../components/common/Header";
+import PublicHeader from "../components/common/PublicHeader";
 import Sidebar from "../components/common/Sidebar";
 import ScrollToTopButton from "../components/common/ScrollToTopButton";
 import PageLoadingBar from "../components/PageLoadingBar";
@@ -12,7 +13,9 @@ export default function AppLayout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
-  const isGuestHome = !user && (location.pathname === "/" || location.pathname === "/home");
+  // Visitors who are not signed in get the full-width public portal (no sidebar).
+  // Presentation only: protected routes and APIs keep their own authorization.
+  const isPublic = !user;
 
   // Reset scroll position of the content area on every pathname change
   // (useLayoutEffect runs synchronously before paint, so the new route
@@ -38,6 +41,39 @@ export default function AppLayout() {
   useEffect(() => {
     document.body.style.setProperty("--app-sidebar-w", isSidebarCollapsed ? "5rem" : "13rem");
   }, [isSidebarCollapsed]);
+
+  if (isPublic) {
+    // Header, content and footer share ONE scroll container so their left and
+    // right edges line up exactly (the scrollbar never sits beside the header only).
+    return (
+      <div className="app-shell app-viewport flex flex-col overflow-x-hidden bg-[#f4f6fb] text-slate-800 antialiased font-['Saira',Arial,sans-serif]">
+        <main
+          data-app-scroll
+          className="app-main-scroll relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden"
+        >
+          <PublicHeader />
+          <PageLoadingBar offsetSidebar={false} />
+          <div key={location.pathname} className="page-fade-in mx-auto w-full max-w-[1600px] flex-1 px-3.5 py-3.5 sm:p-5 lg:px-8 lg:py-6">
+            <Outlet />
+          </div>
+          <footer className="border-t border-slate-200/80 bg-white">
+            <div className="mx-auto w-full max-w-[1600px] px-3.5 py-4 text-center text-xs text-slate-500 sm:px-5 lg:px-8">
+              Copyright © {new Date().getFullYear()}{" "}
+              <a
+                href="https://www.ictu.edu.vn/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand hover:underline"
+              >
+                ICTU
+              </a>
+            </div>
+          </footer>
+        </main>
+        <ScrollToTopButton />
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell app-viewport overflow-x-hidden bg-[#f4f6fb] text-slate-800 antialiased font-['Saira',Arial,sans-serif]">
@@ -66,8 +102,6 @@ export default function AppLayout() {
           data-app-scroll
           className={`app-main-scroll relative flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 ${
             location.pathname === "/normalization/publications" ? "app-main-publications" : ""
-          } ${
-            isGuestHome ? "app-main-guest-home" : ""
           }`}
         >
           <PageLoadingBar />

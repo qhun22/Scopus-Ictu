@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bot, Send } from "lucide-react";
+import { Bot, RotateCcw, Send, X } from "lucide-react";
 import { getChatbotStatus, sendChatbotMessage, type ChatTurn } from "../../api/chatbot";
 import { ApiError } from "../../api/client";
 import { useI18n } from "../../i18n";
 import { useAuth } from "../../contexts/AuthContext";
-import { lockAppScroll } from "../../utils/appScroll";
+import { getAppScrollTop, lockAppScroll } from "../../utils/appScroll";
+
+const HINT_KEY = "scopus-chat-hint-dismissed";
+const HINT_AFTER_PX = 1200;
 
 interface Bubble extends ChatTurn {
   outOfScope?: boolean;
@@ -137,6 +140,32 @@ function ChatSession({ storageKey, role }: { storageKey: string; role: ChatRole 
     }
   };
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  // Soft "need help?" tip beside the launcher once the reader has scrolled far down;
+  // hidden for the rest of the browser session after it is dismissed or the chat is opened.
+  const [hintDismissed, setHintDismissed] = useState(() => {
+    try { return sessionStorage.getItem(HINT_KEY) === "1"; } catch { return false; }
+  });
+  const [hintVisible, setHintVisible] = useState(false);
+  const dismissHint = () => {
+    setHintDismissed(true);
+    try { sessionStorage.setItem(HINT_KEY, "1"); } catch { /* storage unavailable */ }
+  };
+  useEffect(() => {
+    if (hintDismissed) return;
+    const el = document.querySelector<HTMLElement>("[data-app-scroll]");
+    const onScroll = () => setHintVisible(getAppScrollTop() > HINT_AFTER_PX);
+    onScroll();
+    el?.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el?.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [hintDismissed, location.pathname]);
+  useEffect(() => {
+    if (open && !hintDismissed) dismissHint();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const [bubbles, setBubbles] = useState<Bubble[]>(() => loadHistory(storageKey));
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -238,15 +267,52 @@ function ChatSession({ storageKey, role }: { storageKey: string; role: ChatRole 
 
   return (
     <>
-      {!open && (
+      {!open && !hintDismissed && hintVisible && (
+        <div
+          className="fixed bottom-[30px] right-[84px] z-50 hidden max-w-[15rem] items-center gap-1 rounded-[5px] border border-slate-200 bg-white/95 py-1.5 pl-3 pr-1 text-sm text-slate-600 shadow-md backdrop-blur animate-in fade-in sm:flex"
+          data-testid="chat-hint"
+        >
+          <button type="button" onClick={openChat} className="text-left hover:text-brand cursor-pointer">
+            {c.hint}
+          </button>
+          <button
+            type="button"
+            onClick={dismissHint}
+            aria-label={c.hintDismiss}
+            title={c.hintDismiss}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* The launcher stays visible beside the panel and toggles it open/closed. */}
+      {(
         <button
           type="button"
-          onClick={openChat}
-          className="fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-[#3A5FC3] text-white shadow-lg transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/40 focus:ring-offset-2 cursor-pointer"
-          aria-label={c.open}
-          title={c.open}
+          onClick={open ? closeChat : openChat}
+          aria-expanded={open}
+          className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full drop-shadow-lg transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3A5FC3]/40 focus-visible:ring-offset-2 cursor-pointer"
+          aria-label={open ? c.close : c.open}
+          title={open ? c.close : c.open}
         >
-          <Bot className="h-5 w-5" strokeWidth={1.8} />
+          {/* Chat-bubble launcher: round bubble with a tail at the lower left. */}
+          <svg viewBox="0 0 48 48" className="h-12 w-12" aria-hidden="true">
+            <defs>
+              <linearGradient id="chat-launcher-fill" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#4F8CFF" />
+                <stop offset="1" stopColor="#3A5FC3" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="url(#chat-launcher-fill)"
+              d="M24 3C12.4 3 3 11.7 3 22.6c0 6 2.9 11.4 7.5 15V45l7-3.9c2.1.6 4.3.9 6.5.9 11.6 0 21-8.7 21-19.4S35.6 3 24 3z"
+            />
+            <circle cx="15" cy="23" r="2.8" fill="#fff" />
+            <circle cx="24" cy="23" r="2.8" fill="#fff" />
+            <circle cx="33" cy="23" r="2.8" fill="#fff" />
+          </svg>
         </button>
       )}
 
@@ -265,23 +331,26 @@ function ChatSession({ storageKey, role }: { storageKey: string; role: ChatRole 
             <div className="min-w-0 flex-1">
               <p className="font-bold leading-tight">{c.title}</p>
             </div>
-            <div className="flex shrink-0 items-center text-sm font-semibold">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setBubbles([])}
                 disabled={busy || bubbles.length === 0}
-                className="rounded px-2 py-1.5 hover:bg-white/15 disabled:cursor-default disabled:opacity-50 cursor-pointer"
+                aria-label={c.clear}
+                title={c.clear}
+                className="flex h-8 w-8 items-center justify-center rounded-[5px] hover:bg-white/15 disabled:cursor-default disabled:opacity-50 cursor-pointer"
               >
-                {c.clear}
+                <RotateCcw className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
-              <span className="px-0.5 text-white/60" aria-hidden="true">|</span>
               <button
                 type="button"
                 onClick={closeChat}
                 autoFocus
-                className="rounded px-2 py-1.5 hover:bg-white/15 cursor-pointer"
+                aria-label={c.close}
+                title={c.close}
+                className="flex h-8 w-8 items-center justify-center rounded-[5px] hover:bg-white/15 cursor-pointer"
               >
-                {c.close}
+                <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           </header>

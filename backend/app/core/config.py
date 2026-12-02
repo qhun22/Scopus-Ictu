@@ -100,6 +100,10 @@ class Settings(BaseSettings):
     # With a real LLM provider: answer questions the rules are certain about (counts, "who am
     # I", a publication by EID, my own publications) locally and call the LLM only for the rest.
     chatbot_local_first: bool = Field(True, validation_alias="CHATBOT_LOCAL_FIRST")
+    # Share of those rule-answerable questions that still go to the LLM (0.0-1.0), so most
+    # answers come from Claude/Gemini while the rest stay local. Profile lookups and lecturer
+    # counts are always answered from live data by the rules.
+    chatbot_llm_share: float = Field(0.7, ge=0.0, le=1.0, validation_alias="CHATBOT_LLM_SHARE")
     # Cost guard: at most this many questions per day may reach the LLM API (whole server).
     # Past the limit the chatbot keeps answering with the local rules only. 0 = no LLM at all.
     chatbot_daily_llm_limit: int = Field(200, ge=0, validation_alias="CHATBOT_DAILY_LLM_LIMIT")

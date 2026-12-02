@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button";
+import { useAuth } from "../../contexts/AuthContext";
 import { useI18n } from "../../i18n";
 import type { ExplorationStatistics, PublicationDetailResponse } from "../../types/publication";
 import { saveBlob } from "../../utils/saveBlob";
@@ -30,25 +31,28 @@ export function PublicationSourceContent({ publication, onNavigateAway }: { publ
   const { t } = useI18n();
   const c = t.publicationExploration;
   const [version, setVersion] = useState(0);
+  // Source-record details (versions, provenance, method notes) are for staff only.
+  const { user } = useAuth();
+  const isStaff = !!user;
   const sources = publication.source_supplement;
   const selected = sources?.versions[version] ?? sources?.versions[0];
   return <section className={panel} data-testid="publication-source-content">
     <h2 className="font-bold text-slate-800">{c.title}</h2>
-    <p className="text-sm text-slate-600">{c.sourceNotice}</p>
-    {sources?.has_differences && <p className="text-sm text-amber-800">{c.differences}</p>}
-    {!!sources?.versions.length && <label className="flex flex-wrap items-center gap-2 text-sm">{c.sourceVersion}
+    {isStaff && <p className="text-sm text-slate-600">{c.sourceNotice}</p>}
+    {isStaff && sources?.has_differences && <p className="text-sm text-amber-800">{c.differences}</p>}
+    {isStaff && !!sources?.versions.length && <label className="flex flex-wrap items-center gap-2 text-sm">{c.sourceVersion}
       <select aria-label={c.sourceVersion} value={version} onChange={e => setVersion(Number(e.target.value))} className="max-w-full rounded-[5px] border border-slate-300 p-1.5">
         {sources.versions.map((v, i) => <option key={v.source_version} value={i}>{c.sourceVersion} {v.source_version}</option>)}
       </select>
     </label>}
-    {selected?.provenance && <p className="break-all text-xs text-slate-500">{selected.provenance.file_name} · {selected.provenance.row_number} · {selected.provenance.file_sha256}</p>}
+    {isStaff && selected?.provenance && <p className="break-all text-xs text-slate-500">{selected.provenance.file_name} · {selected.provenance.row_number} · {selected.provenance.file_sha256}</p>}
     <h3 className="font-semibold text-sm">{c.abstract}</h3>
     <p className="whitespace-pre-wrap break-words text-sm text-slate-700">{selected?.abstract || c.missing}</p>
     {([[c.authorKeywords, selected?.author_keywords], [c.indexKeywords, selected?.index_keywords]] as const).map(([label, terms]) => <div key={label}>
       <h3 className="mb-2 text-sm font-semibold">{label}</h3>
       {terms?.length ? <div className="flex flex-wrap gap-2">{terms.map(term => <Link key={term} to={`/publications?q=${encodeURIComponent(term)}`} onClick={onNavigateAway} className="max-w-full break-words rounded-[5px] bg-blue-50 px-2 py-1 text-sm text-[#3A5FC3] hover:underline" data-testid="keyword-link">{term}</Link>)}</div> : <p className="text-sm text-slate-500">{c.missing}</p>}
     </div>)}
-    <p className="text-xs text-slate-500">{c.keywordHint}</p>
+    {isStaff && <p className="text-xs text-slate-500">{c.keywordHint}</p>}
   </section>;
 }
 
@@ -56,6 +60,7 @@ export function PublicationBibtex({ publication }: { publication: PublicationDet
   const { t } = useI18n();
   const c = t.publicationExploration;
   const [message, setMessage] = useState<"copied" | "copyError" | null>(null);
+  const { user } = useAuth();
   const bib = publication.bibtex;
   if (!bib) return null;
   const copy = async () => {
@@ -64,7 +69,7 @@ export function PublicationBibtex({ publication }: { publication: PublicationDet
   };
   return <section className={panel} data-testid="publication-bibtex">
     <h2 className="font-bold text-slate-800">{c.bibtex}</h2>
-    <p className="text-sm text-slate-600">{bib.author_name_basis === "UNAVAILABLE" ? c.missingNames : c.literalNames}</p>
+    {(user || bib.author_name_basis === "UNAVAILABLE") && <p className="text-sm text-slate-600">{bib.author_name_basis === "UNAVAILABLE" ? c.missingNames : c.literalNames}</p>}
     <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-[5px] bg-slate-50 p-3 text-xs" tabIndex={0}>{bib.text}</pre>
     <div className="flex flex-wrap gap-2">
       <Button variant="secondary" onClick={() => void copy()}>{c.copy}</Button>

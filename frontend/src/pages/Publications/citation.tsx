@@ -71,10 +71,14 @@ interface Props {
   title: ReactNode;
   badges: ReactNode;
   onInternalNavigate?: () => void;
+  /** Scopus ID of the author the list is filtered by; that name gets a soft highlight. */
+  highlightScopusId?: string;
+  /** Digits of the largest number on the page, so the number column is only as wide as needed. */
+  numberDigits?: number;
 }
 
 /** One entry of the IEEE-like citation list. Shows only metadata the record actually has. */
-export default function CitationEntry({ pub, number, labels, title, badges, onInternalNavigate }: Props) {
+export default function CitationEntry({ pub, number, labels, title, badges, onInternalNavigate, highlightScopusId, numberDigits = 2 }: Props) {
   const authors: PublicationListAuthor[] =
     pub.authors && pub.authors.length
       ? pub.authors
@@ -85,7 +89,14 @@ export default function CitationEntry({ pub, number, labels, title, badges, onIn
           approved_ictu_link: false,
         }));
 
+  const isHighlighted = (a: PublicationListAuthor) => !!highlightScopusId && a.scopus_id.trim() === highlightScopusId;
   const renderAuthor = (a: PublicationListAuthor) => {
+    const node = renderAuthorLink(a);
+    return isHighlighted(a) ? (
+      <mark className="rounded-[3px] bg-amber-100 px-0.5 text-inherit" data-author-highlight="true">{node}</mark>
+    ) : node;
+  };
+  const renderAuthorLink = (a: PublicationListAuthor) => {
     const short = ieeeAuthorName(a.preferred_name);
     const sid = a.scopus_id.trim();
     if (a.approved_ictu_link && SCOPUS_ID_RE.test(sid)) {
@@ -124,7 +135,9 @@ export default function CitationEntry({ pub, number, labels, title, badges, onIn
   else if (named.length > IEEE_AUTHOR_LIMIT)
     authorNode = (
       <>
-        {renderAuthor(named[0])}{" "}
+        {renderAuthor(named[0])}
+        {/* Keep the filtered author visible even when the list is shortened to "et al." */}
+        {named.slice(1).filter(isHighlighted).map((a) => <Fragment key={a.author_order}>, {renderAuthor(a)}</Fragment>)}{" "}
         <i title={named.map((a) => a.preferred_name).join("; ")} className="cursor-help">et al.</i>
       </>
     );
@@ -149,7 +162,7 @@ export default function CitationEntry({ pub, number, labels, title, badges, onIn
 
   return (
     <li className="flex min-w-0 gap-3 px-3.5 py-3 sm:px-4" data-testid="citation-entry">
-      <span className="w-10 shrink-0 text-right text-sm tabular-nums text-slate-500">[{number}]</span>
+      <span className="shrink-0 text-right text-sm leading-6 tabular-nums text-slate-500" style={{ width: `${numberDigits + 2}ch` }}>[{number}]</span>
       <div className="min-w-0 flex-1 space-y-1 text-sm leading-6 text-slate-700">
         <p className="break-words">
           {authorNode}, “{title},”{" "}

@@ -1,4 +1,5 @@
-﻿import type {
+﻿import { useAuth } from "../../contexts/AuthContext";
+import type {
   AffiliationLinkStatus,
   AffiliationOverrideRead,
   AuthorAffiliationRead,
@@ -126,10 +127,19 @@ export function AffiliationSummaryBar({
   authors: PublicationAuthorRead[];
   locale: Locale;
 }) {
+  const { user } = useAuth();
   if (authors.length === 0) return null;
+  const vi = locale === "vi";
+  // Visitors only see the author count: assignment counts and review notes are staff workflow.
+  if (!user) {
+    return (
+      <p className="mb-3 text-sm text-slate-600" data-testid="aff-summary">
+        {vi ? `${authors.length} tác giả, theo thứ tự trên bài báo.` : `${authors.length} authors, in publication order.`}
+      </p>
+    );
+  }
   const assigned = authors.filter(hasAssignedUnit).length;
   const unassigned = authors.length - assigned;
-  const vi = locale === "vi";
   return (
     <div className="mb-3 space-y-2 rounded-[5px] border border-slate-100 bg-slate-50/60 p-3" data-testid="aff-summary">
       <div className={'flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-600'}>
@@ -203,6 +213,7 @@ export function AuthorAffiliationCell({
   locale: Locale;
   isAdmin?: boolean;
 }) {
+  const { user } = useAuth();
   const vi = locale === "vi";
   const status = author.affiliation_status ?? "NOT_RECONCILED";
   const affiliations = author.affiliations ?? [];
@@ -348,6 +359,22 @@ export function AuthorAffiliationCell({
       )}
     </div>
   );
+
+  // Visitors see only the unit text: review sources and verification states are staff workflow.
+  if (!user) {
+    const units = activeOverrides.length > 0
+      ? activeOverrides.map((o) => o.affiliation_text)
+      : distinctUnits.map(unitText);
+    return units.length > 0 ? (
+      <div className="space-y-1" data-testid="aff-has-unit">
+        {units.map((u, i) => (
+          <p key={i} className="font-medium text-slate-700">{vi ? "Đơn vị: " : "Unit: "}{u}</p>
+        ))}
+      </div>
+    ) : (
+      <span className="font-medium text-slate-500" data-testid="aff-no-unit">{noUnit}</span>
+    );
+  }
 
   if (!isAdmin) {
     return <div>{simpleUnitBlock || simpleNoUnit}</div>;
