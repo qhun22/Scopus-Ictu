@@ -43,6 +43,11 @@ services:
       CHATBOT_PROVIDER: ${CHATBOT_PROVIDER:-none}
       CHATBOT_API_KEY: ${CHATBOT_API_KEY:-}
       CHATBOT_MODEL: ${CHATBOT_MODEL:-}
+      CHATBOT_FALLBACK_PROVIDER: ${CHATBOT_FALLBACK_PROVIDER:-}
+      CHATBOT_FALLBACK_API_KEY: ${CHATBOT_FALLBACK_API_KEY:-}
+      CHATBOT_FALLBACK_MODEL: ${CHATBOT_FALLBACK_MODEL:-}
+      CHATBOT_LOCAL_FIRST: ${CHATBOT_LOCAL_FIRST:-true}
+      CHATBOT_DAILY_LLM_LIMIT: ${CHATBOT_DAILY_LLM_LIMIT:-200}
     volumes:
       - ingestion_data:/app/data
     # Only the frontend container can reach this un-published service on the
