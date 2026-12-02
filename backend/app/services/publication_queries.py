@@ -377,12 +377,16 @@ def get_publication_filter_options(
     ).all()
 
     year_scope = conditions_excluding(year=None)
-    year_counts = session.execute(
-        select(Publication.year, func.count())
+    by_year: dict[int, dict[str, int]] = {}
+    for year_value, dtype, n in session.execute(
+        select(Publication.year, Publication.document_type, func.count())
         .where(Publication.year.isnot(None), *year_scope)
-        .group_by(Publication.year)
+        .group_by(Publication.year, Publication.document_type)
         .order_by(Publication.year.asc())
-    ).all()
+    ):
+        key = (dtype or "").strip()
+        bucket = by_year.setdefault(int(year_value), {})
+        bucket[key] = bucket.get(key, 0) + int(n)
     unknown_year_count = session.scalar(
         select(func.count()).select_from(Publication).where(Publication.year.is_(None), *year_scope)
     ) or 0
@@ -405,7 +409,10 @@ def get_publication_filter_options(
             session, Publication.open_access_status, conditions_excluding(open_access_status=None)
         ),
         missing_doi_count=int(missing_doi_count),
-        year_counts=[{"year": int(y), "count": int(n)} for y, n in year_counts],
+        year_counts=[
+            {"year": y, "count": sum(types.values()), "document_types": types}
+            for y, types in sorted(by_year.items())
+        ],
         unknown_year_count=int(unknown_year_count),
     )
 

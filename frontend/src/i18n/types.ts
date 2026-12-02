@@ -20,6 +20,9 @@ export interface TranslationSchema {
     authorFilter: string; authorFilterPlaceholder: string; exportScopeNote: string;
     moreAuthors: string; noAuthors: string; citationNote: string; noYear: string; filterByYear: string;
     clearYear: string; share: string; yearFacetNote: string;
+    trendArticle: string; trendConference: string; trendOther: string; trendTotal: string;
+    trendFuture: string; trendFutureShort: string; futureNote: string; yearlyCounts: string;
+    peakLabel: string; referenceLine: string; colYear: string; trendTableNote: string;
   };
   publicationSourceHistory: {
     importResults: string; importResultsHint: string; noLedger: string; partial: string;

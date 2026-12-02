@@ -1,13 +1,9 @@
-import { Bar } from "react-chartjs-2";
-import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip, type ChartOptions } from "chart.js";
 import { Link } from "react-router-dom";
 import { useI18n } from "../../i18n";
 import type { ExplorationStatistics } from "../../types/publication";
 import { formatTimestamp } from "../../utils/dateTime";
-import { buildYearSeries } from "../Dashboard/charts/PublicationsByYearChart";
 import { PublicationStatistics } from "./PublicationExploration";
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
+import YearTrendChart, { type YearTypeCount } from "./YearTrendChart";
 
 const card = "min-w-0 rounded-[5px] border border-slate-200 bg-white p-4";
 const fill = (template: string, values: Record<string, string | number>) =>
@@ -19,7 +15,7 @@ interface Props {
   selectedYear?: number;
   onSelectYear: (year: number | undefined) => void;
   /** Faceted per-year counts (every filter except year) from `/publications/filters`. */
-  yearFacet?: { counts: Array<{ year: number; count: number }>; unknown: number } | null;
+  yearFacet?: { counts: YearTypeCount[]; unknown: number } | null;
 }
 
 /**
@@ -33,54 +29,15 @@ export default function PublicationPortalStats({ value, filtered, selectedYear, 
   const total = value.total_publications;
   const pct = (n: number) => (total > 0 ? `${((n / total) * 100).toFixed(1)}%` : "0%");
 
-  // ── Year series (gap years shown as 0, unknown year kept out of the axis). With a year
-  //    selected, the faceted counts keep every year visible so another one can be picked;
-  //    without one, both sources describe the same set. ──
-  const yearEntries = Object.entries(value.publication_count_by_year ?? {});
-  const useFacet = selectedYear !== undefined && !!yearFacet;
-  const unknownYear = useFacet
+  // ── Year trend: faceted counts (every filter except year) keep all years visible while
+  //    one is selected; before they arrive, the list statistics give totals only. ──
+  const fallbackYears = Object.entries(value.publication_count_by_year ?? {})
+    .filter(([y]) => /^\d{4}$/.test(y))
+    .map(([y, n]) => ({ year: Number(y), count: n }));
+  const yearData = yearFacet?.counts ?? fallbackYears;
+  const unknownYear = yearFacet
     ? yearFacet.unknown
-    : yearEntries.filter(([y]) => !/^\d{4}$/.test(y)).reduce((s, [, n]) => s + n, 0);
-  const { points } = buildYearSeries(
-    useFacet
-      ? yearFacet.counts
-      : yearEntries.filter(([y]) => /^\d{4}$/.test(y)).map(([y, n]) => ({ year: Number(y), count: n })),
-  );
-  const chartData = {
-    labels: points.map((p) => String(p.year)),
-    datasets: [{
-      label: c.publicationsUnit,
-      data: points.map((p) => p.count),
-      backgroundColor: points.map((p) => (selectedYear === undefined || p.year === selectedYear ? "#3A5FC3" : "#C7D2EE")),
-      borderRadius: 3,
-      maxBarThickness: 28,
-    }],
-  };
-  const options: ChartOptions<"bar"> = {
-    responsive: true,
-    maintainAspectRatio: false,
-    // Whole column is clickable, so short bars (1-5 publications) are still easy to pick.
-    interaction: { mode: "index", intersect: false },
-    onClick: (_event, elements) => {
-      const index = elements[0]?.index;
-      if (index === undefined) return;
-      const year = points[index]?.year;
-      onSelectYear(year === selectedYear ? undefined : year);
-    },
-    onHover: (event, elements) => {
-      const target = event.native?.target as HTMLElement | undefined;
-      if (target) target.style.cursor = elements.length ? "pointer" : "default";
-    },
-    plugins: {
-      legend: { display: false },
-      tooltip: { callbacks: { label: (ctx) => `${nf(ctx.parsed.y ?? 0)} ${c.publicationsUnit}` } },
-    },
-    scales: {
-      x: { grid: { display: false }, ticks: { color: "#475569", autoSkip: true, maxRotation: 0, font: { size: 11 } } },
-      y: { beginAtZero: true, ticks: { color: "#64748b", precision: 0, font: { size: 11 } }, grid: { color: "#e2e8f0" } },
-    },
-  };
-  const chartLabel = `${c.byYear}: ${points.map((p) => `${p.year} ${p.count}`).join(", ")}`;
+    : Object.entries(value.publication_count_by_year ?? {}).filter(([y]) => !/^\d{4}$/.test(y)).reduce((s, [, n]) => s + n, 0);
 
   // ── Categories (Document Type axis) and Source Type (separate axis) ──
   const categories = Object.entries(value.publication_categories ?? {}).filter(([, n]) => n > 0)
@@ -107,43 +64,8 @@ export default function PublicationPortalStats({ value, filtered, selectedYear, 
 
       <div className="grid min-w-0 gap-3 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {/* Publications by year */}
-        <div className={`${card} lg:col-span-2 2xl:col-span-1`}>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-800">{c.byYear}</h3>
-            {selectedYear !== undefined && (
-              <button type="button" onClick={() => onSelectYear(undefined)} className="text-xs font-semibold text-brand hover:underline">
-                {c.clearYear} ({selectedYear})
-              </button>
-            )}
-          </div>
-          {points.length ? (
-            <div className="relative h-48 sm:h-56">
-              <Bar data={chartData} options={options} role="img" aria-label={chartLabel} />
-            </div>
-          ) : (
-            <p className="py-8 text-center text-sm text-slate-500">—</p>
-          )}
-          <p className="mt-2 text-xs text-slate-500">{c.yearHint}{useFacet ? ` ${c.yearFacetNote}` : ""}</p>
-          {unknownYear > 0 && <p className="mt-1 text-xs text-amber-700">{fill(c.unknownYear, { n: nf(unknownYear) })}</p>}
-          {/* Keyboard/screen-reader path to the same year filter as the chart bars. */}
-          <details className="mt-2 text-xs text-slate-600">
-            <summary className="cursor-pointer select-none font-semibold text-slate-600">{c.filterByYear.replace(" {y}", "")}</summary>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {points.filter((p) => p.count > 0).map((p) => (
-                <li key={p.year}>
-                  <button
-                    type="button"
-                    aria-pressed={selectedYear === p.year}
-                    aria-label={fill(c.filterByYear, { y: p.year })}
-                    onClick={() => onSelectYear(selectedYear === p.year ? undefined : p.year)}
-                    className={`rounded-[5px] border px-2 py-0.5 tabular-nums ${selectedYear === p.year ? "border-brand bg-brand text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}
-                  >
-                    {p.year} · {nf(p.count)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
+        <div className={`${card} lg:col-span-2 2xl:col-span-1`} data-testid="year-trend">
+          <YearTrendChart data={yearData} unknownYear={unknownYear} selectedYear={selectedYear} onSelectYear={onSelectYear} />
         </div>
 
         {/* Categories + Source Type */}

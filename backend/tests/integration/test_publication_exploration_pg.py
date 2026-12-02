@@ -192,5 +192,8 @@ def test_filter_options_year_counts_are_faceted(db_session, catalog):
     options = get_publication_filter_options(db_session, year=2026)
     assert [(y.year, y.count) for y in options.year_counts] == [(2025, 3), (2026, 4)]
     assert options.unknown_year_count == 0
+    by_year = {y.year: y.document_types for y in options.year_counts}
+    assert by_year[2026] == {"Article": 1, "Conference Paper": 1, "Review": 1, "Book": 1}
+    assert by_year[2025] == {"Book Chapter": 1, "Article": 1, "": 1}
     scoped = get_publication_filter_options(db_session, document_type="Review", year=2025)
     assert [(y.year, y.count) for y in scoped.year_counts] == [(2026, 1)]

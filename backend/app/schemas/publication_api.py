@@ -65,6 +65,8 @@ class PublicationFilterOptions(BaseModel):
 class PublicationYearCount(BaseModel):
     year: int
     count: int
+    # Same year split by the stored Document Type value ("" when it is missing).
+    document_types: dict[str, int] = Field(default_factory=dict)
 
 
 class AffiliationOrganizationRead(BaseModel):
