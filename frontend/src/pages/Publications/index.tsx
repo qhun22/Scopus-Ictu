@@ -15,7 +15,10 @@ import { useI18n } from "../../i18n";
 import { saveBlob } from "../../utils/saveBlob";
 import Button from "../../components/ui/Button";
 import PublicationDetailModal from "./PublicationDetailModal";
-import { PublicationStatistics } from "./PublicationExploration";
+import PublicationPortalStats from "./PublicationPortalStats";
+import CitationEntry from "./citation";
+import InfoTip from "./InfoTip";
+import { formatTimestamp } from "../../utils/dateTime";
 import type { ExplorationStatistics } from "../../types/publication";
 import { getAppScrollTop, scrollAppTo } from "../../utils/appScroll";
 import { getSearch } from "../../api/search";
@@ -23,6 +26,17 @@ import { getSearch } from "../../api/search";
 const DEFAULT_PAGE_SIZE = 20;
 const FILTER_DELAY_MS = 350;
 const LIST_STATE_KEY = "pub-list-state";
+const VIEW_MODE_KEY = "pub-view-mode";
+
+type ViewMode = "table" | "citation";
+
+function readViewMode(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_MODE_KEY) === "table" ? "table" : "citation";
+  } catch {
+    return "citation";
+  }
+}
 
 const NULL_YEAR: Record<"vi" | "en", string> = { vi: "Chưa rõ", en: "Unknown" };
 const NULL_STRING: Record<"vi" | "en", string> = { vi: "Chưa cập nhật", en: "Not available" };
@@ -40,6 +54,7 @@ interface SavedListState {
   scrollTop: number;
   q: string;
   yearInput: string;
+  authorInput?: string;
   appliedFilters: AppliedFilters;
   page: number;
   pageSize: number;
@@ -112,6 +127,19 @@ export default function PublicationsPage() {
   // ── Year: free-text, debounced live filter (same pattern as the search box) ──
   const [yearInput, setYearInput] = useState(saved?.yearInput ?? "");
 
+  // ── Author: Scopus preferred-name substring (existing `author_name` API filter) ──
+  const initialAuthor = saved?.authorInput ?? "";
+  const [authorInput, setAuthorInput] = useState(initialAuthor);
+  const [authorDebounced, setAuthorDebounced] = useState(initialAuthor);
+  const authorForApi = authorDebounced.trim() || undefined;
+
+  // ── Table or citation list; a per-viewer preference only ──
+  const [viewMode, setViewModeState] = useState<ViewMode>(readViewMode);
+  const setViewMode = (mode: ViewMode) => {
+    setViewModeState(mode);
+    try { localStorage.setItem(VIEW_MODE_KEY, mode); } catch {}
+  };
+
   // ── Applied filter state (each control writes here directly — filtering is
   //     live, no separate "Apply" step) ──────────────────────────────────
 
@@ -155,6 +183,7 @@ export default function PublicationsPage() {
     getPublicationFilterOptions({
       q: qForApi,
       scopus_id: effectiveScopusId,
+      author_name: authorForApi,
       ...appliedFilters,
     })
       .then((opts) => {
@@ -166,7 +195,7 @@ export default function PublicationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [qForApi, effectiveScopusId, appliedFilters]);
+  }, [qForApi, effectiveScopusId, authorForApi, appliedFilters]);
 
   // ── Export state (ADMIN only) ─────────────────────────────────────────────
   const [exportingFormat, setExportingFormat] = useState<"csv" | "json" | null>(null);
@@ -185,6 +214,7 @@ export default function PublicationsPage() {
       scrollTop: getAppScrollTop(),
       q,
       yearInput,
+      authorInput,
       appliedFilters,
       page,
       pageSize,
@@ -220,6 +250,7 @@ export default function PublicationsPage() {
             page_size: currentPageSize,
             q: qForApi,
             scopus_id: effectiveScopusId,
+            author_name: authorForApi,
             ...appliedFilters,
           },
           { signal: controller.signal },
@@ -252,7 +283,7 @@ export default function PublicationsPage() {
         setLoadingMore(false);
       }
     },
-    [qForApi, effectiveScopusId, appliedFilters],
+    [qForApi, effectiveScopusId, authorForApi, appliedFilters],
   );
 
   // Restore scroll once, after the first data load on mount (a page other than
@@ -283,7 +314,17 @@ export default function PublicationsPage() {
     // closure); we list page + pageSize + appliedFilters + qDebounced to drive
     // the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize, appliedFilters, qDebounced, scopusIdFilter]);
+  }, [page, pageSize, appliedFilters, qDebounced, authorDebounced, scopusIdFilter]);
+
+  // ── Debounce the author box the same way as the search box ──────────────
+  useEffect(() => {
+    if (authorInput === authorDebounced) return;
+    const timer = window.setTimeout(() => {
+      setAuthorDebounced(authorInput);
+      setPage(1);
+    }, FILTER_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [authorInput, authorDebounced]);
 
   // ── Debounce free-text search + reset to page 1 when it changes ─────────
   useEffect(() => {
@@ -319,6 +360,8 @@ export default function PublicationsPage() {
     setQ("");
     setQDebounced("");
     setYearInput("");
+    setAuthorInput("");
+    setAuthorDebounced("");
     setAppliedFilters({
       year: undefined,
       document_type: undefined,
@@ -327,6 +370,12 @@ export default function PublicationsPage() {
       missing_doi: false,
     });
     setPage(1);
+  };
+
+  // A chart bar / year chip applies the same year filter as typing it in the year box.
+  const handleSelectYear = (year: number | undefined) => {
+    setYearInput(year === undefined ? "" : String(year));
+    setFilter("year", year);
   };
 
   const handlePageSizeChange = (newSize: number) => {
@@ -340,6 +389,8 @@ export default function PublicationsPage() {
     !!q ||
     !!qDebounced ||
     !!yearInput ||
+    !!authorInput ||
+    !!authorDebounced ||
     !!appliedFilters.year ||
     !!appliedFilters.document_type ||
     !!appliedFilters.publication_stage ||
@@ -355,6 +406,20 @@ export default function PublicationsPage() {
 
   const fmtField = (v: string | null) =>
     v && v.trim() ? v.trim() : NULL_STRING[locale];
+
+  const pc = t.publicationPortal;
+  // Scopus vocabulary values (Document Type, Publication Stage) shown in the current locale;
+  // filters still send the raw value, unknown values fall back to the raw text.
+  const labelOf = (labels: Record<string, string>, v: string | null) => {
+    const raw = v?.trim();
+    return raw ? labels[raw.toLowerCase()] ?? raw : NULL_STRING[locale];
+  };
+  const fmtDocType = (v: string | null) => labelOf(pc.docTypeLabels, v);
+  const nfmt = (n: number) => n.toLocaleString(locale === "vi" ? "vi-VN" : "en-US");
+  const fill = (template: string, values: Record<string, string>) =>
+    template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+  const fmtStage = (v: string | null) => labelOf(pc.stageLabels, v);
+  const exportScopeLimited = !!authorDebounced.trim() || !!scopusIdFilter || appliedFilters.missing_doi;
 
   // ── Labels ────────────────────────────────────────────────────────────
   const colStt = "STT";
@@ -419,7 +484,7 @@ export default function PublicationsPage() {
   };
 
   return (
-    <div className="publications-page app-page-container min-w-0 space-y-4 pb-24 sm:space-y-5 xl:pb-0">
+    <div className="publications-page app-page-container min-w-0 space-y-4 pb-24 xl:pb-0">
       {/* ── Page Header ──────────────────────────────────────────────────── */}
       <div className="flex flex-col items-stretch justify-between gap-3 xl:flex-row xl:items-start">
         <div className="min-w-0">
@@ -428,6 +493,12 @@ export default function PublicationsPage() {
           </h1>
           <p className="mt-0.5 text-sm text-slate-500">{subtitleText}</p>
         </div>
+        <div className="flex flex-col items-start gap-1.5 xl:items-end">
+        {exploration?.data_updated_at && (
+          <p className="text-xs text-slate-500" title={pc.updatedHint} data-testid="overview-updated">
+            {pc.updatedShort}: <span className="font-semibold text-slate-700">{formatTimestamp(exploration.data_updated_at)}</span>
+          </p>
+        )}
         {isAdmin && (
           <div className="flex flex-col items-end gap-1">
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -449,15 +520,28 @@ export default function PublicationsPage() {
                 </Button>
               ))}
             </div>
+            {exportScopeLimited && (
+              <p className="max-w-xs text-right text-xs text-amber-700" data-testid="export-scope-note">{pc.exportScopeNote}</p>
+            )}
             {exportError && (
               <p className="text-sm font-medium text-rose-500">{exportError}</p>
             )}
           </div>
         )}
+        </div>
       </div>
 
-      {!loading && !error && <details className="min-w-0" data-testid="statistics-disclosure"><summary className="cursor-pointer text-sm font-semibold text-[#3A5FC3]">{t.publicationExploration.statistics}</summary><PublicationStatistics value={exploration} /></details>}
-      <p className="text-xs text-slate-500">{t.publicationExploration.keywordHint}</p>
+      {/* Overview of the filtered set; kept on screen (dimmed) while a new filter loads. */}
+      {exploration && !error && (
+        <div className={`min-w-0 transition-opacity ${isFiltering ? "opacity-60" : ""}`} aria-busy={isFiltering}>
+          <PublicationPortalStats
+            value={exploration}
+            selectedYear={appliedFilters.year}
+            onSelectYear={handleSelectYear}
+            yearFacet={filterOptions?.year_counts ? { counts: filterOptions.year_counts, unknown: filterOptions.unknown_year_count ?? 0 } : null}
+          />
+        </div>
+      )}
       {scopusIdFilter && (
         <div
           className="rounded-[5px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
@@ -481,8 +565,8 @@ export default function PublicationsPage() {
         </div>
       )}
 
-      {/* ── Filter Bar: row 1 = search + reset, row 2 = filters + apply ───── */}
-      <div className="pub-filters rounded-[5px] border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
+      {/* ── Filter Bar: row 1 = search + reset, row 2 = filters (apply live) ── */}
+      <div className="pub-filters space-y-2 rounded-[5px] border border-slate-200 bg-white p-3" role="search" aria-label={pc.filtersRegion}>
         {/* Row 1: search + reset */}
         <div className="flex min-w-0 items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -497,8 +581,12 @@ export default function PublicationsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t.publicationMobile.searchPlaceholder}
-              className="h-control w-full rounded-[5px] border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#3A5FC3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
+              title={t.publicationExploration.keywordHint}
+              className="h-control w-full rounded-[5px] border border-slate-200 bg-slate-50/50 pl-9 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#3A5FC3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
             />
+            <div className="absolute inset-y-0 right-0 flex items-center pr-2.5">
+              <InfoTip label={pc.moreInfo} align="right" text={t.publicationExploration.keywordHint} />
+            </div>
           </div>
 
           <Button
@@ -517,7 +605,17 @@ export default function PublicationsPage() {
         </div>
 
         {/* Row 2: filters — equal-width columns, apply live on change */}
-        <div className={`grid min-w-0 grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 xl:grid-cols-3 ${isAdmin ? "xl:!grid-cols-5" : "xl:!grid-cols-4"}`}>
+        <div className={`grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-3 ${isAdmin ? "xl:!grid-cols-6" : "xl:!grid-cols-5"}`}>
+          {/* Author — Scopus preferred name, matched by the list API's author_name filter */}
+          <input
+            type="search"
+            aria-label={pc.authorFilter}
+            value={authorInput}
+            onChange={(e) => setAuthorInput(e.target.value.slice(0, 255))}
+            placeholder={pc.authorFilterPlaceholder}
+            className="h-control w-full rounded-[5px] border border-slate-200 bg-white px-2.5 text-sm text-slate-800 placeholder:text-slate-500 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20"
+            data-testid="author-filter"
+          />
           {/* Year — free-text, filters live once a full 4-digit year is typed */}
           <input
             type="text"
@@ -544,7 +642,7 @@ export default function PublicationsPage() {
           >
             <option value="">{locale === "vi" ? "Loại tài liệu: Tất cả" : "Doc. type: All"}</option>
             {filterOptions?.document_types.map((o) => (
-              <option key={o.value} value={o.value}>{o.value} ({o.count})</option>
+              <option key={o.value} value={o.value}>{fmtDocType(o.value)} ({o.count})</option>
             ))}
           </select>
 
@@ -557,7 +655,7 @@ export default function PublicationsPage() {
           >
             <option value="">{locale === "vi" ? "Giai đoạn: Tất cả" : "Stage: All"}</option>
             {filterOptions?.publication_stages.map((o) => (
-              <option key={o.value} value={o.value}>{o.value} ({o.count})</option>
+              <option key={o.value} value={o.value}>{fmtStage(o.value)} ({o.count})</option>
             ))}
           </select>
 
@@ -584,14 +682,90 @@ export default function PublicationsPage() {
                 className="cursor-pointer"
               />
               {locale === "vi" ? "Thiếu DOI" : "Missing DOI"}
-              {filterOptions && <span className="text-slate-400">({filterOptions.missing_doi_count})</span>}
+              {filterOptions && <span className="text-slate-500">({filterOptions.missing_doi_count})</span>}
             </label>
           )}
         </div>
       </div>
 
+      {/* ── Result count (left) + view mode: citation (default) | table (right) ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2" data-testid="result-bar">
+        <p className="text-sm text-slate-600" aria-live="polite" data-testid="result-count">
+          {loading && items.length === 0 ? loadingLabel : fill(pc.showingRange, {
+            from: nfmt(items.length ? (page - 1) * pageSize + 1 : 0),
+            to: nfmt((page - 1) * pageSize + items.length),
+            n: nfmt(total),
+          })}
+        </p>
+        <div className="flex items-center gap-2">
+          {viewMode === "citation" && <InfoTip label={pc.moreInfo} align="right" text={pc.citationNote} />}
+          <div role="group" aria-label={pc.viewMode} className="inline-flex rounded-[5px] border border-slate-200 bg-white p-0.5" data-testid="view-mode">
+            {(["citation", "table"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={viewMode === mode}
+                onClick={() => setViewMode(mode)}
+                className={`h-8 rounded-[4px] px-3 text-sm font-semibold transition-colors ${viewMode === mode ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50"}`}
+              >
+                {mode === "table" ? pc.viewTable : pc.viewCitation}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* ── Table ───────────────────────────────────────────────────────── */}
       <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
+        {viewMode === "citation" ? (
+          <div className="relative" aria-busy={isFiltering} data-testid="citation-list">
+            {error ? (
+              <div role="alert" className="space-y-3 p-5 text-center text-sm text-slate-600">
+                <p>{t.publicationMobile.loadError}</p>
+                <Button variant="secondary" onClick={() => { void fetchPublications(page, pageSize, ++genRef.current); }}>{t.home.retry}</Button>
+              </div>
+            ) : loading && items.length === 0 ? (
+              <div role="status" className="flex min-h-36 items-center justify-center gap-2 p-4 text-sm text-slate-500">
+                <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-slate-200 border-t-brand" />{loadingLabel}
+              </div>
+            ) : items.length === 0 ? (
+              <p className="p-6 text-center text-sm text-slate-500">{noDataLabel}</p>
+            ) : (
+              <ol className="divide-y divide-slate-200/80">
+                {items.map((pub, index) => {
+                  const detailHref = `/publications/${encodeURIComponent(pub.eid)}`;
+                  const stage = pub.publication_stage?.trim();
+                  return (
+                    <CitationEntry
+                      key={pub.eid}
+                      pub={pub}
+                      number={(page - 1) * pageSize + index + 1}
+                      labels={{
+                        noAuthors: pc.noAuthors,
+                        noYear: pc.noYear,
+                        internalAuthorTitle: pc.citationInternalAuthor,
+                        scopusAuthorTitle: pc.citationScopusAuthor,
+                      }}
+                      onInternalNavigate={saveListState}
+                      title={isAdmin ? (
+                        <button type="button" className="text-left font-semibold text-slate-900 hover:text-brand hover:underline" onClick={() => setSelectedEid(pub.eid)}>{pub.title}</button>
+                      ) : (
+                        <Link to={detailHref} onClick={saveListState} className="font-semibold text-slate-900 hover:text-brand hover:underline">{pub.title}</Link>
+                      )}
+                      badges={(pub.document_type || (stage && stage.toLowerCase() !== "final")) ? (
+                        <div className="flex flex-wrap gap-1 text-[11px] leading-4 text-slate-600">
+                          {pub.document_type && <span className="rounded-[4px] border border-slate-200 bg-slate-50 px-1.5 py-px">{fmtDocType(pub.document_type)}</span>}
+                          {stage && stage.toLowerCase() !== "final" && <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-px text-amber-800">{fmtStage(stage)}</span>}
+                        </div>
+                      ) : null}
+                    />
+                  );
+                })}
+              </ol>
+            )}
+            {loadingMore && !error && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 text-sm text-slate-600">{loadingLabel}</div>}
+          </div>
+        ) : (<>
         <div className="relative xl:hidden" aria-busy={isFiltering}>
           {error ? (
             <div role="alert" className="space-y-3 p-5 text-center text-sm text-slate-600">
@@ -611,7 +785,7 @@ export default function PublicationsPage() {
                   <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
                     <span className="font-medium">#{(page - 1) * pageSize + index + 1}</span>
                     <span className="rounded border border-slate-200 bg-slate-50 px-2 py-1 font-semibold text-slate-700">{fmtYear(pub.year)}</span>
-                    <span className="min-w-0 break-words">{fmtField(pub.document_type)}</span>
+                    <span className="min-w-0 break-words">{fmtDocType(pub.document_type)}</span>
                   </div>
                   <h2 className="break-words text-sm font-semibold leading-6 text-slate-800">
                     {isAdmin ? (
@@ -623,7 +797,7 @@ export default function PublicationsPage() {
                   <p className="break-words text-sm leading-5 text-slate-500">{fmtField(pub.source_title)}</p>
                   <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px] leading-5">
                     <dt className="text-slate-500">{colEid}</dt><dd className="break-all text-slate-700">{pub.eid}</dd>
-                    <dt className="text-slate-500">{colStage}</dt><dd className="break-words text-slate-700">{fmtField(pub.publication_stage)}</dd>
+                    <dt className="text-slate-500">{colStage}</dt><dd className="break-words text-slate-700">{fmtStage(pub.publication_stage)}</dd>
                     <dt className="text-slate-500">{colOa}</dt><dd className="break-words text-slate-700">{fmtField(pub.open_access_status)}</dd>
                   </dl>
                   {isAdmin ? (
@@ -706,10 +880,10 @@ export default function PublicationsPage() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap border-r border-b border-slate-100 px-2.5 py-3.5 font-medium text-slate-700 align-middle">
-                      {fmtField(pub.document_type)}
+                      {fmtDocType(pub.document_type)}
                     </td>
                     <td className="whitespace-nowrap border-r border-b border-slate-100 px-2.5 py-3.5 font-medium text-slate-700 align-middle">
-                      {fmtField(pub.publication_stage)}
+                      {fmtStage(pub.publication_stage)}
                     </td>
                     <td className="max-w-[160px] border-r border-b border-slate-100 px-2.5 py-3.5 align-middle">
                       <span className="block line-clamp-2 break-words font-medium text-slate-700">
@@ -750,6 +924,7 @@ export default function PublicationsPage() {
             </div>
           )}
         </div>
+        </>)}
 
         {/* ── Footer: count + pagination ──────────────────────────────────── */}
         <div className="pub-pagination flex flex-col items-stretch justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-3.5 py-3 text-xs text-slate-500 xl:flex-row xl:flex-wrap xl:items-center xl:px-4 xl:text-sm">

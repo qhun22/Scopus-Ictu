@@ -219,9 +219,12 @@ def exploration_statistics(
     pubs = list({p.id: p for p in publications}.values())
     ids = [p.id for p in pubs]
     sources, authors = load_sources(db, ids), load_authors(db, ids)
-    categories, positions, years = Counter(), Counter(), Counter()
+    categories, positions, years, source_types = Counter(), Counter(), Counter(), Counter()
     for pub in pubs:
         categories[publication_category(pub, sources[pub.id])] += 1
+        # Source Type is a separate axis from Document Type: only a consistent statement
+        # from the linked CSV rows counts; anything else stays UNKNOWN (never inferred).
+        source_types[source_type(pub, sources[pub.id]) or "UNKNOWN"] += 1
         years[str(pub.year) if pub.year is not None else "UNKNOWN"] += 1
         slots = authors[pub.id]
         complete = complete_author_list(slots, sources[pub.id])
@@ -240,6 +243,7 @@ def exploration_statistics(
         "total_publications": len(pubs),
         "publication_categories": {k: categories[k] for k in CATEGORY_KEYS},
         "publication_count_by_year": dict(years),
+        "source_types": dict(source_types),
         "author_positions": {k: positions[k] for k in POSITION_KEYS},
         "position_denominator": "PUBLICATIONS"
         if scopus_id or linked_orders is not None

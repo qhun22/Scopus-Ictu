@@ -595,6 +595,33 @@ def test_list_filters_by_author_name(client: TestClient, authenticate, catalog) 
     assert _get(client, "LECTURER", "/api/v1/publications?author_name=NoSuchAuthorXYZ", authenticate).json()["total"] == 0
 
 
+def test_list_citation_authors_flag_only_approved_links(
+    client: TestClient, catalog, authenticate
+) -> None:
+    """Citation view: each list author carries its Scopus ID and a bare approved-link flag that
+    agrees with the detail page (APPROVED only; CANDIDATE/REJECTED never flagged), and the
+    public list exposes no lecturer name, staff code or ORCID."""
+
+    items = client.get("/api/v1/publications?page_size=100").json()["items"]
+    assert any(a["approved_ictu_link"] for item in items for a in item["authors"])
+    for item in items:
+        detail = _get(client, "ADMIN", f"/api/v1/publications/{item['eid']}", authenticate).json()
+        expected = [
+            (a["author_order"], a["scopus_id"], a["ictu_lecturer_name"] is not None)
+            for a in detail["authors"]
+        ]
+        got = [
+            (a["author_order"], a["scopus_id"], a["approved_ictu_link"]) for a in item["authors"]
+        ]
+        assert got == expected
+        assert [a["preferred_name"] for a in item["authors"]] == item["author_names"]
+        allowed = {"author_order", "scopus_id", "preferred_name", "approved_ictu_link"}
+        for author in item["authors"]:
+            assert set(author) == allowed
+        for key in ("volume", "issue", "art_no", "page_start", "page_end"):
+            assert key in item
+
+
 def test_list_empty_catalog(client: TestClient, authenticate) -> None:
     response = _get(client, "ADMIN", "/api/v1/publications", authenticate)
     assert response.status_code == 200

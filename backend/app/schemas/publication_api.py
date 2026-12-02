@@ -24,6 +24,27 @@ class PublicationListItem(BaseModel):
     document_type: str | None
     publication_stage: str | None
     open_access_status: str | None
+    # Scopus preferred names in author order (the same public names as the detail page),
+    # for the citation view; never lecturer names.
+    author_names: list[str] = Field(default_factory=list)
+    # Citation metadata exactly as normalized from Scopus (None when the source had none).
+    volume: str | None = None
+    issue: str | None = None
+    art_no: str | None = None
+    page_start: str | None = None
+    page_end: str | None = None
+    # Same author order as author_names, with the Scopus Author ID and whether that position
+    # has an APPROVED lecturer link (a boolean only; no lecturer data in the public list).
+    authors: list[PublicationListAuthor] = Field(default_factory=list)
+
+
+class PublicationListAuthor(BaseModel):
+    """One author position in a list item's citation."""
+
+    author_order: int
+    scopus_id: str
+    preferred_name: str
+    approved_ictu_link: bool = False
 
 
 class PublicationListResponse(BaseModel):
@@ -53,6 +74,17 @@ class PublicationFilterOptions(BaseModel):
     publication_stages: list[PublicationFilterOption]
     open_access_statuses: list[PublicationFilterOption]
     missing_doi_count: int
+    # Publications per year within every OTHER applied filter (faceted like the dropdowns),
+    # so the year chart stays a usable year picker while a year is selected.
+    year_counts: list[PublicationYearCount] = Field(default_factory=list)
+    unknown_year_count: int = 0
+
+
+class PublicationYearCount(BaseModel):
+    year: int
+    count: int
+    # Same year split by the stored Document Type value ("" when it is missing).
+    document_types: dict[str, int] = Field(default_factory=dict)
 
 
 class AffiliationOrganizationRead(BaseModel):
@@ -284,9 +316,16 @@ class ExplorationStatistics(BaseModel):
     total_publications: int = 0
     publication_categories: dict[str, int] = Field(default_factory=dict)
     publication_count_by_year: dict[str, int] = Field(default_factory=dict)
+    # Lower-cased Scopus "Source Type" statements; "UNKNOWN" when absent or inconsistent.
+    source_types: dict[str, int] = Field(default_factory=dict)
     author_positions: dict[str, int] = Field(default_factory=dict)
     position_denominator: Literal["PUBLICATIONS", "AUTHOR_SLOTS"] = "PUBLICATIONS"
+    # Publication list only (None elsewhere): latest canonical publication update time
+    # across the whole dataset.
+    data_updated_at: datetime | None = None
 
 
+PublicationListItem.model_rebuild()
 PublicationListResponse.model_rebuild()
+PublicationFilterOptions.model_rebuild()
 PublicationDetailResponse.model_rebuild()

@@ -39,6 +39,7 @@ from app.schemas.publication_api import (
     PublicationFilterOption,
     PublicationFilterOptions,
     PublicationLecturerLinkRead,
+    PublicationListAuthor,
     PublicationListItem,
     PublicationListResponse,
     PublicationProvenanceRead,
@@ -49,6 +50,7 @@ from app.services.publication_exploration import (
     build_bibtex,
     complete_author_list,
     exploration_statistics,
+    load_authors,
     load_sources,
     publication_category,
     supplement,
@@ -252,6 +254,15 @@ def list_publications(
         .limit(page_size)
     ).all()
 
+    statistics = exploration_statistics(
+        session, list(session.scalars(statement).all()), scopus_id=_trim_optional(scopus_id)
+    )
+    statistics["data_updated_at"] = session.scalar(select(func.max(Publication.updated_at)))
+
+    page_ids = [row.id for row in rows]
+    page_authors = load_authors(session, page_ids)
+    approved_positions = _approved_link_positions(session, page_ids)
+
     return PublicationListResponse(
         items=[
             PublicationListItem(
@@ -265,16 +276,31 @@ def list_publications(
                 document_type=row.document_type,
                 publication_stage=row.publication_stage,
                 open_access_status=row.open_access_status,
+                author_names=[a.preferred_name for a in page_authors[row.id] if a.preferred_name],
+                volume=row.volume,
+                issue=row.issue,
+                art_no=row.art_no,
+                page_start=row.page_start,
+                page_end=row.page_end,
+                authors=[
+                    PublicationListAuthor(
+                        author_order=a.author_order,
+                        scopus_id=a.scopus_id,
+                        preferred_name=a.preferred_name,
+                        approved_ictu_link=(row.id, a.author_order) in approved_positions,
+                    )
+                    for a in page_authors[row.id]
+                    if a.preferred_name
+                ],
             )
             for row in rows
         ],
         total=int(total),
         page=page,
         page_size=page_size,
-        exploration_statistics=exploration_statistics(
-            session, list(session.scalars(statement).all()), scopus_id=_trim_optional(scopus_id)
-        ),
+        exploration_statistics=statistics,
     )
+
 
 
 def _distinct_value_counts(
@@ -327,6 +353,21 @@ def get_publication_filter_options(
         .order_by(Publication.year.desc())
     ).all()
 
+    year_scope = conditions_excluding(year=None)
+    by_year: dict[int, dict[str, int]] = {}
+    for year_value, dtype, n in session.execute(
+        select(Publication.year, Publication.document_type, func.count())
+        .where(Publication.year.isnot(None), *year_scope)
+        .group_by(Publication.year, Publication.document_type)
+        .order_by(Publication.year.asc())
+    ):
+        key = (dtype or "").strip()
+        bucket = by_year.setdefault(int(year_value), {})
+        bucket[key] = bucket.get(key, 0) + int(n)
+    unknown_year_count = session.scalar(
+        select(func.count()).select_from(Publication).where(Publication.year.is_(None), *year_scope)
+    ) or 0
+
     missing_doi_count = session.scalar(
         select(func.count())
         .select_from(Publication)
@@ -345,6 +386,11 @@ def get_publication_filter_options(
             session, Publication.open_access_status, conditions_excluding(open_access_status=None)
         ),
         missing_doi_count=int(missing_doi_count),
+        year_counts=[
+            {"year": y, "count": sum(types.values()), "document_types": types}
+            for y, types in sorted(by_year.items())
+        ],
+        unknown_year_count=int(unknown_year_count),
     )
 
 
@@ -434,6 +480,28 @@ def _approved_lecturer_link_rows(
             Lecturer.full_name.asc(),
         )
     ).all()
+
+
+def _approved_link_positions(
+    session: Session, publication_ids: Sequence[uuid.UUID]
+) -> set[tuple[uuid.UUID, int]]:
+    """(publication_id, author_order) pairs backed by an APPROVED, non-excluded lecturer link."""
+
+    if not publication_ids:
+        return set()
+    rows = session.execute(
+        select(PublicationAuthor.publication_id, PublicationAuthor.author_order)
+        .join(
+            LecturerScopusIdentity,
+            LecturerScopusIdentity.scopus_author_id == PublicationAuthor.scopus_author_id,
+        )
+        .where(
+            PublicationAuthor.publication_id.in_(publication_ids),
+            LecturerScopusIdentity.status == "APPROVED",
+            not_excluded(LecturerScopusIdentity.lecturer_id, PublicationAuthor.publication_id),
+        )
+    ).all()
+    return {(pid, order) for pid, order in rows}
 
 
 def _accept_decisions_by_identity(

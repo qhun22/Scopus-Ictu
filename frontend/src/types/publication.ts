@@ -11,6 +11,24 @@ export interface PublicationListItem {
   document_type: string | null;
   publication_stage: string | null;
   open_access_status: string | null;
+  /** Scopus preferred names in author order (public, same as the detail page). */
+  author_names?: string[];
+  /** Citation metadata as normalized from Scopus; null when the source had none. */
+  volume?: string | null;
+  issue?: string | null;
+  art_no?: string | null;
+  page_start?: string | null;
+  page_end?: string | null;
+  /** Same order as author_names, with Scopus Author ID and an APPROVED-link flag only. */
+  authors?: PublicationListAuthor[];
+}
+
+export interface PublicationListAuthor {
+  author_order: number;
+  scopus_id: string;
+  preferred_name: string;
+  /** true only when this position has an APPROVED lecturer link (no name-only guesses). */
+  approved_ictu_link: boolean;
 }
 
 export interface PublicationListResponse {
@@ -179,7 +197,12 @@ export interface ExplorationStatistics {
   publication_count_by_year: Record<string, number>;
   author_positions: Record<string, number>;
   position_denominator: "PUBLICATIONS" | "AUTHOR_SLOTS";
+  /** Lower-cased Scopus "Source Type" statements; "UNKNOWN" when absent or inconsistent. */
+  source_types?: Record<string, number>;
+  /** Publication list only: latest canonical publication update across the dataset. */
+  data_updated_at?: string | null;
 }
+
 
 export interface PublicationListQuery {
   page?: number;

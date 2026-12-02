@@ -29,7 +29,7 @@ const FALLBACK_COLORS = ["#334155", "#7C3AED", "#0369A1", "#B91C1C", "#15803D"];
 // (observed both "Conference paper" and "Conference Paper"), so lookup is
 // case-insensitive to avoid silently falling back to the raw English string.
 const DOC_TYPE_LABELS_VI: Record<string, string> = {
-  article: "Bài báo tạp chí",
+  article: "Bài báo",
   "conference paper": "Bài báo hội nghị",
   review: "Bài tổng quan",
   "book chapter": "Chương sách",
