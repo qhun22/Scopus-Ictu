@@ -7,7 +7,7 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: ${DB_ADMIN_USER:?Set a dedicated database administrator role}
-      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Set the database administrator password}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
       POSTGRES_DB: ${DB_NAME:?Set the application database name}
     restart: unless-stopped
     logging: &rotated_logs
@@ -25,9 +25,9 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       DB_USER: ${DB_USER:?Set the non-superuser application role}
-      DB_PASSWORD: ${DB_PASSWORD:?Set the application role password}
+      DB_PASSWORD: ${DB_PASSWORD:?}
       DB_NAME: ${DB_NAME:?Set the application database name}
-      SECRET_KEY: ${SECRET_KEY:?Set a long random production JWT secret}
+      SECRET_KEY: ${SECRET_KEY:?}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
       BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:?Set the exact HTTPS origin}
       DSPACE_SNAPSHOT_PATH: /app/data/snapshots
