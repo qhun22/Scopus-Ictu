@@ -25,12 +25,13 @@ This is an ongoing undergraduate thesis project (đồ án tốt nghiệp). Scop
 above reflects what has corresponding migrations, API endpoints, and tests
 in the current codebase — it is not a final/frozen release.
 
-### In progress
+### Release baseline
 
-The current focus is the CSV-only ingestion path (no pre-built JSON
-dataset): new Scopus CSV import → online affiliation collection per author →
-ADMIN evidence-based correction → LECTURER read-only lookup. See
-`docs/planning/` for the active task breakdown.
+Feature Freeze was recorded on 02/12/2026 at b61cd28. Subsequent UI/UX and
+production configuration changes must be reviewed and integrated before a final
+VPS release. Internal thesis planning and session evidence live outside the source
+checkout. Deployment preparation is documented below; no production cutover is
+implied by the source baseline or CI results.
 
 ---
 
@@ -170,3 +171,9 @@ test database URL.
 - Migrations are append-only.
 - Alembic head: `c7f2a9b1d3e5` (do not rewrite).
 - Real lecturer/Scopus data must never be committed — see `.gitignore`.
+
+## Production deployment and handover
+
+Linux/VPS preparation, same-origin routing, TLS, persistent storage, backup/restore and rollback: [production runbook](docs/deployment/PRODUCTION_RUNBOOK.md). Use the base Compose file with either the production or local overlay, never both.
+
+Internal agent history lives outside the main source checkout, in its sibling Hun12. It is not required for build, tests or runtime and must not be packaged into Docker images. Agent instructions are in AGENTS.md and CLAUDE.md; product operating instructions remain in this repository.

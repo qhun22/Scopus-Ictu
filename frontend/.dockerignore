@@ -1,0 +1,16 @@
+.git
+.claude
+.agents
+.env
+.env.*
+*.pem
+*.key
+secrets
+Hun12
+Hun1
+Hun2
+node_modules
+dist
+coverage
+*.log
+*.tmp

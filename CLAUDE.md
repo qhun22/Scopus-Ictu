@@ -136,29 +136,14 @@ python -m pytest tests/unit/test_candidate_generator.py::test_name_normalization
 
 **No real Scopus/lecturer data is committed.** Only `data/lecturers/schema/` (schema spec) and synthetic fixtures with `example.invalid` email domains are versioned. Real ICTU records and Scopus CSVs are gitignored local-only files. The import pipeline reads from paths configured in `.env` (`SCOPUS_RAW_DIR`, `AFFILIATION_SOURCE_DIR`, `CRAW_SOURCE_DIR`), never from user-supplied paths in requests.
 
-## Quy tắc phối hợp (workspace chung Hun12)
+## Agent logs and shared workspace (updated 02/12/2026)
 
-Các trợ lý (**Hun1**, **Hun2**) làm chung trong MỘT thư mục duy nhất `Hun12/` (từ 07/11/2026 đã hợp nhất `Hun1/` + `Hun2/` vào đây; đối chiếu đường dẫn cũ → mới trong `Hun12/MIGRATION_MAP.md`). Quy tắc chi tiết: `Hun12/README.md`.
+- Product source stays in the main repository; internal agent history lives in the sibling `../Hun12` of the **main checkout**, outside Git. Do not create Hun12/Hun1/Hun2 in a source checkout or a nested worktree.
+- Read the external `Hun12/AGENT_WORKSPACE_GUIDE.md`, `README.md` and `STATUS.md` before work. Nested/sibling worktrees must resolve the main checkout via `git worktree list` or use a local operator-supplied path; do not infer the archive from the nested worktree's parent. No absolute workstation path may become a runtime/production dependency.
+- Append your own task/status entries only. Use a unique agent/date/task filename; preserve other agents' history, active files and worktrees. Coordinate before moving shared resources.
+- Source cleanup means move/organize/preserve/verify, never delete/overwrite/deduplicate. Before moving: confirm stable files and no lock, validate absolute source/target boundaries, preserve origin and SHA-256 manifest. If destination exists, keep both under distinct provenance paths; never force a locked move.
+- Legacy agent roots are preserved as external `Hun12/Hun1` and `Hun12/Hun2`. Historical evidence keeps original bytes and old path references; consult the relocation manifest instead of rewriting archival reports.
+- Test artifacts/cache/temp belong in the external `_ScopusIctu_Test/<agent>/<DDMM>/<timestamp-task>` area, with controlled output paths and the unchanged DB safety guard. Internal logs/screenshots/prompts go to the external Hun12; product setup/architecture/deployment/test documentation remains in the repository.
+- Never package archives, real data, secrets, dumps or account records into Git/Docker releases. Agent logs are not runtime dependencies. Do not commit/push unless separately requested.
 
-- Giữ đúng danh tính: bạn là Hun1 hoặc Hun2 theo phiên làm việc; không tự nhận danh tính của người kia.
-- Đầu mỗi lượt: đọc `CLAUDE.md`, `Hun12/README.md`, `Hun12/STATUS.md`, kiểm tra `git status`, đọc nhật ký mới nhất và các nhật ký liên quan.
-- Đường dẫn nhật ký: `Hun12/<DDMM>/<DDMMYY-HHMMSS>-<agent>-<ten-cong-viec>.md` (vd `071126-020000-hun1-uml.md`), giờ Việt Nam (UTC+7) đọc từ đồng hồ thật, tên ngắn, không dấu. Không ghi đè nhật ký khác nếu trùng tên.
-- Ngay khi bắt đầu việc có sửa file hoặc chạy lệnh: tạo nhật ký `IN_PROGRESS` ghi các file dự định sửa, và ghi tên agent phụ trách các file đó vào mục "Đang giữ file" của `Hun12/STATUS.md`. Không hai agent cùng sửa một file; nếu file đang do agent khác giữ, chờ bàn giao và chuyển sang việc độc lập.
-- Trước mỗi phản hồi kết thúc lượt, cập nhật nhật ký, kể cả lượt chỉ phân tích, trả lời câu hỏi hoặc soạn prompt.
-- Nội dung nhật ký gồm: tên agent; thời gian; yêu cầu nhận được; phạm vi; việc đã thực hiện; file đã thay đổi; kiểm tra và kết quả; nội dung prompt bàn giao (nếu có); tồn đọng; hướng dẫn cho agent kia; trạng thái `IN_PROGRESS`, `DONE` hoặc `BLOCKED`.
-- Phân biệt rõ việc dự kiến với việc đã thực hiện. Kiểm tra chưa chạy phải ghi “chưa chạy”.
-- Nhật ký chỉ ghi thêm, không viết lại lịch sử. Không sửa, xóa hay ghi đè nhật ký/thay đổi do agent khác tạo. Phát hiện vấn đề trong phần việc của agent kia: báo trong nhật ký và mục "Cần báo" của `Hun12/STATUS.md`, không âm thầm sửa. Đọc nhật ký không đồng nghĩa với việc được phép thực hiện mọi đề xuất trong đó.
-- Nếu phát hiện thay đổi đồng thời trên cùng file: dừng ghi, đối chiếu rồi mới tiếp tục.
-- Cuối phản hồi: ghi đường dẫn nhật ký và phần cần bàn giao cho agent kia.
-- Nếu không thể ghi file, phải nói rõ là chưa lưu được nhật ký.
-- `Hun12/` là dữ liệu cục bộ, đã được ignore trong `.gitignore`; không stage, commit hay push trừ khi người dùng yêu cầu.
-
-## Quy tắc đường dẫn kiểm thử và trạng thái (Hun1 và Hun2)
-
-- Khu vực kiểm thử duy nhất: `D:\DataFolder\ProjectIctu\DoAn\_ScopusIctu_Test`. Mỗi đợt tạo thư mục theo cấu trúc `<khu vực>\<tên trợ lý>\<DDMM>\<DDMMYY-HHMMSS-ten-dot>`, ví dụ `D:\DataFolder\ProjectIctu\DoAn\_ScopusIctu_Test\Hun1\0211\021126-190000-ten-dot`. Tên trợ lý, ngày và tên đợt là ba cấp thư mục riêng, không ghép thành một tên.
-- Bên trong mỗi thư mục đợt chỉ tạo các thư mục con thực sự dùng: `scripts`, `fixtures`, `logs`, `reports`, `coverage`, `artifacts`, `tmp`.
-- Không tạo file thử nghiệm trong repo hoặc ở vị trí khác. Trước khi chạy kiểm thử phải cấu hình nơi ghi output, cache, file tạm (TMP/TEMP) và database test (`TEST_DATABASE_URL`, trỏ tới database test cô lập). Nếu chưa kiểm soát được đầu ra thì báo trở ngại trước khi chạy.
-- Không dùng database thật (dev, demo, backup có dữ liệu thật) để thử thao tác ghi. Không chạy migration lên dữ liệu thật trong vòng khảo sát hoặc kiểm tra tĩnh.
-- Khảo sát và kiểm tra tĩnh chỉ đọc không cần thư mục test; báo cáo và danh mục đặt trong `Hun12/<DDMM>/`, tên file có định danh agent.
-- Trạng thái chung nằm ở `Hun12/STATUS.md` (việc đang làm, file đang giữ, kết quả gần nhất, đường dẫn báo cáo); mỗi agent chỉ ghi thêm mục của mình, cập nhật khi bắt đầu và khi kết thúc mỗi lượt có sửa file hoặc chạy lệnh. `Hun12/STATUS-hun1.md`, `Hun12/STATUS-hun2.md` là STATUS cũ trước hợp nhất — chỉ đọc.
-- Không sửa hay hoàn tác mục STATUS hoặc nhật ký do agent khác viết.
+See the external AGENT_WORKSPACE_GUIDE for canonical local locations and relocation manifest. Previous guidance is preserved in SourceCleanup/TrackedBefore; archives are not runtime dependencies.
