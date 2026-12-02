@@ -206,11 +206,12 @@ export default function LoginPage() {
   return (
     <>
       <PageLoadingBar showOverlay={false} />
-      <main className="flex min-h-[100dvh] items-center justify-center overflow-x-hidden bg-[#eef2f7] px-3 py-3 sm:px-6 sm:py-10">
-      <div className="w-full max-w-[960px] overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.06)]">
+      <main className="flex min-h-[100dvh] items-stretch justify-center overflow-x-hidden bg-white sm:items-center sm:bg-[#eef2f7] sm:px-6 sm:py-10">
+      {/* Phone: the white form fills the whole screen; larger screens: a centred card. */}
+      <div className="flex w-full max-w-[960px] flex-col justify-center overflow-hidden bg-white sm:block sm:rounded-[5px] sm:border sm:border-slate-200/80 sm:shadow-[0_20px_50px_rgba(15,23,42,0.06)]">
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Cột trái: Branding ICTU */}
-          <section className="flex flex-col items-center justify-center bg-[#fbfcfe] px-6 pb-0 pt-6 text-center md:border-r md:border-slate-200/80 md:px-8 md:py-14">
+          <section className="flex flex-col items-center justify-center bg-white px-6 sm:bg-[#fbfcfe] pb-0 pt-6 text-center md:border-r md:border-slate-200/80 md:px-8 md:py-14">
             <div className="relative flex h-16 w-16 items-center justify-center sm:h-28 sm:w-28">
               {!logoLoaded && (
                 <div className="absolute inset-0 rounded-full bg-slate-200 shadow-md ring-4 ring-white animate-pulse" />
