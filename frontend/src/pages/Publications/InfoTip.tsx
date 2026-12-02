@@ -1,12 +1,16 @@
 import { useId, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
 
 /**
  * Small "i" button that reveals a short explanation on hover, keyboard focus or tap.
  * Used to keep long methodological notes out of the main layout without removing them.
+ * Methodology notes are for staff: visitors who are not signed in do not see them.
  */
 export default function InfoTip({ text, label, align = "left" }: { text: string; label: string; align?: "left" | "right" }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
+  if (!user) return null;
   return (
     <span className="group relative inline-flex align-middle">
       <button

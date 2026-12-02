@@ -281,6 +281,7 @@ export interface TranslationSchema {
     typeToConfirmSuffix: string;
     clickToAutofill: string;
     backToTop: string;
+    goBack: string;
   };
   roles: {
     ADMIN: string;
@@ -1174,6 +1175,8 @@ export interface TranslationSchema {
     send: string;
     close: string;
     open: string;
+    hint: string;
+    hintDismiss: string;
     greeting: string;
     thinking: string;
     notConfigured: string;

@@ -1,4 +1,5 @@
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
 import { useI18n } from "../../i18n";
 import PublicationDetailBody from "./PublicationDetailBody";
 
@@ -21,20 +22,21 @@ export default function PublicationDetailPage() {
     }
   };
   const { locale } = useI18n();
+  const { user } = useAuth();
   const backLabel = locale === "vi" ? "Quay lại" : "Back";
 
   if (!eid) return null;
 
   return (
     <div className="publication-detail-page app-page-container min-w-0 space-y-5 pb-24 xl:pb-0">
-      {/* ── Back navigation ────────────────────────────────────────────── */}
-      <button
+      {/* ── Back navigation (signed-in users; visitors use the header logo) ── */}
+      {user && <button
         type="button"
         onClick={handleBack}
         className="inline-flex min-h-11 items-center gap-1.5 rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-[#3A5FC3] hover:text-[#3A5FC3] transition-colors cursor-pointer xl:min-h-0"
       >
         <span>{backLabel}</span>
-      </button>
+      </button>}
 
       <PublicationDetailBody
         eid={eid}

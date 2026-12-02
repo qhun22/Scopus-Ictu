@@ -81,16 +81,7 @@ body {
   height: 100dvh;
 }
 
-.guest-home-page :is(h1, h2, h3),
 .language-transition-overlay p {
-  text-wrap: balance;
-}
-
-.guest-home-page p:not(.guest-welcome-notice__text) {
-  text-wrap: pretty;
-}
-
-.guest-home-page p.guest-home-subtitle {
   text-wrap: balance;
 }
 
@@ -139,10 +130,6 @@ body {
     white-space: normal;
     word-break: break-all;
   }
-}
-
-main.app-main-guest-home {
-  padding-bottom: 0;
 }
 
 /* Prevent mobile browsers from zooming on focus when form text is below 16px.
@@ -319,11 +306,12 @@ textarea:focus {
   .chat-fullscreen {
     top: auto;
     left: auto;
-    right: 24px;
+    /* Sits left of the launcher/scroll buttons so both stay clickable while open. */
+    right: 88px;
     bottom: 24px;
     z-index: 50;
-    width: 400px;
-    height: min(600px, calc(100dvh - 1.5rem));
+    width: 360px;
+    height: min(520px, calc(100dvh - 6.5rem));
     border: 1px solid #e2e8f0;
     border-radius: 5px;
     box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);

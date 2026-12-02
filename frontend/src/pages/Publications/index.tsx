@@ -15,7 +15,7 @@ import { useI18n } from "../../i18n";
 import { saveBlob } from "../../utils/saveBlob";
 import Button from "../../components/ui/Button";
 import PublicationDetailModal from "./PublicationDetailModal";
-import PublicationPortalStats from "./PublicationPortalStats";
+import PublicationPortalStats, { PublicationPortalStatsSkeleton } from "./PublicationPortalStats";
 import CitationEntry from "./citation";
 import InfoTip from "./InfoTip";
 import { formatTimestamp } from "../../utils/dateTime";
@@ -177,6 +177,8 @@ export default function PublicationsPage() {
   //     currently applied — re-fetched alongside the list so counts stay
   //     truthful instead of always showing the dataset-wide totals) ───────
   const [filterOptions, setFilterOptions] = useState<PublicationFilterOptions | null>(null);
+  // Dropdowns wait (visibly) for their real options instead of opening empty.
+  const optionsLoading = filterOptions === null;
 
   useEffect(() => {
     let cancelled = false;
@@ -494,6 +496,9 @@ export default function PublicationsPage() {
           <p className="mt-0.5 text-sm text-slate-500">{subtitleText}</p>
         </div>
         <div className="flex flex-col items-start gap-1.5 xl:items-end">
+        {!exploration && loading && !error && (
+          <span className="h-4 w-44 animate-pulse rounded bg-slate-200/80" aria-hidden="true" />
+        )}
         {exploration?.data_updated_at && (
           <p className="text-xs text-slate-500" title={pc.updatedHint} data-testid="overview-updated">
             {pc.updatedShort}: <span className="font-semibold text-slate-700">{formatTimestamp(exploration.data_updated_at)}</span>
@@ -532,6 +537,7 @@ export default function PublicationsPage() {
       </div>
 
       {/* Overview of the filtered set; kept on screen (dimmed) while a new filter loads. */}
+      {!exploration && loading && !error && <PublicationPortalStatsSkeleton label={loadingLabel} />}
       {exploration && !error && (
         <div className={`min-w-0 transition-opacity ${isFiltering ? "opacity-60" : ""}`} aria-busy={isFiltering}>
           <PublicationPortalStats
@@ -638,7 +644,9 @@ export default function PublicationsPage() {
             aria-label={locale === "vi" ? "Loại tài liệu" : "Document type"}
             value={appliedFilters.document_type ?? ""}
             onChange={(e) => setFilter("document_type", e.target.value || undefined)}
-            className="h-control w-full rounded-[5px] border border-slate-200 bg-white px-2 text-sm text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 cursor-pointer"
+            disabled={optionsLoading}
+            aria-busy={optionsLoading}
+            className={`h-control w-full rounded-[5px] border border-slate-200 bg-white px-2 text-sm text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 cursor-pointer disabled:cursor-wait disabled:animate-pulse disabled:bg-slate-50 disabled:text-slate-400`}
           >
             <option value="">{locale === "vi" ? "Loại tài liệu: Tất cả" : "Doc. type: All"}</option>
             {filterOptions?.document_types.map((o) => (
@@ -651,7 +659,9 @@ export default function PublicationsPage() {
             aria-label={locale === "vi" ? "Giai đoạn" : "Stage"}
             value={appliedFilters.publication_stage ?? ""}
             onChange={(e) => setFilter("publication_stage", e.target.value || undefined)}
-            className="h-control w-full rounded-[5px] border border-slate-200 bg-white px-2 text-sm text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 cursor-pointer"
+            disabled={optionsLoading}
+            aria-busy={optionsLoading}
+            className={`h-control w-full rounded-[5px] border border-slate-200 bg-white px-2 text-sm text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 cursor-pointer disabled:cursor-wait disabled:animate-pulse disabled:bg-slate-50 disabled:text-slate-400`}
           >
             <option value="">{locale === "vi" ? "Giai đoạn: Tất cả" : "Stage: All"}</option>
             {filterOptions?.publication_stages.map((o) => (
@@ -664,7 +674,9 @@ export default function PublicationsPage() {
             aria-label={locale === "vi" ? "Truy cập mở" : "Open Access"}
             value={appliedFilters.open_access_status ?? ""}
             onChange={(e) => setFilter("open_access_status", e.target.value || undefined)}
-            className="h-control w-full rounded-[5px] border border-slate-200 bg-white px-2 text-sm text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 cursor-pointer"
+            disabled={optionsLoading}
+            aria-busy={optionsLoading}
+            className={`h-control w-full rounded-[5px] border border-slate-200 bg-white px-2 text-sm text-slate-800 focus:border-[#3A5FC3] focus:outline-none focus:ring-2 focus:ring-[#3A5FC3]/20 cursor-pointer disabled:cursor-wait disabled:animate-pulse disabled:bg-slate-50 disabled:text-slate-400`}
           >
             <option value="">{locale === "vi" ? "Truy cập mở: Tất cả" : "Open Access: All"}</option>
             {filterOptions?.open_access_statuses.map((o) => (
@@ -725,8 +737,9 @@ export default function PublicationsPage() {
                 <Button variant="secondary" onClick={() => { void fetchPublications(page, pageSize, ++genRef.current); }}>{t.home.retry}</Button>
               </div>
             ) : loading && items.length === 0 ? (
-              <div role="status" className="flex min-h-36 items-center justify-center gap-2 p-4 text-sm text-slate-500">
-                <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-slate-200 border-t-brand" />{loadingLabel}
+              <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-3 p-4 text-sm text-slate-500">
+                <span className="h-8 w-8 shrink-0 animate-spin rounded-full border-4 border-slate-200 border-t-brand" />
+                <span>{loadingLabel}</span>
               </div>
             ) : items.length === 0 ? (
               <p className="p-6 text-center text-sm text-slate-500">{noDataLabel}</p>
@@ -747,15 +760,17 @@ export default function PublicationsPage() {
                         scopusAuthorTitle: pc.citationScopusAuthor,
                       }}
                       onInternalNavigate={saveListState}
+                      highlightScopusId={scopusIdFilter}
+                      numberDigits={String((page - 1) * pageSize + items.length).length}
                       title={isAdmin ? (
                         <button type="button" className="text-left font-semibold text-slate-900 hover:text-brand hover:underline" onClick={() => setSelectedEid(pub.eid)}>{pub.title}</button>
                       ) : (
                         <Link to={detailHref} onClick={saveListState} className="font-semibold text-slate-900 hover:text-brand hover:underline">{pub.title}</Link>
                       )}
                       badges={(pub.document_type || (stage && stage.toLowerCase() !== "final")) ? (
-                        <div className="flex flex-wrap gap-1 text-[11px] leading-4 text-slate-600">
-                          {pub.document_type && <span className="rounded-[4px] border border-slate-200 bg-slate-50 px-1.5 py-px">{fmtDocType(pub.document_type)}</span>}
-                          {stage && stage.toLowerCase() !== "final" && <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-px text-amber-800">{fmtStage(stage)}</span>}
+                        <div className="flex flex-wrap gap-1.5 pt-0.5 text-xs font-medium leading-5 text-slate-600">
+                          {pub.document_type && <span className="inline-flex min-w-[7.5rem] justify-center rounded-[5px] border border-slate-200 bg-slate-50 px-2.5 py-0.5">{fmtDocType(pub.document_type)}</span>}
+                          {stage && stage.toLowerCase() !== "final" && <span className="inline-flex min-w-[7.5rem] justify-center rounded-[5px] border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-amber-800">{fmtStage(stage)}</span>}
                         </div>
                       ) : null}
                     />
@@ -773,8 +788,9 @@ export default function PublicationsPage() {
               <Button variant="secondary" onClick={() => { void fetchPublications(page, pageSize, ++genRef.current); }}>{t.home.retry}</Button>
             </div>
           ) : loading && items.length === 0 ? (
-            <div role="status" className="flex min-h-36 items-center justify-center gap-2 p-4 text-sm text-slate-500">
-              <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-slate-200 border-t-brand" />{loadingLabel}
+            <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-3 p-4 text-sm text-slate-500">
+              <span className="h-8 w-8 shrink-0 animate-spin rounded-full border-4 border-slate-200 border-t-brand" />
+                <span>{loadingLabel}</span>
             </div>
           ) : items.length === 0 ? (
             <p className="p-6 text-center text-sm text-slate-500">{noDataLabel}</p>
@@ -836,8 +852,8 @@ export default function PublicationsPage() {
               {(loading && items.length === 0) || error ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-400">
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
                       {!error && <span className="text-xs font-medium">{loadingLabel}</span>}
                     </div>
                   </td>

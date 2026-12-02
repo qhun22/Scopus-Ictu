@@ -47,16 +47,16 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/home" element={<HomePage />} />
-            <Route path="/search" element={<SearchPage />} />
             <Route path="/publications" element={<PublicationsPage />} />
             <Route path="/publications/:eid" element={<PublicationDetailPage />} />
-            <Route path="/guide" element={<GuidePage />} />
           </Route>
 
           {/* Authenticated Application Shell */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
-              {/* Any logged-in role */}
+              {/* Any logged-in role (author lookup and the guide are not offered to visitors) */}
+              <Route path="/search" element={<SearchPage />} />
+              <Route path="/guide" element={<GuidePage />} />
               <Route path="/report-issue" element={<ReportIssuePage />} />
 
               {/* Lecturer Routes */}

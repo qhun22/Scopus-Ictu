@@ -7,6 +7,7 @@
  */
 
 import { pickLang } from "../utils/uiLocale";
+import { trackRequest } from "./activity";
 
 const API_BASE_URL: string = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
@@ -150,13 +151,13 @@ async function request<T>(
     bodyContent = JSON.stringify(body);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await trackRequest(fetch(`${API_BASE_URL}${path}`, {
     method,
     headers,
     credentials: "include",
     body: bodyContent,
     signal: options.signal,
-  });
+  }));
 
   if (!response.ok) {
     const error = await createApiError(method, response);
@@ -175,13 +176,13 @@ async function requestForm<T>(
   body: FormData,
   options: ApiRequestOptions,
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await trackRequest(fetch(`${API_BASE_URL}${path}`, {
     method,
     headers: { Accept: "application/json" },
     credentials: "include",
     body,
     signal: options.signal,
-  });
+  }));
 
   if (!response.ok) {
     const error = await createApiError(method, response);
@@ -251,12 +252,12 @@ export async function apiDownload(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<DownloadResult> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await trackRequest(fetch(`${API_BASE_URL}${path}`, {
     method: "GET",
     headers: { Accept: "application/json, application/octet-stream" },
     credentials: "include",
     signal: options.signal,
-  });
+  }));
 
   if (!response.ok) {
     const error = await createApiError("GET", response);

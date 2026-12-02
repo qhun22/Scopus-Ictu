@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
 import Avatar from "./Avatar";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 interface HeaderProps {
   onToggleMobileMenu: () => void;
@@ -21,7 +22,7 @@ export default function Header({
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const { locale, setLocale, t, isLanguageSwitching } = useI18n();
+  const { locale, t } = useI18n();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -171,42 +172,7 @@ export default function Header({
 
       {/* Right side: Language Switcher & User Profile Dropdown */}
       <div className="flex shrink-0 items-center gap-2 min-[360px]:mr-2 sm:gap-3">
-        {/* Language Switcher: VI | EN */}
-        <div
-          className="flex h-10 items-center gap-0.5 sm:gap-1 rounded-[5px] border border-slate-200 bg-white p-0.5 sm:p-1 shadow-2xs"
-          role="group"
-          aria-label="Language selector"
-        >
-          <button
-            type="button"
-            disabled={isLanguageSwitching || locale === "vi"}
-            onClick={() => setLocale("vi")}
-            className={`flex h-full items-center justify-center rounded-[5px] px-2 min-[360px]:px-2.5 sm:px-3 text-xs transition-all ${
-              locale === "vi"
-                ? "bg-[#3A5FC3] text-white font-bold shadow-xs cursor-default"
-                : "text-slate-600 hover:text-slate-900 font-semibold hover:bg-slate-50 cursor-pointer"
-            } ${isLanguageSwitching ? "opacity-60 cursor-not-allowed" : ""}`}
-            title="Tiếng Việt"
-            aria-label={locale === "vi" ? "Tiếng Việt (đang chọn)" : "Switch to Vietnamese"}
-          >
-            VI
-          </button>
-          <span className="text-slate-300 select-none text-xs">|</span>
-          <button
-            type="button"
-            disabled={isLanguageSwitching || locale === "en"}
-            onClick={() => setLocale("en")}
-            className={`flex h-full items-center justify-center rounded-[5px] px-2 min-[360px]:px-2.5 sm:px-3 text-xs transition-all ${
-              locale === "en"
-                ? "bg-[#3A5FC3] text-white font-bold shadow-xs cursor-default"
-                : "text-slate-600 hover:text-slate-900 font-semibold hover:bg-slate-50 cursor-pointer"
-            } ${isLanguageSwitching ? "opacity-60 cursor-not-allowed" : ""}`}
-            title="English"
-            aria-label={locale === "en" ? "English (selected)" : "Chuyển sang tiếng Anh"}
-          >
-            EN
-          </button>
-        </div>
+        <LanguageSwitcher />
 
         {/* User profile (signed in) or a direct sign-in action (Guest) — a
             visitor has exactly one thing to do here, so it is one click, not

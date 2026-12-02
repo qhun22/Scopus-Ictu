@@ -7,7 +7,7 @@ import Button from "../../components/ui/Button";
 import { getMyLecturerPublications } from "../../api/lecturerScopus";
 import type { LecturerPublicationsResponse } from "../../types/lecturerScopus";
 import PublicationsByYearChart from "../Dashboard/charts/PublicationsByYearChart";
-import GuestHome from "./GuestHome";
+import PublicationsPage from "../Publications";
 
 interface OverviewCard {
   title: string;
@@ -88,7 +88,7 @@ export default function HomePage() {
   };
 
   // 1. Role Overview Cards Config
-  // GUEST is handled entirely by GuestHome (see the early return below) and
+  // GUEST gets the public publication portal (see the early return below) and
   // never reaches this function — only LECTURER/REVIEWER call it.
   const getOverviewCards = (): OverviewCard[] => {
     if (role === "REVIEWER") {
@@ -319,20 +319,17 @@ export default function HomePage() {
   // The initial session check is still in flight: `user` reads as `null`
   // whether or not there is actually a signed-in session
   // (`AuthContext.tsx` starts both `user` and `isLoading` from scratch on
-  // every load), so rendering GuestHome here — before the real role is
+  // every load), so rendering the guest portal here — before the real role is
   // known — would flash Guest content at an already signed-in Lecturer/
   // Reviewer/Admin on every page reload. Wait for the check to finish first.
+  // The layout's base-data overlay (PageLoadingBar) already shows this real wait.
   if (isLoading) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center" role="status">
-        <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-brand" />
-        <span className="sr-only">{t.common.loading}</span>
-      </div>
-    );
+    return null;
   }
 
   if (!user) {
-    return <GuestHome />;
+    // Visitors land directly on the public publication portal (same page as /publications).
+    return <PublicationsPage />;
   }
 
   // ADMIN's "Trang chủ" IS the Tổng quan/Dashboard page (sidebar links straight
