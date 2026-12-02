@@ -84,9 +84,17 @@ def _for_role(result: PublicationDetailResponse, reader: User | None) -> Publica
         })
         for author in result.authors
     ]
-    return result.model_copy(
-        update={"provenance": [], "approved_lecturer_links": [], "authors": authors}
-    )
+    supplement = result.source_supplement
+    if supplement is not None:
+        supplement = supplement.model_copy(update={
+            "versions": [
+                version.model_copy(update={"provenance": None}) for version in supplement.versions
+            ]
+        })
+    return result.model_copy(update={
+        "provenance": [], "approved_lecturer_links": [], "authors": authors,
+        "source_supplement": supplement,
+    })
 
 
 @router.get("", response_model=PublicationListResponse)

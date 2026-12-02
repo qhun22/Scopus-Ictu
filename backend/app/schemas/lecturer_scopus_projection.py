@@ -7,6 +7,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.publication_api import ExplorationStatistics
+
 
 class LecturerProfileRead(BaseModel):
     lecturer_id: uuid.UUID
@@ -78,3 +80,4 @@ class LecturerPublicationAggregatesRead(BaseModel):
     known_citation_sum: int = 0
     citation_unknown_publication_count: int = 0
     approved_identity_count: int = 0
+    exploration_statistics: ExplorationStatistics | None = None

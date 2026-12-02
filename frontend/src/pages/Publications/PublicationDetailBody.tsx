@@ -8,6 +8,7 @@ import { PublicationDetailResponse } from "../../types/publication";
 import { useAuth } from "../../contexts/AuthContext";
 import NormalizationCompareCard from "./NormalizationCompareCard";
 import PublicationSourceHistory from "./PublicationSourceHistory";
+import { PublicationBibtex, PublicationSourceContent } from "./PublicationExploration";
 import { useI18n } from "../../i18n";
 import { AffiliationSummaryBar, AuthorAffiliationCell } from "./AuthorAffiliations";
 import { EvidenceBasisCell, LinkStatusBadge, ReviewDecisionCell } from "./LinkEvidence";
@@ -34,7 +35,7 @@ export interface PublicationDetailBodyProps {
  * two never drift apart.
  */
 export default function PublicationDetailBody({ eid, onNavigateAway, errorActions }: PublicationDetailBodyProps) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { user } = useAuth();
   // Approved lecturer links and import provenance are ADMIN-only — everyone
   // else (guests, LECTURER, REVIEWER) gets the same academic-only view.
@@ -208,8 +209,10 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
 
   const provenanceToShow = showAllProvenance ? provenance : provenance.slice(0, 3);
   const hasMoreProvenance = provenance.length > 3;
-  const hasDoi = typeof doi === "string" && doi.trim() !== "";
-  const doiUrl = hasDoi ? `https://doi.org/${doi.trim()}` : undefined;
+  const normalizedDoi = (doi ?? "").trim()
+    .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "").trim().toLowerCase();
+  const doiUrl = /^10\.\d{4,9}\/[^\s{}\\]+$/.test(normalizedDoi)
+    ? `https://doi.org/${normalizedDoi.split("/").map(encodeURIComponent).join("/")}` : undefined;
 
   return (
     <div className="publication-detail-body min-w-0 space-y-5">
@@ -255,10 +258,13 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
       </section>
 
       {/* ── Section B: Ordered Scopus Authors (always visible) ─────────── */}
+      <PublicationSourceContent key={publication.eid} publication={publication} onNavigateAway={onNavigateAway} />
+      <PublicationBibtex key={`bib-${publication.eid}`} publication={publication} />
       <section className="rounded-[5px] border border-slate-200/80 bg-white p-5 shadow-xs">
         <h2 className="mb-4 text-base font-bold text-slate-800 border-b border-slate-100 pb-3">
           {sectionAuthors}
         </h2>
+        {!publication.author_list_complete && <p className="mb-3 text-sm text-amber-800">{t.publicationExploration.incomplete}</p>}
 
         {authors.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-400">{emptyAuthorsLabel}</p>
@@ -282,7 +288,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
                     key={`${a.scopus_id}-${a.author_order}`}
                     className="flex flex-wrap items-baseline gap-x-3 border-b border-slate-100 px-2.5 py-3 transition-colors duration-300 hover:bg-slate-50/50 xl:table-row xl:border-b-0 xl:p-0"
                   >
-                    <td className="text-slate-500 xl:table-cell xl:border-b xl:border-r xl:border-slate-100 xl:px-2.5 xl:py-3.5 xl:text-center xl:align-top">{a.author_order}</td>
+                    <td className="text-slate-500 xl:table-cell xl:border-b xl:border-r xl:border-slate-100 xl:px-2.5 xl:py-3.5 xl:text-center xl:align-top">{a.author_order}<span className="block text-xs">{t.publicationExploration.positionLabels[publication.author_positions?.[a.author_order] ?? "UNKNOWN"]}</span></td>
                     <td className="font-medium text-slate-800 xl:table-cell xl:border-b xl:border-r xl:border-slate-100 xl:px-2.5 xl:py-3.5 xl:align-top">
                       <Link
                         to={`/publications?scopus_id=${encodeURIComponent(a.scopus_id)}`}
@@ -336,7 +342,7 @@ export default function PublicationDetailBody({ eid, onNavigateAway, errorAction
                 {approved_lecturer_links.map((link, idx) => (
                   <tr key={`link-${idx}-${link.author_order}-${link.scopus_id}`} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-3 py-2.5 text-center text-slate-500">{link.author_order}</td>
-                    <td className="px-3 py-2.5 font-medium text-slate-800">{link.full_name}</td>
+                    <td className="px-3 py-2.5 font-medium text-slate-800">{link.lecturer_id ? <Link to={`/lecturers?lecturer_id=${encodeURIComponent(link.lecturer_id)}`} onClick={onNavigateAway} title={t.publicationExploration.lecturerProfile} className="text-[#3A5FC3] hover:underline">{link.full_name}</Link> : link.full_name}</td>
                     <td className="px-3 py-2.5 text-slate-600">{fmtField(link.staff_code)}</td>
                     <td className="px-3 py-2.5 text-slate-700">{fmtField(link.department)}</td>
                     <td className="px-3 py-2.5 text-slate-700">{fmtField(link.faculty)}</td>

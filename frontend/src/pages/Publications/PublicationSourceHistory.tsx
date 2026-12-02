@@ -9,6 +9,11 @@ import { useI18n } from "../../i18n";
 export default function PublicationSourceHistory({ eid }: { eid: string }) {
   const { t, locale } = useI18n();
   const c = t.publicationSourceHistory;
+  const fieldLabels = { ...c.fields,
+    author_keywords: t.publicationExploration.authorKeywords,
+    index_keywords: t.publicationExploration.indexKeywords,
+    abstract: t.publicationExploration.abstract,
+  } as Record<string, string>;
   const [searchParams] = useSearchParams();
   const selectedRawId = searchParams.get("source_raw_id");
   const [data, setData] = useState<PublicationSourceVersions | null>(null);
@@ -116,7 +121,7 @@ export default function PublicationSourceHistory({ eid }: { eid: string }) {
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.comparison.fields.map((f) => <tr key={f.field} className={["CHANGED", "ADDED", "REMOVED"].includes(f.status) ? "bg-amber-50" : ""}>
-                <td className="p-2 align-top font-semibold">{c.fields[f.field] ?? f.field}</td>
+                <td className="p-2 align-top font-semibold">{fieldLabels[f.field] ?? f.field}</td>
                 <td className="break-words p-2 align-top whitespace-pre-wrap">{value(f.before, f.before_present)}</td>
                 <td className="break-words p-2 align-top whitespace-pre-wrap">{value(f.after, f.after_present)}</td>
                 <td className="break-words p-2 align-top whitespace-pre-wrap">{f.canonical_supported ? value(f.canonical) : c.notCanonical}</td>

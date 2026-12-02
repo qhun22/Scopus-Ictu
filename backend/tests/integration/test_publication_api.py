@@ -598,7 +598,12 @@ def test_list_filters_by_author_name(client: TestClient, authenticate, catalog) 
 def test_list_empty_catalog(client: TestClient, authenticate) -> None:
     response = _get(client, "ADMIN", "/api/v1/publications", authenticate)
     assert response.status_code == 200
-    assert response.json() == {"items": [], "total": 0, "page": 1, "page_size": 20}
+    result = response.json()
+    exploration = result.pop("exploration_statistics")
+    assert result == {"items": [], "total": 0, "page": 1, "page_size": 20}
+    assert exploration["total_publications"] == 0
+    assert sum(exploration["publication_categories"].values()) == 0
+    assert sum(exploration["author_positions"].values()) == 0
 
 
 @pytest.mark.parametrize(

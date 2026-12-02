@@ -1,6 +1,25 @@
 import { TranslationSchema } from "../types";
 
 export const en: TranslationSchema = {
+  publicationExploration: {
+    title: 'Scopus CSV source content',
+    sourceNotice: 'These are individual source statements, not verified canonical metadata. The first surviving source is shown initially; the newest source is not selected automatically.',
+    differences: 'Source versions differ. Select each source to inspect it; canonical metadata remains unchanged.',
+    sourceVersion: 'Source record', authorKeywords: 'Author Keywords', indexKeywords: 'Index Keywords',
+    abstract: 'Abstract', missing: 'Not supplied by this source.',
+    keywordHint: 'Select a keyword to find publications. Search includes publication metadata and keywords from all linked CSV records, including differing versions; a result does not approve new metadata.',
+    bibtex: 'BibTeX citation', copy: 'Copy BibTeX', copied: 'Copied', copyError: 'Copy failed. Select the text or download the .bib file.',
+    download: 'Download .bib', literalNames: 'Publication author names retain their source spelling and order; no family/given names are inferred or replaced with lecturer names.',
+    missingNames: 'Consistent source names are unavailable. BibTeX omits author; complete the citation manually before use.',
+    positions: 'Author positions', statistics: 'Publication exploration statistics', categories: 'Publication categories',
+    publicationScope: 'Positions count distinct publications in the complete corresponding set; each publication belongs to one category.',
+    slotScope: 'Categories count distinct publications; positions count author slots in the filtered publication set, not publications.',
+    positionHint: 'Single authorship is separate from first/last. Multiple lecturer positions are ambiguous. Order does not establish contribution, corresponding authorship or equal contribution.',
+    incomplete: 'A complete author list is not established; last or single authorship cannot be asserted.',
+    position: 'Position', lecturerProfile: 'Open lecturer profile',
+    categoryLabels: { JOURNAL_ARTICLE: 'Journal articles', CONFERENCE_PAPER: 'Conference papers', REVIEW: 'Reviews', BOOK: 'Books', BOOK_CHAPTER: 'Book chapters', ARTICLE_UNSPECIFIED: 'Article — source type unknown', OTHER_UNKNOWN: 'Other / Unknown' },
+    positionLabels: { SINGLE_AUTHOR: 'Single author', FIRST_AUTHOR: 'First author', MIDDLE_AUTHOR: 'Middle author', LAST_AUTHOR: 'Last author', AMBIGUOUS: 'Ambiguous position', UNKNOWN: 'Unknown' },
+  },
   publicationSourceHistory: {
     importResults: 'Normalization results by source row',
     importResultsHint: 'Latest normalization pass, for valid raw rows only. Counts are per row; EIDs can repeat. Metadata labels compare against canonical data; open a publication to compare source versions and author lists.',

@@ -18,6 +18,7 @@ export interface PublicationListResponse {
   total: number;
   page: number;
   page_size: number;
+  exploration_statistics?: ExplorationStatistics | null;
 }
 
 /** Confidence of the link between the Scopus author and an external-source authorship. */
@@ -120,6 +121,7 @@ export interface LinkReviewDecisionRead {
 }
 
 export interface PublicationLecturerLinkRead {
+  lecturer_id?: string | null;
   author_order: number;
   scopus_id: string;
   full_name: string;
@@ -160,6 +162,23 @@ export interface PublicationDetailResponse {
   affiliation_summary?: AffiliationSummaryRead | null;
   approved_lecturer_links: PublicationLecturerLinkRead[];
   provenance: PublicationProvenanceRead[];
+  source_supplement?: {
+    policy: string; has_differences: boolean;
+    versions: Array<{ source_version: number; author_keywords: string[]; index_keywords: string[];
+      abstract: string | null; provenance: PublicationProvenanceRead | null }>;
+  } | null;
+  bibtex?: { text: string; citation_key: string; entry_type: string; author_name_basis: string; filename: string } | null;
+  author_list_complete?: boolean;
+  publication_category?: string;
+  author_positions?: Record<number, string>;
+}
+
+export interface ExplorationStatistics {
+  total_publications: number;
+  publication_categories: Record<string, number>;
+  publication_count_by_year: Record<string, number>;
+  author_positions: Record<string, number>;
+  position_denominator: "PUBLICATIONS" | "AUTHOR_SLOTS";
 }
 
 export interface PublicationListQuery {

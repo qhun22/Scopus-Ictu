@@ -44,6 +44,15 @@ from app.schemas.publication_api import (
     PublicationProvenanceRead,
 )
 from app.services.identity_evidence_basis import evidence_basis_by_identity
+from app.services.publication_exploration import (
+    author_position,
+    build_bibtex,
+    complete_author_list,
+    exploration_statistics,
+    load_sources,
+    publication_category,
+    supplement,
+)
 from app.services.text_folding import fold_text, folded
 
 DEFAULT_PAGE_SIZE = 20
@@ -97,6 +106,23 @@ def _missing_doi_condition():
     return or_(Publication.doi.is_(None), func.btrim(Publication.doi) == "")
 
 
+def _keyword_match_exists(pattern: str):
+    # Search only allowlisted keyword cells in linked sources, never arbitrary raw JSON.
+    return (
+        select(PublicationRawSource.id)
+        .join(RawScopusRecord, RawScopusRecord.id == PublicationRawSource.raw_record_id)
+        .where(
+            PublicationRawSource.publication_id == Publication.id,
+            or_(*(
+                folded(RawScopusRecord.raw_payload[header].astext).like(
+                    fold_text(pattern), escape="\\"
+                ) for header in ("Author Keywords", "Index Keywords")
+            )),
+        )
+        .exists()
+    )
+
+
 def publication_filters(
     *,
     q: str | None,
@@ -123,6 +149,7 @@ def publication_filters(
                 folded(Publication.document_type).like(fold_text(pattern), escape="\\"),
                 folded(Publication.publication_stage).like(fold_text(pattern), escape="\\"),
                 folded(Publication.open_access_status).like(fold_text(pattern), escape="\\"),
+                _keyword_match_exists(pattern),
             )
         )
 
@@ -244,6 +271,9 @@ def list_publications(
         total=int(total),
         page=page,
         page_size=page_size,
+        exploration_statistics=exploration_statistics(
+            session, list(session.scalars(statement).all()), scopus_id=_trim_optional(scopus_id)
+        ),
     )
 
 
@@ -372,7 +402,9 @@ from app.services.publication_exclusions import not_excluded  # noqa: E402
 
 def _approved_lecturer_link_rows(
     session: Session, publication_id: uuid.UUID
-) -> Sequence[tuple[uuid.UUID, int, str, str, str | None, str | None, str | None, str | None]]:
+) -> Sequence[
+    tuple[uuid.UUID, int, str, str, str | None, str | None, str | None, str | None, uuid.UUID]
+]:
     return session.execute(
         select(
             LecturerScopusIdentity.id,
@@ -383,6 +415,7 @@ def _approved_lecturer_link_rows(
             Lecturer.department,
             Lecturer.faculty,
             Lecturer.orcid,
+            Lecturer.id,
         )
         .join(ScopusAuthor, ScopusAuthor.id == PublicationAuthor.scopus_author_id)
         .join(
@@ -613,6 +646,7 @@ def get_publication_detail(
             author_order=author_order,
             scopus_id=scopus_id,
             full_name=full_name,
+            lecturer_id=lecturer_id,
             staff_code=staff_code,
             department=department,
             faculty=faculty,
@@ -629,6 +663,7 @@ def get_publication_detail(
             department,
             faculty,
             orcid,
+            lecturer_id,
         ) in link_rows
     ]
     lecturer_name_by_order = {link.author_order: link.full_name for link in lecturer_links}
@@ -646,6 +681,8 @@ def get_publication_detail(
         )
     ]
 
+    source_rows = load_sources(session, [publication.id])[publication.id]
+    complete = complete_author_list(authors, source_rows)
     return PublicationDetailResponse(
         publication_id=publication.id,
         eid=publication.eid,
@@ -666,6 +703,13 @@ def get_publication_detail(
         affiliation_summary=affiliation_summary,
         approved_lecturer_links=lecturer_links,
         provenance=provenance,
+        source_supplement=supplement(source_rows),
+        bibtex=build_bibtex(publication, authors, source_rows),
+        author_list_complete=complete,
+        publication_category=publication_category(publication, source_rows),
+        author_positions={
+            a.author_order: author_position([a.author_order], authors, complete) for a in authors
+        },
     )
 
 

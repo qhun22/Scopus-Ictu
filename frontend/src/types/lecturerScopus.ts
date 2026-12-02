@@ -75,6 +75,7 @@ export interface LecturerPublication {
 }
 
 export interface LecturerPublicationAggregates {
+  exploration_statistics?: import("./publication").ExplorationStatistics | null;
   total_publications: number;
   publication_count_by_year: Record<string, number>;
   unknown_year_count: number;

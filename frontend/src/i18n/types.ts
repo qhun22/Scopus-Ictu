@@ -1,6 +1,15 @@
 export type Locale = "vi" | "en";
 
 export interface TranslationSchema {
+  publicationExploration: {
+    title: string; sourceNotice: string; differences: string; sourceVersion: string;
+    authorKeywords: string; indexKeywords: string; abstract: string; missing: string;
+    keywordHint: string; bibtex: string; copy: string; copied: string; copyError: string;
+    download: string; literalNames: string; missingNames: string; positions: string;
+    statistics: string; categories: string; publicationScope: string; slotScope: string;
+    positionHint: string; incomplete: string; position: string; lecturerProfile: string;
+    categoryLabels: Record<string, string>; positionLabels: Record<string, string>;
+  };
   publicationSourceHistory: {
     importResults: string; importResultsHint: string; noLedger: string; partial: string;
     publication: string; fieldsChanged: string; duplicate: string; previous: string; next: string;
