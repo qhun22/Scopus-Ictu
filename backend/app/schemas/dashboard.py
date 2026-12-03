@@ -38,8 +38,13 @@ class DashboardSummaryResponse(BaseModel):
     total_publications: int
     total_lecturers: int
     active_lecturers: int
-    total_scopus_authors: int
+    total_scopus_authors: int  # every Scopus Author ID stored, not distinct people
+    scopus_authors_in_publications: int = 0  # Author IDs occurring in imported publications
+    approved_identities_total: int = 0  # APPROVED links incl. lecturers no longer active
+    active_lecturers_with_approved_id: int = 0
+    active_lecturers_multi_id: int = 0  # active lecturers with >= 2 APPROVED IDs (merge list)
 
+    # APPROVED/REVOKED/... counts for active lecturers only.
     identity_counts: dict[IdentityStatus, int]
 
     # G12: distinct publications of approved lecturers, minus per-lecturer exclusions.

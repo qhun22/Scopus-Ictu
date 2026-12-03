@@ -46,6 +46,35 @@ def get_dashboard_summary(session: Session) -> DashboardSummaryResponse:
         select(func.count()).select_from(ScopusAuthor)
     ).scalar_one()
 
+    # Author IDs that actually occur in the imported publications (total_scopus_authors
+    # also holds IDs registered by a reviewer before any of their papers was imported).
+    scopus_authors_in_publications = session.execute(
+        select(func.count(func.distinct(PublicationAuthor.scopus_author_id)))
+    ).scalar_one()
+
+    approved_identities_total = session.execute(
+        select(func.count())
+        .select_from(LecturerScopusIdentity)
+        .where(LecturerScopusIdentity.status == "APPROVED")
+    ).scalar_one()
+
+    approved_per_active_lecturer = (
+        select(
+            LecturerScopusIdentity.lecturer_id,
+            func.count(LecturerScopusIdentity.id).label("n"),
+        )
+        .join(Lecturer, Lecturer.id == LecturerScopusIdentity.lecturer_id)
+        .where(LecturerScopusIdentity.status == "APPROVED", Lecturer.is_active.is_(True))
+        .group_by(LecturerScopusIdentity.lecturer_id)
+        .subquery()
+    )
+    active_lecturers_with_approved_id, active_lecturers_multi_id = session.execute(
+        select(
+            func.count(),
+            func.count().filter(approved_per_active_lecturer.c.n >= 2),
+        ).select_from(approved_per_active_lecturer)
+    ).one()
+
     # Links count only for lecturers still in use, so this number matches the
     # approved list on the review page (profiles no longer in use are hidden there).
     identity_rows = session.execute(
@@ -95,6 +124,10 @@ def get_dashboard_summary(session: Session) -> DashboardSummaryResponse:
         total_lecturers=total_lecturers,
         active_lecturers=active_lecturers,
         total_scopus_authors=total_scopus_authors,
+        scopus_authors_in_publications=scopus_authors_in_publications,
+        approved_identities_total=approved_identities_total,
+        active_lecturers_with_approved_id=active_lecturers_with_approved_id,
+        active_lecturers_multi_id=active_lecturers_multi_id,
         identity_counts=identity_counts,
         approved_ictu_publications=approved_ictu_publications,
         pending_review_count=pending_review_count,

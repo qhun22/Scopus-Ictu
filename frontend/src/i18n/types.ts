@@ -1061,6 +1061,10 @@ export interface TranslationSchema {
     totalLecturers: string;
     activeLecturers: string;
     totalScopusAuthors: string;
+    publicationsLinkedHint: string;
+    activeLecturersHint: string;
+    scopusAuthorsHint: string;
+    identityAllApproved: string;
     pendingReviews: string;
     identityTitle: string;
     identityHint: string;
