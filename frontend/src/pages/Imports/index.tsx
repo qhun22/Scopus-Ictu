@@ -737,7 +737,7 @@ export default function ImportsPage() {
           throw error;
         }
       };
-      await Promise.all([upload(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+      await upload();
       setSelectedFile(null);
       if (inputRef.current) inputRef.current.value = "";
       sessionStorage.removeItem(PENDING_SCOPUS_IMPORT_KEY);
@@ -804,10 +804,7 @@ export default function ImportsPage() {
     setCancellingImportId(LECTURER_PREVIEW_ID);
     setLecturerCancelling(true);
     try {
-      await Promise.all([
-        cancelLecturerDatasetImport(lecturerPreview.file),
-        new Promise((resolve) => setTimeout(resolve, 2000)),
-      ]);
+      await cancelLecturerDatasetImport(lecturerPreview.file);
       sessionStorage.removeItem(PENDING_LECTURER_PREVIEW_KEY);
       await clearPendingLecturerFile();
       setLecturerPreview(null);
@@ -869,10 +866,7 @@ export default function ImportsPage() {
     setConfirmingImportId(LECTURER_PREVIEW_ID);
     setLecturerImporting(true);
     try {
-      const [result] = await Promise.all([
-        importLecturerDataset(lecturerPreview.file, lecturerPreview.displayId),
-        new Promise((resolve) => setTimeout(resolve, 2000)),
-      ]);
+      const result = await importLecturerDataset(lecturerPreview.file, lecturerPreview.displayId);
       sessionStorage.removeItem(PENDING_LECTURER_PREVIEW_KEY);
       await clearPendingLecturerFile();
       setLecturerPreview(null);
@@ -959,11 +953,8 @@ export default function ImportsPage() {
     setDetailOpen(false);
     setConfirmingImportId(item.id);
     try {
-      // Lưu xác nhận ở máy chủ; giữ hiệu ứng loading trên nhãn ngoài bảng như khi hủy
-      await Promise.all([
-        confirmImport(item.id),
-        new Promise((resolve) => setTimeout(resolve, 1000)),
-      ]);
+      // Loading lasts exactly as long as the server request.
+      await confirmImport(item.id);
       await refreshHistory();
       toast.success(
         t.imports.successTitle,
@@ -989,11 +980,8 @@ export default function ImportsPage() {
     setCancellingImportId(item.id);
     setIsCancelling(true);
     try {
-      // Chạy lệnh hủy và duy trì hiệu ứng loading 2s trực tiếp trên nhãn ngoài bảng
-      await Promise.all([
-        cancelImport(item.id),
-        new Promise((resolve) => setTimeout(resolve, 2000)),
-      ]);
+      // Loading lasts exactly as long as the server request.
+      await cancelImport(item.id);
       await refreshHistory();
       toast.success(
         t.imports.cancelled,

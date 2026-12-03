@@ -19,6 +19,7 @@ import ModalPortal from "../../components/common/ModalPortal";
 import { useSingleFlight } from "../../components/common/useSingleFlight";
 import { useToast } from "../../contexts/ToastContext";
 import ManualReviewCard from "./ManualReviewCard";
+import LoadingState from "../../components/ui/LoadingState";
 
 type Locale = "vi" | "en";
 
@@ -318,7 +319,7 @@ export default function AffiliationsTab({ locale }: { locale: Locale }) {
 
       <Card title={vi ? "1. Hiện trạng trong hệ thống" : "1. Current state"} testId="aff-state-card">
           {!db ? (
-            <p className="text-sm text-slate-500">{vi ? "Đang tải dữ liệu..." : "Loading..."}</p>
+            <LoadingState label={vi ? "Đang tải dữ liệu..." : "Loading..."} className="py-8" />
           ) : (
             <div className="grid gap-4 text-sm text-slate-700 lg:grid-cols-2">
               <div className="rounded-[5px] border border-slate-200/80 p-4">

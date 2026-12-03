@@ -2,16 +2,13 @@ import React, {
   createContext,
   useContext,
   useEffect,
-  useRef,
   useState,
 } from "react";
-import LanguageTransitionOverlay from "../components/common/LanguageTransitionOverlay";
 import { en } from "./locales/en";
 import { vi } from "./locales/vi";
 import { Locale, TranslationSchema } from "./types";
 
 const LOCALE_STORAGE_KEY = "locale";
-const TRANSITION_DURATION_MS = 3000;
 
 interface I18nContextType {
   locale: Locale;
@@ -44,47 +41,23 @@ function getInitialLocale(): Locale {
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(getInitialLocale);
-  const [isLanguageSwitching, setIsLanguageSwitching] = useState<boolean>(false);
-  const [pendingLocale, setPendingLocale] = useState<Locale | null>(null);
-  const timeoutRef = useRef<number | null>(null);
-
-  // Clean up timer on unmount
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current !== null) {
-        window.clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
+  const isLanguageSwitching = false;
+  const pendingLocale: Locale | null = null;
 
   // Update document lang attribute when locale changes
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
 
+  // Translations are bundled, so switching is instant: no artificial loading screen.
   const switchLanguage = (newLocale: Locale) => {
-    if (newLocale === locale || isLanguageSwitching) {
-      return;
+    if (newLocale === locale) return;
+    setLocaleState(newLocale);
+    try {
+      localStorage.setItem(LOCALE_STORAGE_KEY, newLocale);
+    } catch {
+      // ignore storage errors
     }
-
-    setIsLanguageSwitching(true);
-    setPendingLocale(newLocale);
-
-    if (timeoutRef.current !== null) {
-      window.clearTimeout(timeoutRef.current);
-    }
-
-    timeoutRef.current = window.setTimeout(() => {
-      setLocaleState(newLocale);
-      try {
-        localStorage.setItem(LOCALE_STORAGE_KEY, newLocale);
-      } catch {
-        // ignore storage errors
-      }
-      setIsLanguageSwitching(false);
-      setPendingLocale(null);
-      timeoutRef.current = null;
-    }, TRANSITION_DURATION_MS);
   };
 
   // Immediate or transitioned setter
@@ -130,11 +103,6 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {/* Global 3-second transition overlay */}
-      <LanguageTransitionOverlay
-        isVisible={isLanguageSwitching}
-        pendingLocale={pendingLocale}
-      />
     </I18nContext.Provider>
   );
 }

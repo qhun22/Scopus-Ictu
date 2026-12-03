@@ -9,6 +9,7 @@ import { useI18n } from "../../i18n";
 import type { TranslationSchema } from "../../i18n/types";
 import type { ApprovedScopusIdentity } from "../../types/lecturerScopus";
 import { filterIdentities } from "./identityFilters";
+import LoadingState from "../../components/ui/LoadingState";
 
 type IdentityCopy = TranslationSchema["scopusIdentity"];
 const panelClass = "rounded-card border border-slate-200/80 bg-white";
@@ -138,7 +139,7 @@ export default function IdentityPage() {
   return (
     <div className="scopus-identity-page app-page-container min-w-0 space-y-4 sm:space-y-5">
       {loading ? <div className="space-y-5" role="status" aria-label={copy.loading}>
-        <p className="text-sm text-slate-500">{copy.loading}</p>
+        <LoadingState label={copy.loading} className="py-2" />
         <div className="grid gap-3 sm:grid-cols-3">{[0, 1, 2].map((key) => <div key={key} className={`${panelClass} h-28 animate-pulse`} />)}</div>
         <div className={`${panelClass} h-20 animate-pulse`} />
         <div className={`${panelClass} h-64 animate-pulse`} />

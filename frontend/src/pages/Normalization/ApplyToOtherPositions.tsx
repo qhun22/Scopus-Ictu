@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { addOverridesBulk, getNeedsReview, NeedsReviewItem, OverrideFull } from "../../api/affiliations";
 import { ApiError } from "../../api/client";
 import { useToast } from "../../contexts/ToastContext";
+import LoadingState from "../../components/ui/LoadingState";
 
 type Locale = "vi" | "en";
 
@@ -151,7 +152,7 @@ export default function ApplyToOtherPositions({
           </p>
 
           {loading ? (
-            <p className="text-xs text-slate-400">{vi ? "Đang tải dữ liệu..." : "Loading..."}</p>
+            <LoadingState size="sm" label={vi ? "Đang tải dữ liệu..." : "Loading..."} className="py-4" />
           ) : candidates.length === 0 ? (
             <p className="text-xs text-slate-400">
               {vi ? "Không còn bài nào khác cần áp dụng đơn vị này." : "No other paper needs this unit."}

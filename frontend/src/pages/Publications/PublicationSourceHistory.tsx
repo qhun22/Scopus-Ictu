@@ -4,6 +4,7 @@ import { getPublicationSourceVersions, type PublicationSourceVersions } from "..
 import { getApiErrorMessage } from "../../api/errors";
 import { buttonClass } from "../../components/ui/Button";
 import { useI18n } from "../../i18n";
+import LoadingState from "../../components/ui/LoadingState";
 
 /** Immutable source observations; never replaces canonical metadata. */
 export default function PublicationSourceHistory({ eid }: { eid: string }) {
@@ -81,7 +82,7 @@ export default function PublicationSourceHistory({ eid }: { eid: string }) {
     <p className="mb-3 text-sm text-slate-600">{c.description}</p>
     <p className="mb-3 text-xs text-slate-500">{c.retention}</p>
     {error && <p className="my-2 text-sm text-rose-700" role="alert">{error}</p>}
-    {busy && <p className="text-sm text-slate-500">{c.loading}</p>}
+    {busy && <LoadingState label={c.loading} className="py-6" />}
     {data && <>
       <details className="mb-3 text-xs text-slate-600">
         <summary className="cursor-pointer font-semibold">{c.sources} ({data.versions.length})</summary>

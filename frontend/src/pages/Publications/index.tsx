@@ -22,6 +22,7 @@ import { formatTimestamp } from "../../utils/dateTime";
 import type { ExplorationStatistics } from "../../types/publication";
 import { getAppScrollTop, scrollAppTo } from "../../utils/appScroll";
 import { getSearch } from "../../api/search";
+import LoadingState from "../../components/ui/LoadingState";
 
 const DEFAULT_PAGE_SIZE = 20;
 const FILTER_DELAY_MS = 350;
@@ -778,7 +779,7 @@ export default function PublicationsPage() {
                 })}
               </ol>
             )}
-            {loadingMore && !error && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 text-sm text-slate-600">{loadingLabel}</div>}
+            {loadingMore && !error && <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80"><LoadingState label={loadingLabel} /></div>}
           </div>
         ) : (<>
         <div className="relative xl:hidden" aria-busy={isFiltering}>
@@ -825,7 +826,7 @@ export default function PublicationsPage() {
               ))}
             </ul>
           )}
-          {loadingMore && !error && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 text-sm text-slate-600">{loadingLabel}</div>}
+          {loadingMore && !error && <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80"><LoadingState label={loadingLabel} /></div>}
         </div>
         <div className="relative hidden overflow-x-auto xl:block">
           {/* No table-fixed/colgroup: columns size to content (whitespace-nowrap keeps the
@@ -933,7 +934,7 @@ export default function PublicationsPage() {
           {/* Loading overlay for filter/page transitions */}
           {loadingMore && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 backdrop-blur-[1px]">
-              <div role="status" className="flex items-center gap-2 rounded-[5px] border border-slate-100 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm">
+              <div role="status" className="flex flex-col items-center gap-2 rounded-[5px] border border-slate-100 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
                 {loadingLabel}
               </div>
