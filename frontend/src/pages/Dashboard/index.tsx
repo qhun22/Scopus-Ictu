@@ -217,6 +217,11 @@ export default function DashboardPage() {
                 label={copy.totalPublications}
                 value={summary.total_publications}
                 href="/publications"
+                hint={
+                  summary.approved_ictu_publications !== undefined
+                    ? copy.publicationsLinkedHint.replace("{count}", String(summary.approved_ictu_publications))
+                    : undefined
+                }
               />
               <SummaryCard
                 label={copy.totalLecturers}
@@ -226,10 +231,22 @@ export default function DashboardPage() {
               <SummaryCard
                 label={copy.activeLecturers}
                 value={summary.active_lecturers}
+                hint={
+                  summary.active_lecturers_with_approved_id !== undefined
+                    ? copy.activeLecturersHint
+                        .replace("{withId}", String(summary.active_lecturers_with_approved_id))
+                        .replace("{multi}", String(summary.active_lecturers_multi_id ?? 0))
+                    : undefined
+                }
               />
               <SummaryCard
                 label={copy.totalScopusAuthors}
                 value={summary.total_scopus_authors}
+                hint={
+                  summary.scopus_authors_in_publications !== undefined
+                    ? copy.scopusAuthorsHint.replace("{count}", String(summary.scopus_authors_in_publications))
+                    : undefined
+                }
               />
               <SummaryCard
                 label={copy.pendingReviews}
@@ -260,6 +277,11 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
+            {summary.approved_identities_total !== undefined && (
+              <p className="mt-3 text-xs text-gray-500">
+                {copy.identityAllApproved.replace("{count}", String(summary.approved_identities_total))}
+              </p>
+            )}
           </section>
 
           {/* Charts — publications by year, document type mix, affiliation coverage */}
@@ -498,16 +520,19 @@ function SummaryCard({
   value,
   href,
   highlight,
+  hint,
 }: {
   label: string;
   value: number;
   href?: string;
   highlight?: boolean;
+  /** Short scope note under the value (what is and is not counted). */
+  hint?: string;
 }) {
   /* Figma 9:25 Stat Card: r10 (rounded-card), p20 (p-5), value 28px */
   const inner = (
     <div
-      className={`rounded-card border p-5 shadow-sm transition ${
+      className={`h-full rounded-card border p-5 shadow-sm transition ${
         highlight
           ? "border-amber-300 bg-amber-50"
           : "border-gray-200 bg-white hover:border-blue-200 hover:bg-blue-50"
@@ -521,12 +546,13 @@ function SummaryCard({
       >
         {value}
       </div>
+      {hint && <div className="mt-2 text-xs leading-snug text-gray-500">{hint}</div>}
     </div>
   );
 
   if (href) {
     return (
-      <Link to={href} className="block">
+      <Link to={href} className="block h-full">
         {inner}
       </Link>
     );

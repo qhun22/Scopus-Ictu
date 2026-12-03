@@ -852,7 +852,7 @@ export default function LecturersPage() {
           </p>
         </div>
 
-        <div className="page-action-group">
+        <div className="page-action-group page-action-group-3">
           {/* Scopus ID merge-request list */}
           <button
             type="button"
@@ -860,6 +860,9 @@ export default function LecturersPage() {
             className={buttonClass("secondary", "md", true)}
             title={locale === "vi" ? "Giảng viên có nhiều Scopus ID, để đề nghị Scopus gộp" : "Lecturers with several Scopus IDs, to ask Scopus to merge"}
           >
+            <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+            </svg>
             <span className="truncate">{locale === "vi" ? "Danh sách gộp ID" : "ID merge list"}</span>
           </button>
 
@@ -871,7 +874,7 @@ export default function LecturersPage() {
             className={buttonClass("secondary", "md", true)}
           >
             {isExporting ? (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
             ) : (
               <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -884,7 +887,7 @@ export default function LecturersPage() {
           <button
             type="button"
             onClick={handleOpenAddModal}
-            className={buttonClass("primary", "md", true)}
+            className={`${buttonClass("primary", "md", true)} col-span-2 sm:col-span-1`}
           >
             <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M12 4v16m8-8H4" />

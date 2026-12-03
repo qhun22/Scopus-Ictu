@@ -500,6 +500,30 @@ class TestCoreCounts:
         resp = c.get(DASHBOARD_URL)
         assert resp.json()["total_scopus_authors"] == 3
 
+    def test_scope_specific_identity_counts(self, db_session: Session, admin_client):
+        """Stored Author IDs vs IDs in publications; approved links by lecturer scope."""
+        c, _ = admin_client
+        active_multi = _make_lecturer(db_session, is_active=True)
+        active_single = _make_lecturer(db_session, is_active=True)
+        _make_lecturer(db_session, is_active=True)  # no approved ID
+        inactive = _make_lecturer(db_session, is_active=False)
+        authors = [_make_scopus_author(db_session) for _ in range(5)]
+        pub = _make_publication(db_session)
+        for order, author in enumerate(authors[:4], start=1):
+            _make_publication_author(db_session, pub, author, author_order=order)
+        _make_identity(db_session, active_multi, authors[0], "APPROVED")
+        _make_identity(db_session, active_multi, authors[1], "APPROVED")
+        _make_identity(db_session, active_single, authors[2], "APPROVED")
+        _make_identity(db_session, inactive, authors[3], "APPROVED")
+        _make_identity(db_session, active_single, authors[4], "REVOKED")
+        body = c.get(DASHBOARD_URL).json()
+        assert body["total_scopus_authors"] == 5
+        assert body["scopus_authors_in_publications"] == 4
+        assert body["approved_identities_total"] == 4
+        assert body["identity_counts"]["APPROVED"] == 3
+        assert body["active_lecturers_with_approved_id"] == 2
+        assert body["active_lecturers_multi_id"] == 1
+
 
 # ---------------------------------------------------------------------------
 # D. Identity counts

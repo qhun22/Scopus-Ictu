@@ -28,6 +28,11 @@ export interface DashboardSummary {
   total_lecturers: number;
   active_lecturers: number;
   total_scopus_authors: number;
+  scopus_authors_in_publications?: number;
+  approved_identities_total?: number;
+  active_lecturers_with_approved_id?: number;
+  active_lecturers_multi_id?: number;
+  approved_ictu_publications?: number;
   identity_counts: Record<DashboardIdentityStatus, number>;
   pending_review_count: number;
   latest_scopus_import: DashboardLatestImport | null;
