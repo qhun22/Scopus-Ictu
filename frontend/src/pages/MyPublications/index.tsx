@@ -8,6 +8,7 @@ import { distinctValues, FILTER_KEYS, filterPublications, SORT_KEYS, type Filter
 import useMyPublications from "./useMyPublications";
 import usePublicationSearch from "./usePublicationSearch";
 import { PublicationStatistics } from "../Publications/PublicationExploration";
+import LoadingState from "../../components/ui/LoadingState";
 
 type Copy = TranslationSchema["myPublications"];
 const controlClass = "h-control w-full min-w-0 rounded-control border border-line bg-white px-2.5 text-sm text-ink-body focus:border-line focus:outline-none";
@@ -86,7 +87,7 @@ export default function MyPublicationsPage() {
   return (
     <div className="my-publications-page app-page-container min-w-0 space-y-4 sm:space-y-5">
       {loading && <div role="status" aria-label={copy.loading} className="space-y-5">
-        <p className="text-sm text-ink-muted">{copy.loading}</p>
+        <LoadingState label={copy.loading} className="py-2" />
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">{[0, 1, 2, 3].map((key) => <div key={key} className={`${panelClass} h-28 animate-pulse`} />)}</div>
         <div className={`${panelClass} h-44 animate-pulse`} />
         <div className={`${panelClass} h-80 animate-pulse`} />

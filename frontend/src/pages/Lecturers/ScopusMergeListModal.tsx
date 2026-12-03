@@ -7,6 +7,7 @@ import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
 import ScopusMergeCompare from "./ScopusMergeCompare";
 import ScopusMergeReportDetails from "./ScopusMergeReportDetails";
+import LoadingState from "../../components/ui/LoadingState";
 
 /**
  * Full internal review, with a separate confirmed-only submission TXT/clipboard.
@@ -93,7 +94,7 @@ export default function ScopusMergeListModal({ locale, onClose }: { locale: stri
           <div className="min-h-0 flex-1 overflow-auto p-5 text-sm">
             {tab === "compare" && <ScopusMergeCompare locale={locale} onShowSystem={showSystem} />}
             {tab === "list" && error && <p className="text-rose-600">{error}</p>}
-            {tab === "list" && !data && !error && <p className="text-slate-500">{copy.loading}</p>}
+            {tab === "list" && !data && !error && <LoadingState label={copy.loading} className="py-12" />}
             {tab === "list" && data && (
               <>
                 <p className="mb-3 text-slate-600">

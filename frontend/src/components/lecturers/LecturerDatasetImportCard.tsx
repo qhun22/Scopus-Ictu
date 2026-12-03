@@ -152,10 +152,7 @@ const LecturerDatasetImportCard = forwardRef<
     if (!selectedFile || previewing || isImporting) return;
     setPreviewing(true);
     try {
-      const [response] = await Promise.all([
-        previewLecturerDataset(selectedFile, allowDuplicate),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]);
+      const response = await previewLecturerDataset(selectedFile, allowDuplicate);
       if (knownDuplicate) {
         toast.warning(
           locale === "vi" ? "Tệp trùng đợt nhập trước (Bất thường)" : "Same file as an earlier import (Abnormal)",

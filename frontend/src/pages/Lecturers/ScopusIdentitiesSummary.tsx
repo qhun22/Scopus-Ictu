@@ -13,6 +13,7 @@ import { ApprovedScopusIdentity } from "../../types/lecturerScopus";
 import Button from "../../components/ui/Button";
 import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
+import LoadingState from "../../components/ui/LoadingState";
 
 export interface ScopusIdentitiesEditorHandle {
   validate: () => boolean;
@@ -282,7 +283,7 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
         </button>
       </div>
       <div className="px-3 pb-3 sm:px-4" aria-live="polite">
-        {loading && identities === null ? <p className="text-slate-500">{t.common.loading}</p> : loadError ? (
+        {loading && identities === null ? <LoadingState size="sm" label={t.common.loading} className="py-4" /> : loadError ? (
           <div className="flex flex-wrap items-center gap-2">
             <p role="alert" className="text-rose-600">{loadError}</p>
             <button type="button" onClick={() => void load()} disabled={loading || busy} className="font-semibold text-brand underline disabled:opacity-50">{t.common.refresh}</button>
@@ -328,7 +329,7 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
 
           <div className="min-w-0 border-t border-slate-200 px-3 py-3 sm:px-4 lg:border-l lg:border-t-0">
             <h5 id={`${panelId}-list-title`} className="mb-3 font-semibold text-slate-700">{s.addedIds}</h5>
-            {list.length === 0 ? <p className="text-slate-500">{loading ? t.common.loading : s.emptyList}</p> : (
+            {list.length === 0 ? (loading ? <LoadingState size="sm" label={t.common.loading} className="py-4" /> : <p className="text-slate-500">{s.emptyList}</p>) : (
               <ul aria-labelledby={`${panelId}-list-title`} className="space-y-2" data-testid="lecturer-scopus-identities">
                 {list.map((row) => (
                   <li key={row.scopusId} className="rounded-[5px] border border-slate-200 bg-white px-3 py-2">

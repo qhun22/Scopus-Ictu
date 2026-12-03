@@ -7,6 +7,7 @@ import { SearchResponse } from "../../types/search";
 import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
 import Button from "../../components/ui/Button";
+import LoadingState from "../../components/ui/LoadingState";
 
 const MIN_QUERY_LENGTH = 2;
 const GROUP_LIMIT = 5;
@@ -200,8 +201,8 @@ export default function SearchPage() {
       </section>
 
       {isLoading && (
-        <div className="rounded-[5px] border border-slate-200/80 bg-white p-6 text-center text-sm text-slate-500">
-          {t.search.loading}
+        <div className="rounded-[5px] border border-slate-200/80 bg-white p-6">
+          <LoadingState label={t.search.loading} />
         </div>
       )}
 

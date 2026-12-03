@@ -8,7 +8,6 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import PageLoadingBar from "../../components/PageLoadingBar";
 
-const LOGIN_TRANSITION_MS = 3500;
 const API_BASE_URL: string = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 const GOOGLE_ERROR_MESSAGES: Record<string, readonly [vi: string, en: string]> = {
@@ -133,7 +132,6 @@ export default function LoginPage() {
 
     setErrors({});
     setLoading(true);
-    const startedAt = Date.now();
 
     try {
       await login({
@@ -141,10 +139,6 @@ export default function LoginPage() {
         password: form.password,
       });
 
-      const remainingTransitionTime = LOGIN_TRANSITION_MS - (Date.now() - startedAt);
-      if (remainingTransitionTime > 0) {
-        await new Promise((resolve) => setTimeout(resolve, remainingTransitionTime));
-      }
 
       navigate("/home", { replace: true });
       toast.success("Đăng nhập thành công", "Chào mừng bạn quay lại.");

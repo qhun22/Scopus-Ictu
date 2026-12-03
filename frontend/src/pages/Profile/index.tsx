@@ -10,6 +10,7 @@ import type { TranslationSchema } from "../../i18n/types";
 import { orcidProfileUrl, webProfileUrl } from "./profileLinks";
 import useProfileData from "./useProfileData";
 import ProfileEditForm from "./ProfileEditForm";
+import LoadingState from "../../components/ui/LoadingState";
 
 type ProfileCopy = TranslationSchema["personalProfile"];
 const panelClass = "min-w-0 overflow-hidden rounded-card border border-slate-200/80 bg-white";
@@ -37,7 +38,7 @@ function ProfileLink({ value, href, fallback }: { value: string | null | undefin
 
 function ProfileSkeleton({ copy }: { copy: ProfileCopy }) {
   return <div className="space-y-4" role="status" aria-label={copy.loading}>
-    <p className="text-sm text-slate-500">{copy.loading}</p>
+    <LoadingState label={copy.loading} className="py-2" />
     {[0, 1, 2].map((key) => <div key={key} className={`${panelClass} p-5`}>
       <div className="mb-5 h-4 w-40 animate-pulse rounded-control bg-slate-100" />
       <div className="grid gap-4 sm:grid-cols-2">{[0, 1, 2, 3].map((field) => <div key={field} className="h-10 animate-pulse rounded-control bg-slate-100" />)}</div>

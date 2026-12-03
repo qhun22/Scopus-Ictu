@@ -4,6 +4,7 @@ import { getImportPublicationChanges, type ImportPublicationChanges as Changes }
 import { getApiErrorMessage } from "../../api/errors";
 import { useI18n } from "../../i18n";
 import { buttonClass } from "../../components/ui/Button";
+import LoadingState from "../../components/ui/LoadingState";
 
 export default function ImportPublicationChanges({ importId }: { importId: string }) {
   const { t } = useI18n();
@@ -24,7 +25,7 @@ export default function ImportPublicationChanges({ importId }: { importId: strin
     <h3 className="mb-2 text-base font-bold">{c.importResults}</h3>
     <p className="mb-3 text-xs text-slate-500">{c.importResultsHint}</p>
     {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-    {!data && !error && <p className="text-sm text-slate-500">{c.loading}</p>}
+    {!data && !error && <LoadingState label={c.loading} className="py-6" />}
     {data && !data.available && <p className="text-sm text-amber-700">{c.noLedger}</p>}
     {data?.available && <>
       {!data.complete && <p className="mb-2 text-sm text-amber-700">{c.partial}</p>}
