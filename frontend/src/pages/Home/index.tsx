@@ -458,7 +458,7 @@ export default function HomePage() {
 
           <div className="min-w-0 p-4 sm:p-5">{role === "LECTURER" ? (
             myPubsLoading ? (
-              <div role="status" className="my-4 flex min-h-48 items-center justify-center gap-2 text-sm font-medium text-slate-500">
+              <div role="status" className="my-4 flex flex-col min-h-48 items-center justify-center gap-2 text-sm font-medium text-slate-500">
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
                 {t.common.loading}
               </div>
@@ -532,7 +532,7 @@ export default function HomePage() {
 
           <div className="min-w-0 p-4 sm:p-5">{role === "LECTURER" ? (
             myPubsLoading ? (
-              <div role="status" className="my-4 flex min-h-48 items-center justify-center gap-2 text-sm font-medium text-slate-500">
+              <div role="status" className="my-4 flex flex-col min-h-48 items-center justify-center gap-2 text-sm font-medium text-slate-500">
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
                 {t.common.loading}
               </div>

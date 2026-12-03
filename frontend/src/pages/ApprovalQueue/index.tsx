@@ -684,7 +684,7 @@ export default function ApprovalQueuePage() {
                 {queueLoading ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-slate-400">
-                      <div className="flex items-center justify-center gap-2">
+                      <div className="flex flex-col items-center justify-center gap-2">
                         <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
                         <span className="text-xs font-medium">{t.loadingQueue}</span>
                       </div>
@@ -853,7 +853,7 @@ export default function ApprovalQueuePage() {
               <div className="min-h-0 flex-1 overflow-hidden px-5 py-4">
         {detailLoading ? (
           <div className="flex min-h-40 items-center justify-center py-12">
-            <div className="flex items-center justify-center gap-2 text-sm font-medium text-slate-400">
+            <div className="flex flex-col items-center justify-center gap-2 text-sm font-medium text-slate-400">
               <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-[#3A5FC3]" />
               <span>{locale === "en" ? "Loading data..." : "Đang tải dữ liệu..."}</span>
             </div>
