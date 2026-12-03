@@ -53,11 +53,11 @@ export default function AppLayout() {
         >
           <PublicHeader />
           <PageLoadingBar offsetSidebar={false} />
-          <div key={location.pathname} className="page-fade-in mx-auto w-full max-w-[1600px] flex-1 px-3.5 py-3.5 sm:p-5 lg:px-8 lg:py-6">
+          <div key={location.pathname} className="page-fade-in mx-auto w-full flex-1 px-3.5 py-3.5 sm:p-5 lg:px-8 lg:py-6 2xl:px-12">
             <Outlet />
           </div>
           <footer className="border-t border-slate-200/80 bg-white">
-            <div className="mx-auto w-full max-w-[1600px] px-3.5 py-4 text-center text-xs text-slate-500 sm:px-5 lg:px-8">
+            <div className="mx-auto w-full px-3.5 py-4 text-center text-xs text-slate-500 sm:px-5 lg:px-8 2xl:px-12">
               Copyright © {new Date().getFullYear()}{" "}
               <a
                 href="https://www.ictu.edu.vn/"

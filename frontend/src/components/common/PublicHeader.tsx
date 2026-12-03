@@ -17,7 +17,7 @@ export default function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-8">
+      <div className="mx-auto flex h-16 w-full items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-8 2xl:px-12">
         <div className="flex min-w-0 items-center">
           <Link to="/" className="flex min-w-0 items-center gap-2.5" aria-label="Scopus ICTU">
             <img
