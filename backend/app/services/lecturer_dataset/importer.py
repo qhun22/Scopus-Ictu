@@ -65,6 +65,7 @@ from app.models.master_lecturer import (
     LecturerSourceSnapshot,
 )
 from app.services.lecturer_dataset.parser import parse_and_validate
+from app.services.lecturer_dataset.scopus_references import apply_review_decisions
 
 MAX_CONFLICT_SAMPLES = 20
 
@@ -855,7 +856,7 @@ class LecturerImportService:
             accounts_created=len(created_user_ids),
             accounts_skipped=accounts_skipped,
             account_warnings=account_warnings_list,
-            scopus_review_items=scopus_review_items,
+            scopus_review_items=apply_review_decisions(db, scopus_review_items),
         )
 
 
