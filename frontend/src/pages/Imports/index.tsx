@@ -149,13 +149,9 @@ export default function ImportsPage() {
     getPendingScopusImportReview(undefined, { signal: controller.signal })
       .then((items) => {
         if (controller.signal.aborted) return;
+        // Restoring is an intentional ADMIN action: nothing is pre-ticked and the
+        // reason is never filled in on the ADMIN's behalf.
         setRetainedScopusItems(items);
-        // Pre-fill so one click on "Xác nhận ID Scopus" is enough -- these IDs
-        // were already declared in a JSON file the ADMIN uploaded earlier.
-        if (items.length) {
-          setApproveRetainedScopus(true);
-          setRetainedScopusReason((prev) => prev || t.lecturerImport.scopusReviewDefaultReasonRetained);
-        }
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) toast.error(t.lecturerImport.scopusReviewTitle,
@@ -167,19 +163,12 @@ export default function ImportsPage() {
     items: ScopusImportItem[]; reason: string; failures: ScopusImportFailure[];
   } | null>(null);
   useEffect(() => {
-    // Default ON with an auto-filled reason (citing the uploaded file): a
-    // JSON file the ADMIN chose to upload already IS the evidence, so the
-    // Scopus IDs in it apply in the same action as the lecturer import
-    // itself -- no separate manual confirm step needed by default. The ADMIN
-    // can still untick this or edit the reason before confirming the import.
-    const hasScopusIds = Boolean(lecturerPreview?.preview.scopus_review_items?.length);
-    setApproveScopusImport(hasScopusIds);
-    setScopusImportReason(
-      hasScopusIds && lecturerPreview
-        ? t.lecturerImport.scopusReviewDefaultReason.replace("{file}", lecturerPreview.preview.filename)
-        : "",
-    );
-  }, [lecturerPreview, t.lecturerImport.scopusReviewDefaultReason]);
+    // Restoring Scopus Author ID links from the file is OFF for every new preview.
+    // Importing lecturers alone must never create accept decisions; the ADMIN opts
+    // in explicitly and writes the reason. Unrestored IDs stay retained for later.
+    setApproveScopusImport(false);
+    setScopusImportReason("");
+  }, [lecturerPreview]);
   const [lecturerCancelling, setLecturerCancelling] = useState(false);
   const [activeResultPanel, setActiveResultPanel] = useState<"scopus_checked" | "lecturer_preview" | null>(null);
   const [isScopusFileExiting, setIsScopusFileExiting] = useState(false);

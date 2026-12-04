@@ -52,17 +52,21 @@ def _reviewer_settled_ids(
 
 
 def apply_review_decisions(db: Session, items: list[dict]) -> list[dict]:
-    """Drop retained references that reviewers already decided, and inactive profiles.
+    """Drop retained references that reviewers already decided.
 
     Reviewer decisions outrank an older file: revoked/rejected pairs and IDs approved
     for someone else are removed; a primary pointing at a removed ID is cleared. Items
     left with no Scopus ID are dropped. Nothing is written.
+
+    Employment status is deliberately NOT a filter here. A lecturer who retired or
+    moved on still owns the Scopus Author IDs a reviewer confirmed for them, so a
+    trusted file may restore those links. Hiding inactive lecturers from the
+    institution-wide "not yet restored" notice is a separate rule, applied in
+    ``pending_scopus_imports``.
     """
     ids = [uuid.UUID(str(i["lecturer_id"])) for i in items if i.get("lecturer_id")]
     if not ids:
         return items
-    active = set(db.scalars(select(Lecturer.id).where(Lecturer.id.in_(ids),
-                                                      Lecturer.is_active.is_(True))))
     settled = _reviewer_settled_ids(db, ids)
     kept = []
     for item in items:
@@ -70,8 +74,6 @@ def apply_review_decisions(db: Session, items: list[dict]) -> list[dict]:
             kept.append(item)
             continue
         lid = uuid.UUID(str(item["lecturer_id"]))
-        if lid not in active:
-            continue
         scopus_ids = [sid for sid in item["scopus_ids"] if sid not in settled[lid]]
         if not scopus_ids:
             continue
@@ -82,6 +84,12 @@ def apply_review_decisions(db: Session, items: list[dict]) -> list[dict]:
 
 
 def pending_scopus_imports(db: Session, lecturer_id: uuid.UUID | None = None) -> list[dict]:
+    """Retained file IDs that are not yet restored.
+
+    The institution-wide notice (no ``lecturer_id``) lists active lecturers only.
+    One lecturer's own profile still shows its retained IDs when that lecturer is
+    inactive, so an ADMIN who skipped restoring at import time can still do it later.
+    """
     statement = (
         select(LecturerSourceSnapshot, Lecturer)
         .join(Lecturer, Lecturer.id == LecturerSourceSnapshot.lecturer_id)
@@ -91,6 +99,8 @@ def pending_scopus_imports(db: Session, lecturer_id: uuid.UUID | None = None) ->
     )
     if lecturer_id is not None:
         statement = statement.where(Lecturer.id == lecturer_id)
+    else:
+        statement = statement.where(Lecturer.is_active.is_(True))
     references: dict[uuid.UUID, dict] = {}
     for snapshot, lecturer in db.execute(statement).all():
         payload = snapshot.raw_payload

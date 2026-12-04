@@ -640,8 +640,9 @@ export interface TranslationSchema {
     scopusRestorePending: string;
     scopusRestoreError: string;
     scopusReviewSkipped: string;
-    scopusReviewDefaultReason: string;
-    scopusReviewDefaultReasonRetained: string;
+    scopusReviewExplain: string;
+    scopusReviewReasonPlaceholder: string;
+    scopusReviewReasonRequired: string;
     confirmTitle: string;
     confirmMessage: string;
     totalRecords: string;
