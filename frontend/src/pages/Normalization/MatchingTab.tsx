@@ -15,6 +15,11 @@ import { useI18n } from "../../i18n/I18nContext";
 
 type Locale = "vi" | "en";
 
+const UP_TO_DATE: Record<Locale, string> = {
+  vi: "Dữ liệu đã được cập nhật đầy đủ theo bộ Craw hiện tại. Không có dữ liệu mới cần bổ sung.",
+  en: "Data is already fully up to date with the current Craw set. There is no new data to add.",
+};
+
 const BLOCKED_LABEL: Record<string, Record<Locale, string>> = {
   CRAW_SOURCE_NOT_CONFIGURED: {
     vi: "Máy chủ chưa được cấu hình thư mục dữ liệu Craw, nên chưa dùng được chức năng nâng cao này. Việc này không ảnh hưởng đến công bố đã biết đã nhập trước đó; bước 2 vẫn sử dụng bình thường.",
@@ -133,11 +138,17 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
     setCrawMessage(null);
     try {
       const done = await applyCrawIngestion(preview.fingerprint);
-      const text = vi
-        ? `Đã bổ sung: ${fmt(done.result.snapshots_created)} bản ghi công bố mới, ${fmt(done.result.known_publications_created)} công bố mới được ghi nhận cho giảng viên.`
-        : `Added: ${fmt(done.result.snapshots_created)} new publication records, ${fmt(done.result.known_publications_created)} new publications recorded for lecturers.`;
-      toast.success(vi ? "Đã bổ sung dữ liệu công bố" : "Publication data added", text);
-      setCrawMessage({ kind: "ok", text });
+      if (done.result.snapshots_created === 0 && done.result.known_publications_created === 0) {
+        // Same Craw set applied again: nothing new was written, so do not report "added 0".
+        toast.info(vi ? "Không có dữ liệu mới" : "No new data", UP_TO_DATE[locale]);
+        setCrawMessage({ kind: "ok", text: UP_TO_DATE[locale] });
+      } else {
+        const text = vi
+          ? `Đã bổ sung: ${fmt(done.result.snapshots_created)} hồ sơ nguồn giảng viên mới, ${fmt(done.result.known_publications_created)} liên kết giảng viên – công bố mới.`
+          : `Added: ${fmt(done.result.snapshots_created)} new lecturer source profiles, ${fmt(done.result.known_publications_created)} new lecturer–publication links.`;
+        toast.success(vi ? "Đã bổ sung dữ liệu công bố" : "Publication data added", text);
+        setCrawMessage({ kind: "ok", text });
+      }
       setPreview(null);
       setConfirmed(false);
     } catch (error) {
@@ -156,6 +167,10 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
   const sourceCount = preview?.preview.source_lecturer_count;
   const mappedCount = preview?.preview.mapped_lecturer_count;
   const unmappedCount = preview?.preview.unmapped_lecturer_count;
+  // Everything in the current Craw set is already stored: nothing to confirm.
+  const upToDate = Boolean(preview?.can_apply)
+    && preview?.preview.snapshots_to_create === 0
+    && preview?.preview.known_publications_to_create === 0;
 
   return (
     <div className="space-y-4" data-testid="matching-tab">
@@ -231,10 +246,20 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
                       <li>{vi ? "Giảng viên có trong kho lưu trữ" : "Lecturers in the archive"}: <b>{fmt(sourceCount)}</b></li>
                       <li>{vi ? "Đã tìm thấy hồ sơ tương ứng" : "Matched to a profile"}: <b>{fmt(mappedCount)}</b></li>
                       <li>{vi ? "Chưa tìm thấy hồ sơ tương ứng" : "No matching profile found"}: <b>{fmt(unmappedCount)}</b></li>
-                      <li>{vi ? "Bản ghi công bố mới" : "New publication records"}: <b>{fmt(preview.preview.snapshots_to_create)}</b></li>
-                      <li>{vi ? "Công bố mới cho giảng viên" : "New lecturer publications"}: <b>{fmt(preview.preview.known_publications_to_create)}</b></li>
-                      <li>{vi ? "Đã có sẵn trong hệ thống" : "Already recorded"}: <b>{fmt(preview.preview.known_publications_already_present)}</b></li>
+                      <li>{vi ? "Liên kết giảng viên – công bố trong nguồn" : "Lecturer–publication links in the source"}: <b>{fmt(preview.preview.source_publication_attribution_count)}</b></li>
+                      <li>{vi ? "Hồ sơ nguồn giảng viên mới" : "New lecturer source profiles"}: <b>{fmt(preview.preview.snapshots_to_create)}</b></li>
+                      <li>{vi ? "Hồ sơ nguồn giảng viên đã có" : "Lecturer source profiles already stored"}: <b>{fmt(preview.preview.snapshots_already_present)}</b></li>
+                      <li>{vi ? "Liên kết giảng viên – công bố mới (sau chống trùng)" : "New lecturer–publication links (after de-duplication)"}: <b>{fmt(preview.preview.known_publications_to_create)}</b></li>
+                      <li>{vi ? "Liên kết giảng viên – công bố đã có" : "Lecturer–publication links already stored"}: <b>{fmt(preview.preview.known_publications_already_present)}</b></li>
+                      {preview.preview.source_urls_collapsed_into_existing_record > 0 && (
+                        <li>{vi ? "Liên kết nguồn gộp vào bản ghi trùng trong cùng hồ sơ" : "Source links merged into a duplicate in the same profile"}: <b>{fmt(preview.preview.source_urls_collapsed_into_existing_record)}</b></li>
+                      )}
                     </ul>
+                    <p className="text-xs leading-relaxed text-slate-500">
+                      {vi
+                        ? "Hồ sơ nguồn: mỗi trang hồ sơ giảng viên trên kho lưu trữ là một bản ghi. Liên kết giảng viên – công bố: mỗi công bố được ghi nhận cho từng giảng viên; nhiều đường dẫn nguồn trỏ tới cùng một công bố của một giảng viên chỉ được lưu một lần."
+                        : "Source profile: one record per lecturer profile page in the archive. Lecturer–publication link: one row per publication per lecturer; several source URLs pointing at the same publication of one lecturer are stored once."}
+                    </p>
                     {unmappedCount !== undefined && unmappedCount > 0 && (
                       <p className="rounded-[5px] border border-slate-200 bg-slate-50 p-2.5 leading-relaxed text-slate-600">
                         {vi
@@ -252,7 +277,13 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
                   </>
                 )}
 
-                {!notConfigured && (
+                {upToDate && (
+                  <p className="rounded-[5px] border border-slate-200 bg-slate-50 p-2.5 leading-relaxed text-slate-600" data-testid="craw-up-to-date">
+                    {UP_TO_DATE[locale]}
+                  </p>
+                )}
+
+                {!notConfigured && !upToDate && (
                   <>
                     <label className="flex items-start gap-2 rounded-[5px] border border-slate-200 bg-slate-50 p-2.5">
                       <input

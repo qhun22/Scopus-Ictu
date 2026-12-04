@@ -203,12 +203,70 @@ class LecturerScopusImportTests(TestCase):
         self.assertEqual(items[0]["scopus_ids"], ["57000000002"])
         self.assertEqual(items[0]["primary_scopus_id"], "57000000002")
 
-    def test_inactive_profile_is_not_listed(self):
+    def test_inactive_profile_is_not_in_the_notice_but_stays_on_its_own_profile(self):
         self.import_dataset(dataset())
         lecturer = self.db.scalar(select(Lecturer))
         lecturer.is_active = False
         self.db.flush()
         self.assertEqual(pending_scopus_imports(self.db), [])
+        own = pending_scopus_imports(self.db, lecturer.id)
+        self.assertEqual([i["scopus_ids"] for i in own], [["57000000001", "57000000002"]])
+        self.assertEqual(own[0]["primary_scopus_id"], "57000000002")
+
+    def test_inactive_lecturer_ids_are_offered_for_restore_after_import(self):
+        # Employment status does not decide who owns a Scopus Author ID.
+        payload = dataset()
+        payload["lecturers"][0]["is_active"] = False
+        preview = self.preview(payload)
+        self.assertEqual([i["scopus_ids"] for i in preview.scopus_review_items],
+                         [["57000000001", "57000000002"]])
+        result = self.import_dataset(payload)
+        lecturer = self.db.scalar(select(Lecturer))
+        self.assertFalse(lecturer.is_active)
+        self.assertEqual(len(result.scopus_review_items), 1)
+        item = result.scopus_review_items[0]
+        self.assertEqual(UUID(item["lecturer_id"]), lecturer.id)
+        self.assertEqual(item["scopus_ids"], ["57000000001", "57000000002"])
+        self.assertEqual(item["primary_scopus_id"], "57000000002")
+        self.assert_no_identity_approval()  # offering is not approving
+
+    def test_inactive_lecturer_restore_still_respects_reviewer_decisions(self):
+        payload = dataset()
+        payload["lecturers"][0]["is_active"] = False
+        self.import_dataset(payload)
+        lecturer = self.db.scalar(select(Lecturer))
+        self._identity(lecturer.id, "57000000002", "REVOKED")
+        self.db.commit()
+        result = self.import_dataset(payload)
+        self.assertEqual([i["scopus_ids"] for i in result.scopus_review_items],
+                         [["57000000001"]])
+        self.assertIsNone(result.scopus_review_items[0]["primary_scopus_id"])
+
+    def test_inactive_namesake_never_takes_an_id_approved_for_the_active_lecturer(self):
+        payload = dataset()
+        payload["lecturers"][0]["is_active"] = False
+        self.import_dataset(payload)
+        retired = self.db.scalar(select(Lecturer))
+        namesake = Lecturer(id=uuid4(), full_name=retired.full_name,
+                            full_name_normalized=retired.full_name_normalized, is_active=True)
+        self.db.add(namesake)
+        self.db.flush()
+        self._identity(namesake.id, "57000000002", "APPROVED")
+        self.db.commit()
+        result = self.import_dataset(payload)
+        self.assertEqual([(UUID(i["lecturer_id"]), i["scopus_ids"])
+                          for i in result.scopus_review_items],
+                         [(retired.id, ["57000000001"])])
+        self.assertIsNone(result.scopus_review_items[0]["primary_scopus_id"])
+
+    def test_preview_counts_follow_reviewer_decisions_for_existing_lecturers(self):
+        self.import_dataset(dataset())
+        lecturer = self.db.scalar(select(Lecturer))
+        self._identity(lecturer.id, "57000000001", "REJECTED")
+        self.db.commit()
+        preview = self.preview(dataset())
+        self.assertEqual([i["scopus_ids"] for i in preview.scopus_review_items],
+                         [["57000000002"]])
 
     def test_import_result_respects_earlier_review_decisions(self):
         self.import_dataset(dataset())

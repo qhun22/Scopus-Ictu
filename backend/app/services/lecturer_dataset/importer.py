@@ -588,10 +588,12 @@ class LecturerPreviewService:
             parser_version=envelope["dataset"].get("parser_version") or "unknown",
             blocking_conflicts=s["blocking_conflicts"],
             absent_from_file=s["absent_from_file"],
-            scopus_review_items=[
+            # Same reviewer-decision filter as the import result, so the counts
+            # the ADMIN sees before confirming match what restoring can apply.
+            scopus_review_items=apply_review_decisions(db, [
                 _scopus_review_item(d.record, d.existing.id if d.existing else None)
                 for d in decisions if d.record.get("scopus_ids")
-            ],
+            ]),
         )
 
 
