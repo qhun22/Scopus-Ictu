@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   applyCrawIngestion,
   CrawIngestionPreview,
@@ -16,8 +17,8 @@ type Locale = "vi" | "en";
 
 const BLOCKED_LABEL: Record<string, Record<Locale, string>> = {
   CRAW_SOURCE_NOT_CONFIGURED: {
-    vi: "Hệ thống chưa được cấu hình kho lưu trữ ICTU. Vui lòng liên hệ quản trị viên kỹ thuật.",
-    en: "The server has no ICTU archive source configured. Please contact a system administrator.",
+    vi: "Máy chủ chưa được cấu hình thư mục dữ liệu Craw, nên chưa dùng được chức năng nâng cao này. Việc này không ảnh hưởng đến công bố đã biết đã nhập trước đó; bước 2 vẫn sử dụng bình thường.",
+    en: "No Craw data directory is configured on the server, so this advanced option is not available. This does not affect known publications imported earlier; step 2 still works normally.",
   },
   CRAW_SOURCE_DIR_MISSING: {
     vi: "Không tìm thấy thư mục kho lưu trữ ICTU đã cấu hình. Vui lòng liên hệ quản trị viên kỹ thuật.",
@@ -148,6 +149,10 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
     }
   });
 
+  // Decided by what the server reports on preview, never assumed: once CRAW_SOURCE_DIR is
+  // configured the normal preview/confirm flow below is shown again unchanged.
+  const notConfigured = preview?.blocked_reason === "CRAW_SOURCE_NOT_CONFIGURED";
+  const otherBlocking = (preview?.blocking ?? []).filter((b) => b !== preview?.blocked_reason);
   const sourceCount = preview?.preview.source_lecturer_count;
   const mappedCount = preview?.preview.mapped_lecturer_count;
   const unmappedCount = preview?.preview.unmapped_lecturer_count;
@@ -155,97 +160,131 @@ export default function MatchingTab({ locale }: { locale: Locale }) {
   return (
     <div className="space-y-4" data-testid="matching-tab">
       <Card
-        title={vi ? "1. Bổ sung công bố của giảng viên từ kho lưu trữ ICTU" : "1. Add lecturer publications from the ICTU archive"}
+        title={vi ? "1. Nguồn công bố đối chiếu từ ICTU" : "1. ICTU reference publication sources"}
         testId="craw-ingest-card"
       >
+        <p className="mb-2 text-sm leading-relaxed text-slate-600" data-testid="known-publication-source-note">
+          {vi
+            ? "Hệ thống dùng các công bố đã biết của giảng viên (nhập từ kho lưu trữ ICTU) làm bằng chứng hỗ trợ khi đối sánh với tác giả Scopus ở bước 2. Dữ liệu này không tự xác nhận danh tính tác giả Scopus - việc xác nhận do người rà soát thực hiện."
+            : "The system uses lecturers' known publications (imported from the ICTU archive) as supporting evidence when matching against Scopus authors in step 2. This data does not confirm a Scopus author identity on its own - confirmation is done by a reviewer."}
+        </p>
         <p className="mb-3 text-sm leading-relaxed text-slate-600">
           {vi
-            ? "Hệ thống sử dụng dữ liệu công bố đã thu thập sẵn từ kho lưu trữ của trường để bổ sung thông tin cho những giảng viên đã có hồ sơ (liên kết qua trang hồ sơ ICTU của từng người). Việc bổ sung này không tự xác nhận danh tính tác giả Scopus - đó là việc của bước xét duyệt ở phần sau."
-            : "The system uses publication data already collected from the university's archive to add information for lecturers who already have a profile (matched through each person's ICTU profile page). This does not confirm a Scopus author identity on its own - that happens later, during review."}
+            ? "Để cập nhật công bố đã biết, nhập danh sách giảng viên (tệp JSON có trường known_publications) tại "
+            : "To update known publications, import a lecturer list (a JSON file with a known_publications field) on the "}
+          <Link to="/imports" className="font-medium text-[#3A5FC3] hover:underline" data-testid="known-publication-import-link">
+            {vi ? "Nhập dữ liệu → Thêm giảng viên" : "Data import → Add lecturers"}
+          </Link>
+          {vi ? "." : " page."}
         </p>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" className="w-48" onClick={runPreview} disabled={previewing || applying} data-testid="craw-preview-btn">
-            {previewing ? (vi ? "Đang tính toán..." : "Computing...") : vi ? "Xem trước dữ liệu" : "Preview data"}
-          </Button>
-          <span className="text-sm text-slate-500">
-            {vi ? "Chỉ xem trước, chưa ghi dữ liệu nào vào hệ thống." : "Preview only - nothing is saved yet."}
-          </span>
-        </div>
 
-        {crawMessage && (
-          <p className={`mb-3 text-sm font-medium ${crawMessage.kind === "ok" ? "text-emerald-700" : "text-rose-600"}`} role="status" data-testid="craw-message">
-            {crawMessage.text}
-          </p>
-        )}
+        <details className="border-t border-slate-100 pt-2" data-testid="craw-advanced">
+          <summary className="cursor-pointer select-none text-sm font-medium text-slate-500 hover:text-slate-700">
+            {vi ? "Bổ sung từ bộ dữ liệu Craw (nâng cao)" : "Add from a Craw dataset (advanced)"}
+          </summary>
+          <div className="mt-3">
+            <p className="mb-3 text-sm leading-relaxed text-slate-600">
+              {vi
+                ? "Đọc bộ dữ liệu Craw (thu thập từ kho lưu trữ ICTU) đặt sẵn trên máy chủ để bổ sung công bố đã biết cho những giảng viên đã có hồ sơ (ghép qua đường dẫn trang hồ sơ ICTU của từng người). Luôn xem trước trước khi xác nhận."
+                : "Reads a Craw dataset (collected from the ICTU archive) placed on the server to add known publications for lecturers who already have a profile (matched through each person's ICTU profile page URL). Always preview before confirming."}
+            </p>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Button type="button" variant="secondary" className="w-48" onClick={runPreview} disabled={previewing || applying} data-testid="craw-preview-btn">
+                {previewing ? (vi ? "Đang tính toán..." : "Computing...") : vi ? "Xem trước dữ liệu" : "Preview data"}
+              </Button>
+              <span className="text-sm text-slate-500">
+                {vi ? "Chỉ xem trước, chưa ghi dữ liệu nào vào hệ thống." : "Preview only - nothing is saved yet."}
+              </span>
+            </div>
 
-        {preview && (
-          <div className="space-y-3 text-sm text-slate-700" data-testid="craw-preview">
-            {preview.blocked_reason && (
-              <p className="rounded-[5px] border border-amber-200 bg-amber-50 p-2 font-medium text-amber-800" data-testid="craw-blocked">
-                {BLOCKED_LABEL[preview.blocked_reason]?.[locale] ?? translateBlocking(preview.blocked_reason, locale)}
+            {crawMessage && (
+              <p className={`mb-3 text-sm font-medium ${crawMessage.kind === "ok" ? "text-emerald-700" : "text-rose-600"}`} role="status" data-testid="craw-message">
+                {crawMessage.text}
               </p>
             )}
-            {preview.blocking.length > 0 && (
-              <ul className="space-y-0.5 text-amber-700">
-                {preview.blocking.map((b, i) => (
-                  <li key={i}>• {translateBlocking(b, locale)}</li>
-                ))}
-              </ul>
-            )}
-            {sourceCount !== undefined && (
-              <>
-                <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2" data-testid="craw-preview-stats">
-                  <li>{vi ? "Giảng viên có trong kho lưu trữ" : "Lecturers in the archive"}: <b>{fmt(sourceCount)}</b></li>
-                  <li>{vi ? "Đã tìm thấy hồ sơ tương ứng" : "Matched to a profile"}: <b>{fmt(mappedCount)}</b></li>
-                  <li>{vi ? "Chưa tìm thấy hồ sơ tương ứng" : "No matching profile found"}: <b>{fmt(unmappedCount)}</b></li>
-                  <li>{vi ? "Bản ghi công bố mới" : "New publication records"}: <b>{fmt(preview.preview.snapshots_to_create)}</b></li>
-                  <li>{vi ? "Công bố mới cho giảng viên" : "New lecturer publications"}: <b>{fmt(preview.preview.known_publications_to_create)}</b></li>
-                  <li>{vi ? "Đã có sẵn trong hệ thống" : "Already recorded"}: <b>{fmt(preview.preview.known_publications_already_present)}</b></li>
-                </ul>
-                {unmappedCount !== undefined && unmappedCount > 0 && (
-                  <p className="rounded-[5px] border border-slate-200 bg-slate-50 p-2.5 leading-relaxed text-slate-600">
-                    {vi
-                      ? `${fmt(unmappedCount)} giảng viên trong kho lưu trữ chưa tìm thấy hồ sơ tương ứng trong danh sách giảng viên của hệ thống. Vui lòng kiểm tra xem danh sách giảng viên ICTU đã được nhập đầy đủ hay chưa (mục Nhập dữ liệu → Thêm giảng viên).`
-                      : `${fmt(unmappedCount)} lecturers in the archive have no matching profile in the system's lecturer list. Please check whether the ICTU lecturer list has been fully imported (Data import → Add lecturers).`}
-                  </p>
-                )}
-                {sourceCount !== undefined && sourceCount > 0 && unmappedCount === 0 && (
-                  <p className="rounded-[5px] border border-emerald-200 bg-emerald-50 p-2.5 leading-relaxed text-emerald-800">
-                    {vi
-                      ? `Trong dữ liệu công bố từ kho lưu trữ ICTU, có ${fmt(sourceCount)} giảng viên được ghi nhận có liên kết công bố. Cả ${fmt(sourceCount)} hồ sơ đã tìm thấy trong danh sách giảng viên của hệ thống.`
-                      : `In the ICTU archive data, ${fmt(sourceCount)} lecturers have linked publications. All ${fmt(sourceCount)} profiles were found in the system's lecturer list.`}
-                  </p>
-                )}
-              </>
-            )}
 
-            <label className="flex items-start gap-2 rounded-[5px] border border-slate-200 bg-slate-50 p-2.5">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={confirmed}
-                disabled={!preview.can_apply || applying}
-                onChange={(e) => setConfirmed(e.target.checked)}
-                data-testid="craw-confirm"
-              />
-              <span>
-                {vi
-                  ? "Tôi đã xem kết quả ở trên. Tôi hiểu rằng việc bổ sung dữ liệu này không tự tạo hay xác nhận liên kết giữa giảng viên và tác giả Scopus."
-                  : "I have reviewed the result above. I understand this does not create or confirm any link between a lecturer and a Scopus author."}
-              </span>
-            </label>
-            <Button
-              type="button"
-              variant="primary"
-              className="w-48"
-              onClick={runApply}
-              disabled={!preview.can_apply || !confirmed || applying}
-              data-testid="craw-apply-btn"
-            >
-              {applying ? (vi ? "Đang bổ sung dữ liệu..." : "Adding data...") : vi ? "Xác nhận bổ sung" : "Confirm addition"}
-            </Button>
+            {preview && (
+              <div className="space-y-3 text-sm text-slate-700" data-testid="craw-preview">
+                {notConfigured ? (
+                  <p className="rounded-[5px] border border-slate-200 bg-slate-50 p-2.5 leading-relaxed text-slate-600" data-testid="craw-not-configured">
+                    {BLOCKED_LABEL.CRAW_SOURCE_NOT_CONFIGURED[locale]}
+                  </p>
+                ) : (
+                  <>
+                    {preview.blocked_reason && (
+                      <p className="rounded-[5px] border border-amber-200 bg-amber-50 p-2 font-medium text-amber-800" data-testid="craw-blocked">
+                        {BLOCKED_LABEL[preview.blocked_reason]?.[locale] ?? translateBlocking(preview.blocked_reason, locale)}
+                      </p>
+                    )}
+                    {otherBlocking.length > 0 && (
+                      <ul className="space-y-0.5 text-amber-700">
+                        {otherBlocking.map((b, i) => (
+                          <li key={i}>• {translateBlocking(b, locale)}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+                {sourceCount !== undefined && (
+                  <>
+                    <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2" data-testid="craw-preview-stats">
+                      <li>{vi ? "Giảng viên có trong kho lưu trữ" : "Lecturers in the archive"}: <b>{fmt(sourceCount)}</b></li>
+                      <li>{vi ? "Đã tìm thấy hồ sơ tương ứng" : "Matched to a profile"}: <b>{fmt(mappedCount)}</b></li>
+                      <li>{vi ? "Chưa tìm thấy hồ sơ tương ứng" : "No matching profile found"}: <b>{fmt(unmappedCount)}</b></li>
+                      <li>{vi ? "Bản ghi công bố mới" : "New publication records"}: <b>{fmt(preview.preview.snapshots_to_create)}</b></li>
+                      <li>{vi ? "Công bố mới cho giảng viên" : "New lecturer publications"}: <b>{fmt(preview.preview.known_publications_to_create)}</b></li>
+                      <li>{vi ? "Đã có sẵn trong hệ thống" : "Already recorded"}: <b>{fmt(preview.preview.known_publications_already_present)}</b></li>
+                    </ul>
+                    {unmappedCount !== undefined && unmappedCount > 0 && (
+                      <p className="rounded-[5px] border border-slate-200 bg-slate-50 p-2.5 leading-relaxed text-slate-600">
+                        {vi
+                          ? `${fmt(unmappedCount)} giảng viên trong kho lưu trữ chưa tìm thấy hồ sơ tương ứng trong danh sách giảng viên của hệ thống. Vui lòng kiểm tra xem danh sách giảng viên ICTU đã được nhập đầy đủ hay chưa (mục Nhập dữ liệu → Thêm giảng viên).`
+                          : `${fmt(unmappedCount)} lecturers in the archive have no matching profile in the system's lecturer list. Please check whether the ICTU lecturer list has been fully imported (Data import → Add lecturers).`}
+                      </p>
+                    )}
+                    {sourceCount !== undefined && sourceCount > 0 && unmappedCount === 0 && (
+                      <p className="rounded-[5px] border border-emerald-200 bg-emerald-50 p-2.5 leading-relaxed text-emerald-800">
+                        {vi
+                          ? `Trong dữ liệu công bố từ kho lưu trữ ICTU, có ${fmt(sourceCount)} giảng viên được ghi nhận có liên kết công bố. Cả ${fmt(sourceCount)} hồ sơ đã tìm thấy trong danh sách giảng viên của hệ thống.`
+                          : `In the ICTU archive data, ${fmt(sourceCount)} lecturers have linked publications. All ${fmt(sourceCount)} profiles were found in the system's lecturer list.`}
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {!notConfigured && (
+                  <>
+                    <label className="flex items-start gap-2 rounded-[5px] border border-slate-200 bg-slate-50 p-2.5">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={confirmed}
+                        disabled={!preview.can_apply || applying}
+                        onChange={(e) => setConfirmed(e.target.checked)}
+                        data-testid="craw-confirm"
+                      />
+                      <span>
+                        {vi
+                          ? "Tôi đã xem kết quả ở trên. Tôi hiểu rằng việc bổ sung dữ liệu này không tự tạo hay xác nhận liên kết giữa giảng viên và tác giả Scopus."
+                          : "I have reviewed the result above. I understand this does not create or confirm any link between a lecturer and a Scopus author."}
+                      </span>
+                    </label>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      className="w-48"
+                      onClick={runApply}
+                      disabled={!preview.can_apply || !confirmed || applying}
+                      data-testid="craw-apply-btn"
+                    >
+                      {applying ? (vi ? "Đang bổ sung dữ liệu..." : "Adding data...") : vi ? "Xác nhận bổ sung" : "Confirm addition"}
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-        )}
+        </details>
       </Card>
 
       <Card
