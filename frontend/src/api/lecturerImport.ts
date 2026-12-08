@@ -26,6 +26,8 @@ export interface ScopusImportItem {
   institutional_email: string | null;
   scopus_ids: string[];
   primary_scopus_id: string | null;
+  /** False for a lecturer the dataset marks inactive (is_active=false); absent means active. */
+  is_active?: boolean;
 }
 
 export interface LecturerPreviewResponse {

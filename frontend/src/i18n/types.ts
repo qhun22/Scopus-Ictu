@@ -628,7 +628,17 @@ export interface TranslationSchema {
     importSuccessTitle: string;
     importSuccessMessage: string;
     scopusReviewTitle: string;
-    scopusReviewCount: string;
+    scopusPreviewCount: string;
+    scopusGroupActive: string;
+    scopusGroupInactive: string;
+    scopusPreviewExplain: string;
+    scopusPendingTitle: string;
+    scopusPendingCount: string;
+    scopusPendingBulk: string;
+    scopusPendingInactive: string;
+    scopusPendingExplain: string;
+    scopusInactiveList: string;
+    scopusReviewSkipped: string;
     scopusReviewConfirm: string;
     scopusReviewReason: string;
     scopusReviewPrimary: string;
@@ -639,8 +649,6 @@ export interface TranslationSchema {
     scopusRestoreProgress: string;
     scopusRestorePending: string;
     scopusRestoreError: string;
-    scopusReviewSkipped: string;
-    scopusReviewExplain: string;
     scopusReviewReasonPlaceholder: string;
     scopusReviewReasonRequired: string;
     confirmTitle: string;

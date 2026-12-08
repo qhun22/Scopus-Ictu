@@ -549,6 +549,8 @@ def _scopus_review_item(record: dict, lecturer_id: uuid.UUID | None) -> dict:
         "institutional_email": record.get("institutional_email"),
         "scopus_ids": record.get("scopus_ids", []),
         "primary_scopus_id": record.get("primary_scopus_id"),
+        # Lets the screen tell active and inactive lecturers apart; it never filters.
+        "is_active": bool(record.get("is_active", True)),
     }
 
 

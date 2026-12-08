@@ -275,3 +275,88 @@ class LecturerScopusImportTests(TestCase):
         self.db.commit()
         result = self.import_dataset(dataset())
         self.assertEqual([i["scopus_ids"] for i in result.scopus_review_items], [["57000000002"]])
+
+
+def mixed_dataset():
+    """One active lecturer with two IDs and one inactive lecturer with one ID."""
+    payload = dataset()
+    url = "https://repository.example.invalid/giang-vien/synthetic-inactive/"
+    payload["lecturers"].append({
+        "source_id": url, "profile_url": url, "full_name": "Synthetic Inactive Lecturer",
+        "institutional_email": "inactive@example.invalid", "academic_degree": "TS",
+        "is_active": False, "scopus_ids": ["57000000003"], "primary_scopus_id": "57000000003",
+        "provenance": {"source_system": "ictu_dspace_archive", "source_urls": [url]},
+    })
+    payload["dataset"]["record_count"] = 2
+    return payload
+
+
+class ScopusRestoreScopeTests(TestCase):
+    """Before and after import the screen counts active and inactive lecturers apart."""
+
+    setUp = LecturerScopusImportTests.setUp
+    preview = LecturerScopusImportTests.preview
+    import_dataset = LecturerScopusImportTests.import_dataset
+    assert_no_identity_approval = LecturerScopusImportTests.assert_no_identity_approval
+    _identity = LecturerScopusImportTests._identity
+
+    def _by_name(self, items):
+        return {i["full_name"]: (i["scopus_ids"], i["is_active"]) for i in items}
+
+    def _inactive(self):
+        return self.db.scalar(select(Lecturer).where(Lecturer.is_active.is_(False)))
+
+    def test_preview_and_import_items_carry_each_lecturers_status(self):
+        expected = {"Synthetic Lecturer": (["57000000001", "57000000002"], True),
+                    "Synthetic Inactive Lecturer": (["57000000003"], False)}
+        self.assertEqual(self._by_name(self.preview(mixed_dataset()).scopus_review_items), expected)
+        self.assertEqual(self._by_name(self.import_dataset(mixed_dataset()).scopus_review_items),
+                         expected)
+        self.assert_no_identity_approval()
+
+    def test_bulk_notice_keeps_active_only_unless_inactive_is_asked_for(self):
+        self.import_dataset(mixed_dataset())
+        self.assertEqual(self._by_name(pending_scopus_imports(self.db)),
+                         {"Synthetic Lecturer": (["57000000001", "57000000002"], True)})
+        self.assertEqual(self._by_name(pending_scopus_imports(self.db, include_inactive=True)), {
+            "Synthetic Lecturer": (["57000000001", "57000000002"], True),
+            "Synthetic Inactive Lecturer": (["57000000003"], False),
+        })
+
+    def test_inactive_profile_offers_its_own_ids(self):
+        self.import_dataset(mixed_dataset())
+        own = pending_scopus_imports(self.db, self._inactive().id)
+        self.assertEqual(self._by_name(own),
+                         {"Synthetic Inactive Lecturer": (["57000000003"], False)})
+        self.assertEqual(own[0]["primary_scopus_id"], "57000000003")
+
+    def test_inactive_profile_drops_rejected_revoked_and_foreign_ids(self):
+        payload = mixed_dataset()
+        payload["lecturers"][1]["scopus_ids"] = ["57000000003", "57000000004", "57000000005",
+                                                 "57000000006"]
+        self.import_dataset(payload)
+        inactive = self._inactive()
+        active = self.db.scalar(select(Lecturer).where(Lecturer.is_active.is_(True)))
+        self._identity(inactive.id, "57000000004", "REJECTED")
+        self._identity(inactive.id, "57000000005", "REVOKED")
+        self._identity(active.id, "57000000006", "APPROVED")
+        for items in (pending_scopus_imports(self.db, inactive.id),
+                      [i for i in pending_scopus_imports(self.db, include_inactive=True)
+                       if i["lecturer_id"] == str(inactive.id)]):
+            self.assertEqual(self._by_name(items),
+                             {"Synthetic Inactive Lecturer": (["57000000003"], False)})
+
+    def test_inactive_profile_is_done_once_its_ids_are_approved(self):
+        self.import_dataset(mixed_dataset())
+        inactive = self._inactive()
+        self._identity(inactive.id, "57000000003", "APPROVED")
+        identity = self.db.scalar(select(LecturerScopusIdentity).where(
+            LecturerScopusIdentity.lecturer_id == inactive.id))
+        self.db.add(LecturerPrimaryScopusEvent(
+            seq=1, lecturer_id=inactive.id, identity_id=identity.id, action="SET",
+            reason="Synthetic reviewer confirmation", acted_by_user_id=self.actor.id,
+        ))
+        self.db.flush()
+        self.assertEqual(pending_scopus_imports(self.db, inactive.id), [])
+        self.assertEqual(self._by_name(pending_scopus_imports(self.db, include_inactive=True)),
+                         {"Synthetic Lecturer": (["57000000001", "57000000002"], True)})
