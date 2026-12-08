@@ -68,8 +68,18 @@ def load_sources(db: Session, publication_ids: list) -> dict:
     result = defaultdict(list)
     if not publication_ids:
         return result
+    # Column projection only (P0 OOM 08/12/2026): selecting whole ScopusImport entities
+    # made the driver fetch and parse scopus_imports.normalization_summary (hundreds of KB
+    # of JSON) once per raw row, i.e. gigabytes for the statistics over all publications.
     rows = db.execute(
-        select(PublicationRawSource.publication_id, RawScopusRecord, ScopusImport)
+        select(
+            PublicationRawSource.publication_id,
+            RawScopusRecord.raw_payload,
+            RawScopusRecord.row_number,
+            ScopusImport.file_name,
+            ScopusImport.file_sha256,
+            ScopusImport.created_at,
+        )
         .join(RawScopusRecord, RawScopusRecord.id == PublicationRawSource.raw_record_id)
         .join(ScopusImport, ScopusImport.id == RawScopusRecord.import_id)
         .where(PublicationRawSource.publication_id.in_(publication_ids))
@@ -77,15 +87,15 @@ def load_sources(db: Session, publication_ids: list) -> dict:
             ScopusImport.created_at, ScopusImport.id, RawScopusRecord.row_number, RawScopusRecord.id
         )
     ).all()
-    for pid, raw, batch in rows:
+    for pid, payload, row_number, file_name, file_sha256, imported_at in rows:
         result[pid].append(
             (
-                raw.raw_payload,
+                payload,
                 {
-                    "file_name": batch.file_name,
-                    "file_sha256": batch.file_sha256,
-                    "row_number": raw.row_number,
-                    "imported_at": batch.created_at,
+                    "file_name": file_name,
+                    "file_sha256": file_sha256,
+                    "row_number": row_number,
+                    "imported_at": imported_at,
                 },
             )
         )

@@ -176,3 +176,43 @@ def test_filter_options_year_counts_are_faceted(db_session, catalog):
     assert by_year[2025] == {"Book Chapter": 1, "Article": 1, "": 1}
     scoped = get_publication_filter_options(db_session, document_type="Review", year=2025)
     assert [(y.year, y.count) for y in scoped.year_counts] == [(2026, 1)]
+
+
+def test_source_provenance_never_loads_import_summary_per_row(db_session, catalog):
+    """P0 08/12/2026: list statistics loaded whole ScopusImport rows once per linked raw row.
+
+    normalization_summary (hundreds of KB of JSON on a real import) was fetched and parsed
+    thousands of times, so GET /publications ran the production backend out of memory.
+    Every exploration path must project only the import columns it shows.
+    """
+    from sqlalchemy import event
+
+    from app.models.scopus_raw import ScopusImport
+
+    batch = db_session.scalars(select(ScopusImport)).first()
+    batch.normalization_summary = {"status": "COMPLETED", "blob": "x" * 200_000}
+    db_session.flush()
+    statements: list[str] = []
+    bind = db_session.get_bind()
+
+    def capture(conn, cursor, statement, params, context, executemany):
+        statements.append(statement)
+
+    event.listen(bind, "before_cursor_execute", capture)
+    try:
+        listed = list_publications(db_session)
+        detail = get_publication_detail(db_session, eid=catalog["publications"][0].eid)
+        versions = build_source_versions(db_session, catalog["publications"][0].eid)
+        projection_service = LecturerScopusProjectionService(db_session)
+        projection = projection_service.get_lecturer_publication_aggregates(catalog["lecturer"].id)
+    finally:
+        event.remove(bind, "before_cursor_execute", capture)
+
+    assert statements
+    assert not [s for s in statements if "normalization_summary" in s]
+    # Same results as before the projection change: provenance and statistics intact.
+    assert listed.exploration_statistics.total_publications == listed.total
+    assert projection.exploration_statistics.total_publications == 4
+    provenance = detail.source_supplement.versions[0].provenance
+    assert provenance.file_name and provenance.file_sha256 and provenance.row_number >= 1
+    assert all(v["file_name"] and v["import_id"] for v in versions["versions"])
