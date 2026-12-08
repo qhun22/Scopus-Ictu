@@ -82,8 +82,8 @@ export default function ScopusMergeCompare({ locale, onShowSystem }: { locale: s
       </p>
       <p className="text-slate-600">
         {vi
-          ? "Dán danh sách giảng viên và Scopus ID cần đối chiếu (dạng \"Tên ID (số bài) ID (số bài)\", bảng copy từ trang Hướng dẫn gộp tài khoản Scopus của nhà trường, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
-          : "Paste the list (\"Name ID (papers) ...\", a table copied from the university's Scopus merge guide page, or \"Scopus name  ID  papers\" rows) or pick a .txt/.csv file. Compare only; nothing is changed."}
+          ? "Dán danh sách giảng viên và Scopus ID cần đối chiếu (dạng \"Email ID (số bài) ID (số bài)\" hoặc \"Tên ID (số bài) ID (số bài)\"; có email thì tìm hồ sơ theo email trước, không có mới tìm theo họ tên; bảng copy từ trang Hướng dẫn gộp tài khoản Scopus của nhà trường, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
+          : "Paste the list (\"Email ID (papers) ...\" or \"Name ID (papers) ...\"; an email is matched to the lecturer profile first, otherwise the full name; a table copied from the university's Scopus merge guide page, or \"Scopus name  ID  papers\" rows) or pick a .txt/.csv file. Compare only; nothing is changed."}
       </p>
       <textarea
         value={text}
@@ -93,8 +93,8 @@ export default function ScopusMergeCompare({ locale, onShowSystem }: { locale: s
         rows={8}
         className="w-full rounded-[5px] border border-slate-300 p-3 font-mono text-xs focus:border-[#3A5FC3] focus:outline-none"
         placeholder={vi
-          ? "Ví dụ minh họa (không phải dữ liệu thật):\nGiảng viên mẫu A 10000000001 (5) 10000000002 (2)\nGiảng viên mẫu B 10000000003 (3) 10000000004 (1)"
-          : "Illustrative example (not real data):\nSample Lecturer A 10000000001 (5) 10000000002 (2)\nSample Lecturer B 10000000003 (3) 10000000004 (1)"}
+          ? "Ví dụ minh họa (không phải dữ liệu thật):\nmau.a@example.invalid 10000000001 (5) 10000000002 (2)\nGiảng viên mẫu B 10000000003 (3) 10000000004 (1)"
+          : "Illustrative example (not real data):\nsample.a@example.invalid 10000000001 (5) 10000000002 (2)\nSample Lecturer B 10000000003 (3) 10000000004 (1)"}
       />
       <div className="flex flex-wrap items-center gap-2">
         <label className={buttonClass("secondary", "md")}>

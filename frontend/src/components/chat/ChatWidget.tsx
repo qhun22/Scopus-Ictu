@@ -428,13 +428,13 @@ function ChatSession({ storageKey, role }: { storageKey: string; role: ChatRole 
                     void send(input);
                   }
                 }}
-                rows={1}
+                rows={2}
                 maxLength={1000}
                 spellCheck={false}
                 aria-label={c.placeholder}
                 disabled={!enabled || busy}
                 placeholder={c.placeholder}
-                className="max-h-28 min-h-9 min-w-0 flex-1 resize-none rounded-[5px] border border-slate-200 px-3 py-2 text-[14px] text-slate-800 focus:border-slate-400 focus:outline-none disabled:bg-slate-50"
+                className="max-h-28 min-h-16 min-w-0 flex-1 resize-none rounded-[5px] border border-slate-300 bg-white px-3 py-2 text-base leading-6 text-slate-800 placeholder:text-slate-500 focus:border-slate-400 focus:outline-none disabled:bg-slate-50"
               />
               <button
                 type="submit"

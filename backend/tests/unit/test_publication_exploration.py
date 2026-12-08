@@ -151,6 +151,25 @@ def test_bibtex_literals_special_chars_order_and_stable_key():
     )
 
 
+@pytest.mark.parametrize(
+    ("dtype", "stype", "expected_order"),
+    [
+        ("Conference Paper", "Conference Proceeding",
+         ["author", "title", "booktitle", "year", "volume", "number", "pages", "doi", "url"]),
+        ("Article", "Journal",
+         ["author", "title", "journal", "year", "volume", "number", "pages", "doi", "url"]),
+    ],
+)
+def test_bibtex_fields_follow_conventional_order(dtype, stype, expected_order):
+    p = pub(
+        document_type=dtype, doi="10.1000/abc", volume="12", issue="3",
+        page_start="1", page_end="9",
+    )
+    text = build_bibtex(p, slots(3), source(**{"Source Type": stype}))["text"]
+    order = [line.split(" =", 1)[0].strip() for line in text.splitlines()[1:-1]]
+    assert order == expected_order
+
+
 def test_missing_optional_and_inconsistent_names_are_omitted():
     bib = build_bibtex(pub(doi="not a DOI"), slots(3), source() + source(Authors="A;B;C"))
     assert bib["author_name_basis"] == "UNAVAILABLE"
