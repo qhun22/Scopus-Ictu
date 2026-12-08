@@ -306,6 +306,22 @@ def write_backup(db: Session, reset_id: uuid.UUID, actor_id: uuid.UUID,
                       table_rows={t: v["rows"] for t, v in manifest_tables.items()})
 
 
+def _count_csv_records(text_data: str) -> int:
+    """Count CSV records, allowing a single field as large as the whole member.
+
+    ``csv.reader`` refuses fields over ``csv.field_size_limit()`` (128 KB by
+    default), but a JSON column such as ``scopus_imports.normalization_summary``
+    can be larger. No field can be longer than the member itself, so the limit is
+    raised to that length for this read and restored afterwards.
+    """
+    previous = csv.field_size_limit()
+    csv.field_size_limit(max(previous, min(len(text_data) + 1, 2**31 - 1)))
+    try:
+        return sum(1 for _ in csv.reader(io.StringIO(text_data)))
+    finally:
+        csv.field_size_limit(previous)
+
+
 def _verify_archive(path: Path, expected: dict[str, dict]) -> None:
     with zipfile.ZipFile(path) as zf:
         bad = zf.testzip()
@@ -318,8 +334,8 @@ def _verify_archive(path: Path, expected: dict[str, dict]) -> None:
             data = zf.read(meta["file"])
             if hashlib.sha256(data).hexdigest() != meta["sha256"]:
                 raise ValueError(f"checksum mismatch for {table}")
-            rows = sum(1 for _ in csv.reader(io.StringIO(data.decode("utf-8")))) - 1
             # A CSV row may span several physical lines; csv.reader counts records.
+            rows = _count_csv_records(data.decode("utf-8")) - 1
             if rows != meta["rows"]:
                 raise ValueError(f"row count mismatch for {table}: {rows} != {meta['rows']}")
 
