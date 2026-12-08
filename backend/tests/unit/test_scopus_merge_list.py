@@ -178,3 +178,27 @@ def test_endpoint_uses_shared_report_and_audits_the_actual_export_count(monkeypa
     else:
         assert result.body == service.to_csv([safe, unsafe])
         assert "ra_soat_gop_scopus_id" in result.headers["content-disposition"]
+
+
+def test_email_only_lines_are_people_and_table_continuations_still_merge():
+    """"email ID (n) ID (n)" is a person matched by email, not a continuation of the line above."""
+    entries = service.parse_list(
+        "mau.a@example.invalid 10000000001 (5) 10000000002 (2)\n"
+        "mau.b@example.invalid 10000000003 (3)\n"
+        "Giảng viên mẫu C 10000000004 (1)\n"
+        "10000000005\n"
+    )
+    assert [(e.email, e.scopus_ids) for e in entries] == [
+        ("mau.a@example.invalid", ["10000000001", "10000000002"]),
+        ("mau.b@example.invalid", ["10000000003"]),
+        (None, ["10000000004", "10000000005"]),
+    ]
+    assert entries[0].raw_name == "" and not entries[0].is_scopus_name
+
+
+def test_unknown_email_without_name_reports_email_not_found():
+    db = MagicMock()
+    db.scalars.return_value.first.return_value = None
+    entry = service.ListEntry(raw_name="", email="khongco@example.invalid",
+                              scopus_ids=["10000000001"], is_scopus_name=False)
+    assert service._find_lecturer(db, entry, []) == (None, "không tìm thấy email")

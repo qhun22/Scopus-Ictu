@@ -318,7 +318,8 @@ def parse_list(text: str) -> list[ListEntry]:
         ids = _SCOPUS_ID_RE.findall(line)
         email = _EMAIL_RE.search(line)
         letters = _NON_LETTER_RE.sub("", _EMAIL_RE.sub("", line))
-        if not letters:
+        # An "email ID (n) ..." line is a person of its own, never a continuation.
+        if not letters and not email:
             if ids and entries:          # continuation line: more IDs of the previous person
                 entries[-1].scopus_ids += [i for i in ids if i not in entries[-1].scopus_ids]
             continue
@@ -404,7 +405,7 @@ def _find_lecturer(db: Session, entry: ListEntry,
             return lec, "email"
     name = fold_text(_TITLE_RE.sub("", entry.raw_name)).strip()
     if not name:
-        return None, "không có tên"
+        return None, ("không tìm thấy email" if entry.email else "không có tên")
     same = [lec for lec in active if fold_text(lec.full_name) == name]
     if len(same) == 1:
         return same[0], "họ tên"
