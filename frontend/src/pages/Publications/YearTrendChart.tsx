@@ -82,9 +82,11 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
 
   const rows = buildTrendRows(data);
   const labels = rows.map((r) => String(r.year));
-  // Lines stop at the current year; later years (already recorded, e.g. articles in press)
-  // are shown only as open circles so a partial future year never reads as a trend.
-  const line = (pick: (r: (typeof rows)[number]) => number) => rows.map((r) => (r.future ? null : pick(r)));
+  // Every line runs through every year on the axis, so all three series end at the same
+  // point. Years after the current one (already recorded, e.g. articles in press) are an
+  // incomplete year: that stretch is dashed and its points are open circles, so the drop
+  // never reads as a finished year.
+  const line = (pick: (r: (typeof rows)[number]) => number) => rows.map(pick);
   const past = rows.filter((r) => !r.future);
   const peak = past.reduce<(typeof rows)[number] | null>((best, r) => (!best || r.total > best.total ? r : best), null);
   const latest = past[past.length - 1] ?? null;
@@ -93,22 +95,28 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
   const hasFuture = rows.some((r) => r.future && r.total > 0);
 
   const pointRadius = (year: number, base: number) => (year === selectedYear ? 6 : year === highlight?.year ? 5 : base);
+  const futureSegment = { borderDash: (ctx: { p1DataIndex: number }) => (rows[ctx.p1DataIndex]?.future ? [5, 4] : undefined) };
+  const series = (label: string, color: string, width: number, pick: (r: TrendRow) => number, radius: (r: TrendRow) => number, hover: number) => ({
+    label,
+    data: line(pick),
+    borderColor: color,
+    backgroundColor: color,
+    borderWidth: width,
+    tension: 0,
+    segment: futureSegment,
+    pointRadius: rows.map((r) => (r.future ? Math.max(radius(r), 4) : radius(r))),
+    pointBackgroundColor: rows.map((r) => (r.future ? "#ffffff" : color)),
+    pointBorderColor: color,
+    pointBorderWidth: rows.map((r) => (r.future ? 2 : 1)),
+    pointHoverRadius: hover,
+  });
+  const smallPoint = (r: TrendRow) => (r.year === selectedYear ? 4 : 0);
   const chartData = {
     labels,
     datasets: [
-      { label: c.trendArticle, data: line((r) => r.article), borderColor: COLORS.article, backgroundColor: COLORS.article, borderWidth: 2, tension: 0, pointRadius: rows.map((r) => (r.year === selectedYear ? 4 : 0)), pointHoverRadius: 4 },
-      { label: c.trendConference, data: line((r) => r.conference), borderColor: COLORS.conference, backgroundColor: COLORS.conference, borderWidth: 2, tension: 0, pointRadius: rows.map((r) => (r.year === selectedYear ? 4 : 0)), pointHoverRadius: 4 },
-      { label: c.trendTotal, data: line((r) => r.total), borderColor: COLORS.total, backgroundColor: COLORS.total, borderWidth: 3, tension: 0, pointRadius: rows.map((r) => pointRadius(r.year, 0)), pointHoverRadius: 5 },
-      {
-        label: c.trendFuture,
-        data: rows.map((r) => (r.future ? r.total : null)),
-        borderColor: COLORS.total,
-        backgroundColor: "#ffffff",
-        borderWidth: 2,
-        showLine: false,
-        pointRadius: rows.map((r) => (r.future ? 5 : 0)),
-        pointHoverRadius: 6,
-      },
+      series(c.trendArticle, COLORS.article, 2, (r) => r.article, smallPoint, 4),
+      series(c.trendConference, COLORS.conference, 2, (r) => r.conference, smallPoint, 4),
+      series(c.trendTotal, COLORS.total, 3, (r) => r.total, (r) => pointRadius(r.year, 0), 5),
     ],
   };
 
@@ -246,6 +254,12 @@ export default function YearTrendChart({ data, unknownYear, selectedYear, onSele
               {item.label}
             </li>
           ))}
+          {hasFuture && (
+            <li className="flex items-center gap-1.5 text-slate-500">
+              <span className="inline-block w-4 border-t-2 border-dashed border-slate-500" />
+              {c.trendFuture}
+            </li>
+          )}
         </ul>
       </div>
       {rows.length ? (
