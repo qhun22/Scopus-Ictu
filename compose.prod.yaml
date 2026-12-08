@@ -49,6 +49,11 @@ services:
       CHATBOT_LOCAL_FIRST: ${CHATBOT_LOCAL_FIRST:-true}
       CHATBOT_LLM_SHARE: ${CHATBOT_LLM_SHARE:-0.7}
       CHATBOT_DAILY_LLM_LIMIT: ${CHATBOT_DAILY_LLM_LIMIT:-200}
+      # System reset stays off unless the operator sets SYSTEM_RESET_ENABLED=true in the
+      # env-file for an approved window (docs/deployment/SYSTEM_RESET_RUNBOOK.md). Each reset
+      # writes a verified backup (personal data) into this directory of the persistent volume.
+      SYSTEM_RESET_ENABLED: ${SYSTEM_RESET_ENABLED:-false}
+      SYSTEM_RESET_BACKUP_DIR: /app/data/system_reset_backups
     volumes:
       - ingestion_data:/app/data
     # Only the frontend container can reach this un-published service on the

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getDashboardCharts, getDashboardSummary } from "../../api/dashboard";
 import { getApiErrorMessage } from "../../api/errors";
-import { resetSystem } from "../../api/system";
+import { getSystemResetStatus, resetSystem, SystemResetStatus } from "../../api/system";
 import Button from "../../components/ui/Button";
 import TextConfirmModal from "../../components/common/TextConfirmModal";
 import { useAuth } from "../../contexts/AuthContext";
@@ -62,29 +62,46 @@ const IDENTITY_LABEL_KEYS: Record<DashboardIdentityStatus, "identityCandidate" |
 export default function DashboardPage() {
   const { t, locale } = useI18n();
   const copy = t.dashboard;
-  const { user, forceLogout } = useAuth();
+  const { user } = useAuth();
   const toast = useToast();
 
+  const isAdmin = user?.role === "ADMIN";
   const [showResetModal, setShowResetModal] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const resetInFlightRef = useRef(false);
+  const [resetStatus, setResetStatus] = useState<SystemResetStatus | null>(null);
+  const [resetStatusLoading, setResetStatusLoading] = useState(false);
+  const [resetStatusError, setResetStatusError] = useState<string | null>(null);
 
-  const handleReset = async () => {
-    setIsResetting(true);
-    try {
-      await resetSystem("ICTU");
-      // Reset wipes server data but not the browser's own caches (pending
-      // import previews, confirmed-import ids) — clear those too so a stale
-      // "Bất thường" preview from before the reset doesn't reappear.
-      clearAllPendingImportCaches();
-      toast.success(copy.resetSuccessTitle, copy.resetSuccessMessage);
-      forceLogout();
-    } catch (err) {
-      toast.error(copy.resetErrorTitle, getApiErrorMessage(err, copy.resetErrorMessage));
-      setIsResetting(false);
-      setShowResetModal(false);
-    }
+  // The button only exists when the server says the reset is enabled (SYSTEM_RESET_ENABLED);
+  // the API refuses on its own when it is off.
+  const loadResetStatus = useCallback(() => {
+    if (!isAdmin) return Promise.resolve();
+    setResetStatusLoading(true);
+    setResetStatusError(null);
+    return getSystemResetStatus()
+      .then((data) => setResetStatus(data))
+      .catch((err: unknown) => {
+        setResetStatusError(getApiErrorMessage(err, copy.resetStatusError));
+      })
+      .finally(() => setResetStatusLoading(false));
+  }, [isAdmin, copy.resetStatusError]);
+
+  useEffect(() => {
+    void loadResetStatus();
+  }, [loadResetStatus]);
+
+  const resetBlocked =
+    resetStatusLoading ||
+    !!resetStatusError ||
+    !resetStatus?.enabled ||
+    !resetStatus.backup_configured ||
+    (resetStatus.running_jobs?.length ?? 0) > 0;
+
+  const openResetModal = () => {
+    setShowResetModal(true);
+    void loadResetStatus(); // fresh counts every time the dialog opens
   };
-
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +170,34 @@ export default function DashboardPage() {
     };
   }, [fetchCharts]);
 
+  const handleReset = async () => {
+    if (resetInFlightRef.current) return; // double click / Enter while the request runs
+    resetInFlightRef.current = true;
+    setIsResetting(true);
+    try {
+      const result = await resetSystem(resetStatus?.confirmation_phrase ?? "RESET");
+      // Reset wipes server data but not the browser's own caches (pending
+      // import previews, confirmed-import ids) — clear those too so a stale
+      // "Bất thường" preview from before the reset doesn't reappear.
+      clearAllPendingImportCaches();
+      setShowResetModal(false);
+      toast.success(
+        copy.resetSuccessTitle,
+        `${copy.resetSuccessMessage} ${copy.resetBackupReference}: ${result.backup_reference}`,
+      );
+      fetchSummary();
+      fetchCharts();
+      void loadResetStatus();
+    } catch (err) {
+      toast.error(copy.resetErrorTitle, getApiErrorMessage(err, copy.resetErrorMessage));
+      setShowResetModal(false);
+      void loadResetStatus();
+    } finally {
+      resetInFlightRef.current = false;
+      setIsResetting(false);
+    }
+  };
+
   return (
     <div className="app-page-container space-y-6">
       {/* Header */}
@@ -174,11 +219,11 @@ export default function DashboardPage() {
           >
             {copy.refresh}
           </Button>
-          {user?.role === "ADMIN" && (
+          {isAdmin && resetStatus?.enabled && (
             <Button
               variant="danger"
               fullWidth
-              onClick={() => setShowResetModal(true)}
+              onClick={openResetModal}
               disabled={isResetting}
             >
               {copy.resetSystem}
@@ -504,15 +549,114 @@ export default function DashboardPage() {
         title={copy.resetModalTitle}
         subtitle={copy.resetModalSubtitle}
         description={copy.resetModalDescription}
-        confirmWord="ICTU"
+        confirmWord={resetStatus?.confirmation_phrase ?? "RESET"}
         confirmLabel={copy.resetModalConfirmLabel}
         cancelLabel={copy.resetModalCancelLabel}
         loading={isResetting}
+        confirmDisabled={resetBlocked}
         onConfirm={handleReset}
         onCancel={() => { if (!isResetting) setShowResetModal(false); }}
-      />
+      >
+        <ResetScope
+          status={resetStatus}
+          loading={resetStatusLoading}
+          error={resetStatusError}
+          copy={copy}
+          locale={locale}
+        />
+      </TextConfirmModal>
     </div>
   );
+}
+
+function ResetScope({
+  status,
+  loading,
+  error,
+  copy,
+  locale,
+}: {
+  status: SystemResetStatus | null;
+  loading: boolean;
+  error: string | null;
+  copy: ReturnType<typeof useI18n>["t"]["dashboard"];
+  locale: string;
+}) {
+  if (error) {
+    return <p className="rounded-control border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p>;
+  }
+  if (loading && !status?.will_delete) {
+    return (
+      <p className="flex items-center gap-2 text-[13px] text-gray-500">
+        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600" />
+        {copy.resetScopeLoading}
+      </p>
+    );
+  }
+  if (!status?.will_delete || !status.will_keep) return null;
+  const fmt = (n: number) => n.toLocaleString(locale === "vi" ? "vi-VN" : "en-US");
+  const rows: [string, number][] = [
+    [copy.resetScopePublications, status.will_delete.publications],
+    [copy.resetScopeLecturers, status.will_delete.lecturers],
+    [copy.resetScopeActiveLecturers, status.will_delete.active_lecturers],
+    [copy.resetScopeScopusAuthors, status.will_delete.scopus_authors],
+    [copy.resetScopePendingCandidates, status.will_delete.pending_candidates],
+    [copy.resetScopeIdentityLinks, status.will_delete.identity_links],
+    [copy.resetScopeImports, status.will_delete.scopus_imports],
+    [copy.resetScopeLecturerAccounts, status.will_delete.lecturer_accounts],
+  ];
+  const running = status.running_jobs ?? [];
+  return (
+    <div className="space-y-2">
+      <p className="text-[13px] font-semibold text-gray-800">{copy.resetScopeDeleteTitle}</p>
+      <table className="w-full text-[13px]">
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label} className="border-b border-gray-100 last:border-0">
+              <td className="py-1 text-gray-600">{label}</td>
+              <td className="py-1 text-right font-semibold tabular-nums text-gray-900">{fmt(value)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-[13px] text-gray-600">
+        {copy.resetScopeKeep
+          .replace("{admins}", fmt(status.will_keep.admin_accounts))
+          .replace("{reviewers}", fmt(status.will_keep.reviewer_accounts))}
+      </p>
+      <p className="text-[13px] text-gray-600">{copy.resetScopeBackupNote}</p>
+      {!status.backup_configured && (
+        <p className="rounded-control border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+          {copy.resetBackupNotConfigured}
+        </p>
+      )}
+      {running.length > 0 && (
+        <div className="space-y-1 rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+          <p>{copy.resetJobsRunning.replace("{count}", fmt(running.length))}</p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {running.map((job) => (
+              <li key={`${job.kind}-${job.id}`}>
+                {jobKindLabel(job.kind, copy)} · {job.status}
+                {job.stale && <span className="font-semibold"> · {copy.resetJobStale}</span>}
+              </li>
+            ))}
+          </ul>
+          {running.some((job) => job.stale) && <p>{copy.resetJobsStaleHelp}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function jobKindLabel(kind: string, copy: ReturnType<typeof useI18n>["t"]["dashboard"]): string {
+  const labels: Record<string, string> = {
+    scopus_import: copy.resetJobKindImport,
+    publication_normalization: copy.resetJobKindPublicationNormalization,
+    author_normalization: copy.resetJobKindAuthorNormalization,
+    candidate_generation: copy.resetJobKindCandidateGeneration,
+    affiliation_enrichment: copy.resetJobKindAffiliationEnrichment,
+  };
+  return labels[kind] ?? kind;
 }
 
 function SummaryCard({

@@ -290,13 +290,17 @@
     "ADMIN"
    ],
    "path": "/dashboard",
-   "title": "Reset hệ thống bị tắt, đang bận hoặc đăng xuất sau Reset",
-   "text": "Reset chỉ có trên local/dev, giữ tài khoản ADMIN và thu hồi mọi phiên cũ (sau khi xong sẽ phải đăng nhập lại). Báo \"Hệ thống đang bận\" (SYSTEM_RESET_BUSY) nghĩa là Reset phải xóa toàn bộ bảng nên cần khóa độc quyền cơ sở dữ liệu, nhưng có kết nối khác đang đọc hoặc ghi (một tác vụ nền như thu thập đơn vị, tạo đề xuất, chuẩn hóa, hoặc một script, bộ kiểm thử đang chạy trên cùng cơ sở dữ liệu). Hệ thống chỉ chờ tối đa 15 giây rồi hủy, CHƯA xóa dữ liệu nào. Cách xử lý: đợi tác vụ đang chạy kết thúc hoặc dừng script đang dùng cơ sở dữ liệu, rồi bấm Reset lại. Trong lúc chạy, nút hiện \"Đang xử lý...\". Để cập nhật JSON giảng viên thì không cần Reset: nhập tệp mới, hệ thống cập nhật theo source_id.",
+   "title": "Reset hệ thống bị tắt, bị từ chối hoặc đang bận",
+   "text": "Nút Reset chỉ hiện khi máy chủ bật SYSTEM_RESET_ENABLED=true (mặc định tắt trên mọi môi trường; tắt thì API trả SYSTEM_RESET_DISABLED). Hộp xác nhận cho biết số dữ liệu sẽ xóa và tài khoản giữ lại; gõ RESET để xác nhận. Trước khi xóa, hệ thống luôn ghi một bản sao lưu đã kiểm tra SHA-256 vào thư mục SYSTEM_RESET_BACKUP_DIR; không ghi được sao lưu (SYSTEM_RESET_BACKUP_FAILED) thì dừng, chưa xóa gì. Reset giữ tài khoản ADMIN và REVIEWER, xóa dữ liệu nghiệp vụ và tài khoản LECTURER (giảng viên đăng nhập Google lại sau khi nhập lại danh sách giảng viên). Người bấm Reset vẫn đăng nhập; các phiên khác phải đăng nhập lại. Báo SYSTEM_RESET_JOBS_RUNNING: đang có tác vụ nhập, chuẩn hóa, tạo đề xuất hoặc thu thập đơn vị chưa kết thúc (kể cả tác vụ tồn đọng quá 6 giờ), hãy đợi xong hoặc hủy tác vụ. SYSTEM_RESET_IN_PROGRESS: một yêu cầu Reset khác đang chạy. SYSTEM_RESET_BUSY: có kết nối khác đang dùng cơ sở dữ liệu, hệ thống chờ tối đa 15 giây rồi hủy, CHƯA xóa dữ liệu nào. Để cập nhật JSON giảng viên thì không cần Reset: nhập tệp mới, hệ thống cập nhật theo source_id.",
    "codes": [
     "SYSTEM_RESET_DISABLED",
     "SYSTEM_RESET_BUSY",
     "SYSTEM_RESET_FAILED",
-    "RESET_CONFIRMATION_MISMATCH"
+    "RESET_CONFIRMATION_MISMATCH",
+    "SYSTEM_RESET_BACKUP_FAILED",
+    "SYSTEM_RESET_JOBS_RUNNING",
+    "SYSTEM_RESET_IN_PROGRESS",
+    "SYSTEM_RESET_SCHEMA_MISMATCH"
    ]
   },
   {
@@ -618,13 +622,17 @@
     "ADMIN"
    ],
    "path": "/dashboard",
-   "title": "Reset unavailable or busy",
-   "text": "Reset exists only on local/dev, keeps ADMIN accounts and revokes all sessions (sign in again afterwards). \"System busy\" (SYSTEM_RESET_BUSY) means Reset needs an exclusive database lock to wipe every table while another connection is reading or writing (a background job such as affiliation collection, candidate generation, normalization, or a script/test run on the same database). It waits at most 15 seconds and then gives up WITHOUT deleting anything. Wait for that job to finish or stop the script, then press Reset again. To update the lecturer JSON no reset is needed: import the new file, records are updated by source_id.",
+   "title": "Reset unavailable, busy or refused",
+   "text": "The Reset button appears only when the server sets SYSTEM_RESET_ENABLED=true (off by default on every environment; when off the API returns SYSTEM_RESET_DISABLED). The dialog shows how much data will be deleted and which accounts are kept; type RESET to confirm. Before deleting anything the system always writes a SHA-256-verified backup to SYSTEM_RESET_BACKUP_DIR; if the backup cannot be written (SYSTEM_RESET_BACKUP_FAILED) it stops and nothing is deleted. Reset keeps ADMIN and REVIEWER accounts and deletes business data and LECTURER accounts (lecturers sign in with Google again after the lecturer list is re-imported). The admin who pressed Reset stays signed in; other sessions must sign in again. SYSTEM_RESET_JOBS_RUNNING: an import, normalization, candidate generation or affiliation job has not finished (stalled 6h+ jobs included), wait for it or cancel it. SYSTEM_RESET_IN_PROGRESS: another reset is running. SYSTEM_RESET_BUSY: another connection is using the database; it waits at most 15 seconds and gives up WITHOUT deleting anything. To update the lecturer JSON no reset is needed: import the new file, records are updated by source_id.",
    "codes": [
     "SYSTEM_RESET_DISABLED",
     "SYSTEM_RESET_BUSY",
     "SYSTEM_RESET_FAILED",
-    "RESET_CONFIRMATION_MISMATCH"
+    "RESET_CONFIRMATION_MISMATCH",
+    "SYSTEM_RESET_BACKUP_FAILED",
+    "SYSTEM_RESET_JOBS_RUNNING",
+    "SYSTEM_RESET_IN_PROGRESS",
+    "SYSTEM_RESET_SCHEMA_MISMATCH"
    ]
   },
   {

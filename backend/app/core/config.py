@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field, computed_field
+from pydantic import Field, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -61,6 +61,24 @@ class Settings(BaseSettings):
     # Environment flag — local | dev | prod.
     # ------------------------------------------------------------------
     environment: str = Field(..., validation_alias="ENVIRONMENT")
+
+    # ------------------------------------------------------------------
+    # System reset (POST /api/v1/system/reset). Off unless explicitly enabled,
+    # on any environment; the Dashboard button follows the same flag.
+    # Each reset first writes a verified backup into SYSTEM_RESET_BACKUP_DIR
+    # (absolute path outside the repository); without it the reset refuses.
+    # ------------------------------------------------------------------
+    system_reset_enabled: bool = Field(False, validation_alias="SYSTEM_RESET_ENABLED")
+    system_reset_backup_dir: str | None = Field(None, validation_alias="SYSTEM_RESET_BACKUP_DIR")
+
+    @field_validator("system_reset_enabled", mode="before")
+    @classmethod
+    def _blank_reset_flag_is_off(cls, value):
+        # An empty value (e.g. "SYSTEM_RESET_ENABLED=" in a compose file) means off,
+        # instead of preventing the whole application from starting.
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return False
+        return value
 
     # ------------------------------------------------------------------
     # Google Sign-In (OAuth 2.0 authorization code flow). Optional: when

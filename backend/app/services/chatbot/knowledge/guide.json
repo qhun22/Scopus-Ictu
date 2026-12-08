@@ -78,7 +78,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "Hiện tượng | Nguyên nhân và cách xử lý\nTải CSV bị từ chối vì trùng | Cùng nội dung tệp đã nhập (so SHA-256). Đúng thiết kế; xem đợt nhập cũ.\nBáo lỗi ở một số dòng | Dòng thiếu trường hoặc sai định dạng. Xem bảng lỗi theo dòng, sửa tệp nguồn, tải lại.\nĐề xuất ghép ít hơn mong đợi | Chưa thu thập đơn vị trước khi tạo đề xuất. Làm bước thu thập đơn vị rồi tạo lại.\nBị đăng xuất đột ngột | Tài khoản bị khoá, bị đặt lại mật khẩu hoặc hệ thống vừa được Reset. Đăng nhập lại.\nMở CSV bằng Excel bị vỡ chữ | Dùng Dữ liệu → Từ văn bản/CSV và chọn UTF-8 (tệp đã có BOM).\nNút Reset hệ thống | Chỉ có tác dụng khi môi trường là local hoặc dev; gõ ICTU để xác nhận; xoá dữ liệu, giữ tài khoản ADMIN. Không dùng trên bản thật."
+   "text": "Hiện tượng | Nguyên nhân và cách xử lý\nTải CSV bị từ chối vì trùng | Cùng nội dung tệp đã nhập (so SHA-256). Đúng thiết kế; xem đợt nhập cũ.\nBáo lỗi ở một số dòng | Dòng thiếu trường hoặc sai định dạng. Xem bảng lỗi theo dòng, sửa tệp nguồn, tải lại.\nĐề xuất ghép ít hơn mong đợi | Chưa thu thập đơn vị trước khi tạo đề xuất. Làm bước thu thập đơn vị rồi tạo lại.\nBị đăng xuất đột ngột | Tài khoản bị khoá, bị đặt lại mật khẩu hoặc hệ thống vừa được Reset. Đăng nhập lại.\nMở CSV bằng Excel bị vỡ chữ | Dùng Dữ liệu → Từ văn bản/CSV và chọn UTF-8 (tệp đã có BOM).\nNút Reset hệ thống | Chỉ hiện khi máy chủ bật SYSTEM_RESET_ENABLED (mặc định tắt); gõ RESET để xác nhận; luôn sao lưu trước khi xóa; xóa dữ liệu nghiệp vụ, giữ tài khoản ADMIN và REVIEWER."
   }
  ],
  "en": [
@@ -160,7 +160,7 @@
    "roles": [
     "ADMIN"
    ],
-   "text": "Symptom | Cause and fix\nCSV rejected as duplicate | Same file content was already imported (SHA-256). By design; check earlier imports.\nErrors on some rows | A row is missing a field or has a bad format. Check the per-row error table, fix the source file, upload again.\nFewer suggestions than expected | Affiliations were not collected before generating suggestions. Collect affiliations, then generate again.\nSuddenly signed out | Account locked, password reset, or the system was just reset. Sign in again.\nCSV looks garbled in Excel | Use Data → From Text/CSV and choose UTF-8 (the file already has a BOM).\nSystem Reset button | Works only when the environment is local or dev; type ICTU to confirm; wipes data, keeps ADMIN accounts. Never use on a real deployment."
+   "text": "Symptom | Cause and fix\nCSV rejected as duplicate | Same file content was already imported (SHA-256). By design; check earlier imports.\nErrors on some rows | A row is missing a field or has a bad format. Check the per-row error table, fix the source file, upload again.\nFewer suggestions than expected | Affiliations were not collected before generating suggestions. Collect affiliations, then generate again.\nSuddenly signed out | Account locked, password reset, or the system was just reset. Sign in again.\nCSV looks garbled in Excel | Use Data → From Text/CSV and choose UTF-8 (the file already has a BOM).\nSystem Reset button | Shown only when the server enables SYSTEM_RESET_ENABLED (off by default); type RESET to confirm; always backs up before deleting; wipes business data, keeps ADMIN and REVIEWER accounts."
   }
  ]
 }

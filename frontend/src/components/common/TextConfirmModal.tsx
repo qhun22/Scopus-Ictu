@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import ModalPortal from "./ModalPortal";
 import { useI18n } from "../../i18n";
 import { buttonClass } from "../ui/Button";
@@ -12,6 +12,10 @@ export interface TextConfirmModalProps {
   confirmLabel: string;
   cancelLabel?: string;
   loading?: boolean;
+  /** Extra content between the description and the confirmation input. */
+  children?: ReactNode;
+  /** Keeps the confirm button disabled even when the word matches. */
+  confirmDisabled?: boolean;
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }
@@ -25,6 +29,8 @@ export default function TextConfirmModal({
   confirmLabel,
   cancelLabel,
   loading = false,
+  children,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: TextConfirmModalProps) {
@@ -44,11 +50,11 @@ export default function TextConfirmModal({
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !loading) onCancel();
-      if (e.key === "Enter" && input === confirmWord && !loading) void onConfirm();
+      if (e.key === "Enter" && input === confirmWord && !loading && !confirmDisabled) void onConfirm();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, loading, input, confirmWord, onConfirm, onCancel]);
+  }, [open, loading, input, confirmWord, confirmDisabled, onConfirm, onCancel]);
 
   if (!open) return null;
 
@@ -59,7 +65,7 @@ export default function TextConfirmModal({
         onClick={() => { if (!loading) onCancel(); }}
       >
         <div
-          className="w-full max-w-md rounded-card border border-red-200 bg-white shadow-2xl modal-panel-in"
+          className="flex max-h-full w-full max-w-md flex-col rounded-card border border-red-200 bg-white shadow-2xl modal-panel-in"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -69,8 +75,9 @@ export default function TextConfirmModal({
           </div>
 
           {/* Body */}
-          <div className="px-5 py-4 space-y-3">
+          <div className="min-h-0 space-y-3 overflow-y-auto px-5 py-4">
             <p className="text-sm text-gray-700">{description}</p>
+            {children}
             <p className="text-sm font-medium text-gray-800">
               {t.common.typeToConfirmPrefix}{" "}
               <span
@@ -106,7 +113,7 @@ export default function TextConfirmModal({
             <button
               type="button"
               onClick={() => void onConfirm()}
-              disabled={input !== confirmWord || loading}
+              disabled={input !== confirmWord || loading || confirmDisabled}
               className={buttonClass("danger")}
             >
               {loading && (

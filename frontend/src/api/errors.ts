@@ -28,6 +28,18 @@ const CODE_MESSAGES: Readonly<Record<string, readonly [vi: string, en: string]>>
     "You cannot reset the password of the administrator account you are using from this screen.",
   ],
   SYSTEM_RESET_DISABLED: ["Chức năng đặt lại hệ thống đang tắt.", "System reset is disabled."],
+  SYSTEM_RESET_IN_PROGRESS: [
+    "Một yêu cầu reset khác đang chạy. Chưa có dữ liệu nào bị xóa.",
+    "Another reset is already running. Nothing has been deleted.",
+  ],
+  SYSTEM_RESET_JOBS_RUNNING: [
+    "Đang có tác vụ nhập, chuẩn hóa, đối sánh hoặc thu thập đơn vị chưa kết thúc (kể cả tác vụ tồn đọng lâu). Đợi tác vụ xong hoặc hủy tác vụ rồi thử lại; chưa có dữ liệu nào bị xóa.",
+    "An import, normalization, matching or affiliation job has not finished (including long-stalled ones). Wait for it to finish or cancel it, then try again; nothing has been deleted.",
+  ],
+  SYSTEM_RESET_BACKUP_FAILED: [
+    "Không tạo được bản sao lưu trước khi reset nên đã dừng. Chưa có dữ liệu nào bị xóa.",
+    "The backup required before a reset could not be written, so the reset stopped. Nothing has been deleted.",
+  ],
 };
 
 export function getApiErrorCode(error: unknown): string | undefined {
