@@ -114,9 +114,15 @@ def get_pending_scopus_imports(
     _staff: StaffUser,
     db: DatabaseSession,
     lecturer_id: uuid.UUID | None = None,
+    include_inactive: bool = False,
 ) -> list[dict]:
-    """Retained IDs pending human review, also available after page refresh."""
-    return _read(lambda: pending_scopus_imports(db, lecturer_id))
+    """Retained IDs pending human review, also available after page refresh.
+
+    ``include_inactive`` also returns inactive lecturers (flagged ``is_active``) so the
+    screen can count them apart from the active lecturers the bulk restore covers.
+    """
+    return _read(lambda: pending_scopus_imports(
+        db, lecturer_id, include_inactive=include_inactive))
 
 
 # Static /me routes intentionally precede the explicit administrator routes.

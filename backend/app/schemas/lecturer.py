@@ -126,6 +126,7 @@ class LecturerScopusImportItem(BaseModel):
     institutional_email: str | None = None
     scopus_ids: list[str]
     primary_scopus_id: str | None = None
+    is_active: bool = True
 
 
 class LecturerPreviewResponse(BaseModel):

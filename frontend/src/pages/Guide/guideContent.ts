@@ -118,7 +118,7 @@ const vi: GuideSection[] = [
       {
         kind: "steps",
         items: [
-          "Nhập dữ liệu → ô Tải tệp Giảng viên: chọn tệp .json, xem kết quả kiểm tra rồi Xác nhận nhập.",
+          "Nhập dữ liệu → ô Tải tệp Giảng viên: chọn tệp .json, xem kết quả kiểm tra rồi Xác nhận nhập. Nếu tệp có Scopus Author ID, màn hình kiểm tra tách hai nhóm giảng viên đang hoạt động và không còn hoạt động; tích khôi phục ở bước này áp dụng cho cả hai nhóm. Nếu bỏ qua, khôi phục hàng loạt trên trang Nhập dữ liệu chỉ gồm giảng viên đang hoạt động; ID của giảng viên không còn hoạt động vẫn được lưu và khôi phục riêng trong hồ sơ từng người (Hồ sơ giảng viên → lọc Ngừng sử dụng → mở hồ sơ → mục ID Scopus).",
           "Nhập dữ liệu → ô Tải tệp Scopus (chỉ làm được sau bước 1): kéo thả tệp .csv (tối đa 20 MB). Hệ thống báo lỗi theo từng dòng; nếu tệp trùng nội dung với một đợt nhập trước, hệ thống hỏi bạn có muốn nhập lại không. Sau đó bấm Chi tiết ở đợt nhập để Xác nhận nhập hoặc Hủy tiến trình; dữ liệu đã ghi được giữ để truy vết.",
           "Chuẩn hóa công bố: chuyển dòng thô thành công bố chuẩn, gộp trùng theo mã EID, không ghi đè dữ liệu gốc.",
           "Đơn vị tác giả → mục 2 Thu thập đơn vị trực tuyến: bấm Bắt đầu thu thập trực tuyến (tra OpenAlex, Crossref, ORCID theo DOI; chạy nền, tạm dừng và tiếp tục được) → mục 3 Xem trước và áp dụng (chỉ tính thử) → Xác nhận áp dụng.",
@@ -321,7 +321,7 @@ const en: GuideSection[] = [
       {
         kind: "steps",
         items: [
-          "Data Import → Lecturer file box: choose a .json file, review the check result, then Confirm import.",
+          "Data Import → Lecturer file box: choose a .json file, review the check result, then Confirm import. If the file holds Scopus Author IDs, the check result splits active and inactive lecturers; ticking restore at this step covers both groups. If you skip it, the bulk restore on the Data Import page covers active lecturers only; IDs of inactive lecturers are kept and restored one by one from each profile (Lecturer Profiles → filter Inactive → open the profile → Scopus ID section).",
           "Data Import → Scopus file box (only after step 1): drop a .csv (max 20 MB). The system reports errors per row; if the file has the same content as an earlier import, it asks whether to import it again. Then open Details on the batch to Confirm import or Cancel; data already written is kept for traceability.",
           "Normalize publications: turns raw rows into canonical publications, merges duplicates by EID, never overwrites raw data.",
           "Author Affiliations → section 2 Online affiliation collection: click Start online collection (looks up OpenAlex, Crossref, ORCID by DOI; runs in the background, can pause and resume) → section 3 Preview and apply (dry run) → Confirm apply.",

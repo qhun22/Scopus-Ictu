@@ -18,6 +18,15 @@ export function getPendingScopusImportReview(
   return apiGet<ScopusImportItem[]>(`/api/v1/lecturers/scopus-import-review${query}`, options);
 }
 
+/** Every retained, not yet restored ID, inactive lecturers included and flagged by `is_active`,
+ * so the Imports page can count them apart. Its bulk restore still covers active lecturers only.
+ */
+export function getRetainedScopusImportOverview(
+  options: ApiRequestOptions = {},
+): Promise<ScopusImportItem[]> {
+  return apiGet<ScopusImportItem[]>("/api/v1/lecturers/scopus-import-review?include_inactive=true", options);
+}
+
 /** Called only after the reviewer explicitly confirms the displayed pairs and reason.
  * Each write uses the existing human-review APIs; retries retain successful work.
  */

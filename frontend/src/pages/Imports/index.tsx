@@ -21,8 +21,8 @@ import {
 } from "../../api/imports";
 import { ApiError } from "../../api/client";
 import { cancelLecturerDatasetImport, importLecturerDataset, type ScopusImportItem } from "../../api/lecturerImport";
-import { applyReviewedScopusImport, getPendingScopusImportReview, type ScopusImportFailure } from "../../api/lecturerScopusImport";
-import ScopusImportReview from "../../components/lecturers/ScopusImportReview";
+import { applyReviewedScopusImport, getRetainedScopusImportOverview, type ScopusImportFailure } from "../../api/lecturerScopusImport";
+import ScopusImportReview, { isActiveItem } from "../../components/lecturers/ScopusImportReview";
 import ImportPublicationChanges from "./ImportPublicationChanges";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import ModalPortal from "../../components/common/ModalPortal";
@@ -144,9 +144,11 @@ export default function ImportsPage() {
   const [retainedScopusItems, setRetainedScopusItems] = useState<ScopusImportItem[]>([]);
   const [approveRetainedScopus, setApproveRetainedScopus] = useState(false);
   const [retainedScopusReason, setRetainedScopusReason] = useState("");
+  // The bulk restore on this page covers active lecturers; inactive ones are only reported.
+  const bulkRestorableScopusItems = useMemo(() => retainedScopusItems.filter(isActiveItem), [retainedScopusItems]);
   useEffect(() => {
     const controller = new AbortController();
-    getPendingScopusImportReview(undefined, { signal: controller.signal })
+    getRetainedScopusImportOverview({ signal: controller.signal })
       .then((items) => {
         if (controller.signal.aborted) return;
         // Restoring is an intentional ADMIN action: nothing is pre-ticked and the
@@ -824,7 +826,7 @@ export default function ImportsPage() {
       const failures = await applyReviewedScopusImport(
         items, reason, t.lecturerImport.scopusRestoreError, setScopusReviewProgress,
       );
-      setRetainedScopusItems(await getPendingScopusImportReview()
+      setRetainedScopusItems(await getRetainedScopusImportOverview()
         .catch(() => failures.map((failure) => failure.item)));
       if (failures.length) {
         setScopusRetry({ items: failures.map((failure) => failure.item), reason, failures });
@@ -880,7 +882,7 @@ export default function ImportsPage() {
         if (reviewScopus) {
           await runScopusImportReview(result.scopus_review_items, reviewReason);
         } else {
-          setRetainedScopusItems(await getPendingScopusImportReview()
+          setRetainedScopusItems(await getRetainedScopusImportOverview()
             .catch(() => result.scopus_review_items ?? []));
           toast.info(t.lecturerImport.scopusReviewTitle, t.lecturerImport.scopusReviewSkipped);
         }
@@ -1390,14 +1392,16 @@ export default function ImportsPage() {
       <div className="app-page-container space-y-4 sm:space-y-5">
       {retainedScopusItems.length > 0 && !scopusRetry && (
         <div className="space-y-3 rounded-[5px] border border-slate-200 bg-white p-4">
-          <ScopusImportReview items={retainedScopusItems} checked={approveRetainedScopus}
+          <ScopusImportReview scope="pending" items={retainedScopusItems} checked={approveRetainedScopus}
             reason={retainedScopusReason} disabled={scopusReviewBusy || lecturerImporting}
             onChecked={setApproveRetainedScopus} onReason={setRetainedScopusReason} />
-          <button type="button" className={buttonClass("primary")}
-            disabled={!approveRetainedScopus || !retainedScopusReason.trim() || scopusReviewBusy || lecturerImporting}
-            onClick={() => void runScopusImportReview(retainedScopusItems, retainedScopusReason.trim())}>
-            {t.lecturerImport.scopusRestoreConfirm}
-          </button>
+          {bulkRestorableScopusItems.length > 0 && (
+            <button type="button" className={buttonClass("primary")}
+              disabled={!approveRetainedScopus || !retainedScopusReason.trim() || scopusReviewBusy || lecturerImporting}
+              onClick={() => void runScopusImportReview(bulkRestorableScopusItems, retainedScopusReason.trim())}>
+              {t.lecturerImport.scopusRestoreConfirm}
+            </button>
+          )}
         </div>
       )}
       {scopusRetry && (
@@ -2011,6 +2015,7 @@ export default function ImportsPage() {
                     )}
                     {lecturerPreview && detail.id === LECTURER_PREVIEW_ID && (
                       <ScopusImportReview
+                        scope="preview"
                         items={lecturerPreview.preview.scopus_review_items ?? []}
                         checked={approveScopusImport} reason={scopusImportReason}
                         disabled={lecturerImporting || scopusReviewBusy}

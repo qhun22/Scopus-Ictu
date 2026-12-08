@@ -83,11 +83,16 @@ def apply_review_decisions(db: Session, items: list[dict]) -> list[dict]:
     return kept
 
 
-def pending_scopus_imports(db: Session, lecturer_id: uuid.UUID | None = None) -> list[dict]:
+def pending_scopus_imports(
+    db: Session, lecturer_id: uuid.UUID | None = None, *, include_inactive: bool = False,
+) -> list[dict]:
     """Retained file IDs that are not yet restored.
 
-    The institution-wide notice (no ``lecturer_id``) lists active lecturers only.
-    One lecturer's own profile still shows its retained IDs when that lecturer is
+    The institution-wide notice (no ``lecturer_id``) lists active lecturers only, so
+    the bulk restore there covers active lecturers. ``include_inactive`` adds the
+    inactive ones, each item flagged by ``is_active``, only so the screen can report
+    them separately; it does not change who the bulk restore applies to. One
+    lecturer's own profile still shows its retained IDs when that lecturer is
     inactive, so an ADMIN who skipped restoring at import time can still do it later.
     """
     statement = (
@@ -99,7 +104,7 @@ def pending_scopus_imports(db: Session, lecturer_id: uuid.UUID | None = None) ->
     )
     if lecturer_id is not None:
         statement = statement.where(Lecturer.id == lecturer_id)
-    else:
+    elif not include_inactive:
         statement = statement.where(Lecturer.is_active.is_(True))
     references: dict[uuid.UUID, dict] = {}
     for snapshot, lecturer in db.execute(statement).all():
@@ -110,6 +115,7 @@ def pending_scopus_imports(db: Session, lecturer_id: uuid.UUID | None = None) ->
             "lecturer_id": str(lecturer.id), "full_name": lecturer.full_name,
             "institutional_email": lecturer.email, "scopus_ids": payload["scopus_ids"],
             "primary_scopus_id": payload.get("primary_scopus_id"),
+            "is_active": bool(lecturer.is_active),
         }
     if not references:
         return []
