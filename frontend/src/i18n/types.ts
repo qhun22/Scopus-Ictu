@@ -46,6 +46,17 @@ export interface TranslationSchema {
     profile: string; queue: string; evidence: string; next: string; legend: string;
     verdicts: Record<string, string>; steps: Record<string, string>;
   };
+  externalIdCompare: {
+    hint: string; placeholder: string; chooseFile: string; compare: string; comparing: string;
+    compareError: string; fileError: string; copy: string; copied: string; copyError: string;
+    summary: string; inSystem: string; notInSystem: string; systemExtra: string;
+    ownedBy: string; decided: string; openReview: string; openProfile: string;
+    notFound: string; inactive: string; accept: string; acceptReasonDefault: string;
+    reason: string; save: string; cancel: string; accepted: string; actionError: string;
+    primary: string; suggested: string; confirmSuggested: string; makePrimary: string;
+    primaryReasonPlaceholder: string; suggestedReason: string; primarySaved: string;
+    reasonRequired: string; systemOnly: string; reopen: string; reopenReasonDefault: string; reopened: string; lookups: string; listSays: string;
+  };
   scopusMergeReport: {
     title: string; description: string; systemTab: string; compareTab: string;
     loadError: string; exportError: string; loading: string; close: string;
