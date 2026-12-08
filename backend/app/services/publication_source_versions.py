@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter, defaultdict
+from types import SimpleNamespace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -133,15 +134,30 @@ def build_source_versions(
             code="SOURCE_COMPARE_PAIR_REQUIRED",
             detail="Cần chọn đủ hai bản ghi nguồn để so sánh.",
         )
-    rows = db.execute(
-        select(RawScopusRecord, ScopusImport, PublicationRawSource.created_at)
-        .join(PublicationRawSource, PublicationRawSource.raw_record_id == RawScopusRecord.id)
-        .join(ScopusImport, ScopusImport.id == RawScopusRecord.import_id)
-        .where(PublicationRawSource.publication_id == publication.id)
-        .order_by(
-            ScopusImport.created_at, ScopusImport.id, RawScopusRecord.row_number, RawScopusRecord.id
-        )
-    ).all()
+    # Only the import columns shown here: a whole ScopusImport entity would fetch and parse
+    # its large normalization_summary JSON once per linked raw row (P0 OOM 08/12/2026).
+    rows = [
+        (raw, SimpleNamespace(id=import_id, file_name=name, file_sha256=sha, created_at=at), linked)
+        for raw, import_id, name, sha, at, linked in db.execute(
+            select(
+                RawScopusRecord,
+                ScopusImport.id,
+                ScopusImport.file_name,
+                ScopusImport.file_sha256,
+                ScopusImport.created_at,
+                PublicationRawSource.created_at,
+            )
+            .join(PublicationRawSource, PublicationRawSource.raw_record_id == RawScopusRecord.id)
+            .join(ScopusImport, ScopusImport.id == RawScopusRecord.import_id)
+            .where(PublicationRawSource.publication_id == publication.id)
+            .order_by(
+                ScopusImport.created_at,
+                ScopusImport.id,
+                RawScopusRecord.row_number,
+                RawScopusRecord.id,
+            )
+        ).all()
+    ]
     records = {r.id: r for r, _, _ in rows}
     if before_raw_id is not None:
         if before_raw_id == after_raw_id:
