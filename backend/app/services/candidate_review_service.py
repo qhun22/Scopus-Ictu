@@ -308,6 +308,7 @@ AUDIT_ACTION_CANDIDATE_ACCEPTED = "CANDIDATE_ACCEPTED"
 AUDIT_ACTION_CANDIDATE_REJECTED = "CANDIDATE_REJECTED"
 AUDIT_ACTION_IDENTITY_CREATED = "IDENTITY_CREATED_FROM_CANDIDATE"
 AUDIT_ACTION_IDENTITY_REVOKED = "IDENTITY_REVOKED"
+AUDIT_ACTION_IDENTITY_REINSTATED = "IDENTITY_REINSTATED_FROM_CANDIDATE"
 AUDIT_ACTION_CANDIDATE_REOPENED = "CANDIDATE_REOPENED_BY_REVOCATION"
 AUDIT_ACTION_CANDIDATE_REOPENED_FROM_REJECT = "CANDIDATE_REOPENED_FROM_REJECT"
 
@@ -572,6 +573,12 @@ class CandidateReviewService:
         """
         name_count = 0
         pub_count = 0
+        # A reinstated identity may already hold the same evidence rows (dedup key).
+        existing_keys = set(self._session.execute(
+            select(IdentityEvidence.evidence_type, IdentityEvidence.algorithm_version,
+                   IdentityEvidence.evidence_fingerprint)
+            .where(IdentityEvidence.identity_id == identity_id)
+        ).all())
         for ev in evidence_rows:
             if ev.evidence_kind == "NAME":
                 identity_evidence_type = "NAME_SIMILARITY"
@@ -590,6 +597,9 @@ class CandidateReviewService:
                     f"is not supported for promotion"
                 )
 
+            if (identity_evidence_type, generation_run_version,
+                    ev.evidence_fingerprint) in existing_keys:
+                continue
             identity_evidence = IdentityEvidence(
                 id=uuid.uuid4(),
                 identity_id=identity_id,
@@ -681,11 +691,19 @@ class CandidateReviewService:
                         idempotent=True,
                         resulting_identity_id=existing_review.resulting_identity_id,
                     )
-            # If identity was deleted or revoked, treat as conflict
-            raise CandidateAlreadyDecidedError(
-                f"Candidate {cmd.candidate_id} already decided "
-                f"(review={existing_review.id})"
+            # A revocation reopened this candidate (PENDING again): a new, explicit
+            # ACCEPT may reinstate the revoked link below. Anything else is a conflict.
+            revoked_then_reopened = (
+                candidate.status == "PENDING"
+                and existing_review.resulting_identity_id is not None
+                and identity is not None
+                and identity.status == "REVOKED"
             )
+            if not revoked_then_reopened:
+                raise CandidateAlreadyDecidedError(
+                    f"Candidate {cmd.candidate_id} already decided "
+                    f"(review={existing_review.id})"
+                )
 
         # 4. Validate current candidate state
         if candidate.status != "PENDING":
@@ -741,12 +759,26 @@ class CandidateReviewService:
                 LecturerScopusIdentity.scopus_author_id == candidate.scopus_author_id,
             )
         )
+        # A REVOKED link of this exact pair is reinstated (same row, history kept) only
+        # when this candidate's own earlier ACCEPT created it; any other provenance
+        # still fails closed.
+        reinstate: LecturerScopusIdentity | None = None
         if preexisting_identity is not None and preexisting_identity.status == "REVOKED":
-            raise IdentityRevokedError(
-                f"Identity {preexisting_identity.id} for this pair was revoked; "
-                f"re-accepting a revoked pair is not supported"
+            own_accept = self._session.scalar(
+                select(LecturerScopusCandidateReview.id).where(
+                    LecturerScopusCandidateReview.candidate_id == cmd.candidate_id,
+                    LecturerScopusCandidateReview.action == "ACCEPT",
+                    LecturerScopusCandidateReview.resulting_identity_id
+                    == preexisting_identity.id,
+                ).limit(1)
             )
-        if preexisting_identity is not None:
+            if own_accept is None:
+                raise IdentityRevokedError(
+                    f"Identity {preexisting_identity.id} for this pair was revoked and "
+                    f"was not created by this candidate; it cannot be reinstated here"
+                )
+            reinstate = preexisting_identity
+        elif preexisting_identity is not None:
             # Check if there's a matching CandidateReview
             review_for_identity = self._session.scalar(
                 select(LecturerScopusCandidateReview)
@@ -777,6 +809,9 @@ class CandidateReviewService:
         )
         if policy.required and reason is None:
             raise ReviewReasonRequiredForWeakEvidenceError(policy.triggers)
+        # Reinstating a revoked link is never silent: it always needs a reason.
+        if reinstate is not None and reason is None:
+            raise ReviewReasonRequiredForWeakEvidenceError(("REACCEPT_AFTER_REVOCATION",))
 
         # Build evidence snapshot BEFORE creating the identity (decision-time)
         snapshot = self._build_evidence_snapshot(
@@ -797,18 +832,28 @@ class CandidateReviewService:
             "version": candidate.version,
         }
 
-        # 11. Create LecturerScopusIdentity (APPROVED)
-        identity = LecturerScopusIdentity(
-            id=uuid.uuid4(),
-            lecturer_id=candidate.lecturer_id,
-            scopus_author_id=candidate.scopus_author_id,
-            status="APPROVED",
-            version=1,
-            created_at=now,
-            updated_at=now,
-        )
-        self._session.add(identity)
-        self._session.flush()  # get the identity.id
+        # 11. Create LecturerScopusIdentity (APPROVED), or reinstate the revoked one
+        identity_before = None
+        if reinstate is not None:
+            identity = reinstate
+            identity_before = {"id": str(identity.id), "status": identity.status,
+                               "version": identity.version}
+            identity.status = "APPROVED"
+            identity.version = identity.version + 1
+            identity.updated_at = now
+            self._session.flush()
+        else:
+            identity = LecturerScopusIdentity(
+                id=uuid.uuid4(),
+                lecturer_id=candidate.lecturer_id,
+                scopus_author_id=candidate.scopus_author_id,
+                status="APPROVED",
+                version=1,
+                created_at=now,
+                updated_at=now,
+            )
+            self._session.add(identity)
+            self._session.flush()  # get the identity.id
 
         identity_after = {
             "id": str(identity.id),
@@ -875,7 +920,8 @@ class CandidateReviewService:
         )
         self._record_audit_events(
             reviewer_user_id=reviewer.id,
-            action=AUDIT_ACTION_IDENTITY_CREATED,
+            action=(AUDIT_ACTION_IDENTITY_REINSTATED if reinstate is not None
+                    else AUDIT_ACTION_IDENTITY_CREATED),
             entity_type="lecturer_scopus_identity",
             entity_id=identity.id,
             event_metadata={
@@ -885,7 +931,7 @@ class CandidateReviewService:
                 "lecturer_id": str(candidate.lecturer_id),
                 "scopus_author_id": str(candidate.scopus_author_id),
             },
-            before_state=None,
+            before_state=identity_before,
             after_state=identity_after,
         )
 

@@ -321,7 +321,8 @@ def assign_scopus_identity(
             scopus_preferred_name=author.preferred_name,
             already_approved=True,
         )
-    if existing_identity is not None:
+    # A REVOKED link is reinstated by the normal ACCEPT below (its candidate was reopened).
+    if existing_identity is not None and existing_identity.status != "REVOKED":
         raise ManualCandidateError(
             "SCOPUS_IDENTITY_CONFLICT",
             f"Cặp này đã có trong hệ thống với trạng thái {existing_identity.status}. "

@@ -1,254 +1,192 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../../api/errors";
-import { compareScopusMergeList, type MergeCompareResult, type MergeIdView } from "../../api/lecturers";
+import { compareScopusMergeList, type MergeCompareResult, type MergeIdRow, type MergeIdRows } from "../../api/lecturers";
+import { assignScopusIdentity, setPrimaryScopusIdentity } from "../../api/lecturerScopus";
+import { reopenRejectedCandidate } from "../../api/reviews";
 import { buttonClass } from "../../components/ui/Button";
 import { useToast } from "../../contexts/ToastContext";
 import { useI18n } from "../../i18n";
-import ScopusMergeReportDetails from "./ScopusMergeReportDetails";
-import ScopusIdentityReviewLinks, { reviewLinkClass } from "./ScopusIdentityReviewLinks";
 
-const VERDICT_STYLE: Record<string, string> = {
-  "Khớp": "border-emerald-400 text-emerald-700",
-  "Hệ thống tìm thêm ID mới": "border-[#3A5FC3] text-[#3A5FC3]",
-  "Có ID mới và có ID chưa liên kết": "border-amber-400 text-amber-700",
-  "Có ID trong danh sách chưa liên kết": "border-amber-400 text-amber-700",
-  "Chưa khớp được hồ sơ giảng viên": "border-rose-300 text-rose-700",
-};
+const linkClass = "text-[#3A5FC3] underline underline-offset-2";
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m));
 
-function idText(v: MergeIdView, vi: boolean): string {
-  const who = [v.approved_for.length
-    ? (vi ? `đã gắn: ${v.approved_for.join(", ")}` : `linked: ${v.approved_for.join(", ")}`)
-    : "", v.pending_for.length
-      ? (vi ? `chờ duyệt: ${v.pending_for.join(", ")}` : `pending: ${v.pending_for.join(", ")}`)
-      : ""].filter(Boolean).join("; ") || (v.in_data
-        ? (vi ? "có trong dữ liệu, chưa gắn" : "in data, not linked")
-        : (vi ? "không có trong dữ liệu đã nhập" : "not in imported data"));
-  return `${v.scopus_id} (${v.publication_count})${v.preferred_name ? ` ${v.preferred_name}` : ""} - ${who}`;
-}
+type Editing = { key: string; kind: "accept" | "primary" | "reopen"; reason: string } | null;
 
-/** Paste an external list of lecturers and Scopus IDs; see what the system confirms or adds. Read-only. */
-export default function ScopusMergeCompare({ locale, onShowSystem }: { locale: string; onShowSystem?: () => void }) {
-  const vi = locale === "vi";
+/** Paste "email ID (n) ID (n)" lines; each ID is reported as in / not in the system.
+ * Nothing changes unless the ADMIN presses Accept or chooses a main ID (both with a reason,
+ * through the normal review endpoints). */
+export default function ScopusMergeCompare(_props: { locale: string; onShowSystem?: () => void }) {
   const { t } = useI18n();
-  const copy = t.scopusMergeReport;
-  const c = t.scopusReconciliation;
+  const c = t.externalIdCompare;
   const toast = useToast();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<MergeCompareResult | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
 
-  const run = async () => {
-    setBusy(true);
-    setResult(null);
-    try {
-      setResult(await compareScopusMergeList(text));
-    } catch (err) {
-      toast.error(vi ? "Không đối chiếu được" : "Compare failed", getApiErrorMessage(err, vi ? "Lỗi máy chủ." : "Server error."));
-    } finally {
-      setBusy(false);
-    }
+  const run = async (quiet = false) => {
+    if (!quiet) { setBusy(true); setResult(null); }
+    try { setResult(await compareScopusMergeList(text)); }
+    catch (err) { toast.error(c.compareError, getApiErrorMessage(err)); }
+    finally { setBusy(false); }
   };
 
   const loadFile = async (file: File | undefined) => {
     if (!file) return;
-    try { setText(await file.text()); setResult(null); }
-    catch { toast.error(c.fileError, ""); }
+    try { setText(await file.text()); setResult(null); } catch { toast.error(c.fileError, ""); }
   };
 
-  const downloadInternal = () => {
-    if (!result) return;
-    const url = URL.createObjectURL(new Blob([result.text], { type: "text/plain;charset=utf-8" }));
-    const a = document.createElement("a"); a.href = url; a.download = "doi_chieu_noi_bo.txt";
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-  };
-  const countText = (value: string, fields: Record<string, number>) =>
-    value.replace(/\{(\w+)\}/g, (match, key: string) => String(fields[key] ?? match));
-
-  const copyEnriched = async () => {
-    if (!result) return;
+  const save = async (lecturerId: string, row: MergeIdRow) => {
+    if (!editing) return;
+    const reason = editing.reason.trim();
+    if (!reason) { toast.error(c.reasonRequired, ""); return; }
+    setSaving(true);
     try {
-      await navigator.clipboard.writeText(result.text);
-      toast.success(copy.copyInternal, copy.copiedInternal);
-    } catch {
-      toast.error(vi ? "Không sao chép được" : "Copy failed", "");
-    }
+      if (editing.kind === "accept") {
+        await assignScopusIdentity(lecturerId, { scopus_id: row.scopus_id, reason, create_author_if_missing: true });
+        toast.success(fill(c.accepted, { id: row.scopus_id }), "");
+      } else if (editing.kind === "reopen") {
+        if (!row.candidate_id || row.candidate_version == null) return;
+        await reopenRejectedCandidate(row.candidate_id, { candidate_version: row.candidate_version, reason });
+        toast.success(fill(c.reopened, { id: row.scopus_id }), "");
+      } else if (row.identity_id) {
+        await setPrimaryScopusIdentity(lecturerId, { identity_id: row.identity_id, reason });
+        toast.success(fill(c.primarySaved, { id: row.scopus_id }), "");
+      }
+      setEditing(null);
+      await run(true);
+    } catch (err) {
+      toast.error(c.actionError, getApiErrorMessage(err));
+    } finally { setSaving(false); }
   };
+
+  const confirmSuggested = async (lecturerId: string, row: MergeIdRow) => {
+    if (!row.identity_id) return;
+    setSaving(true);
+    try {
+      await setPrimaryScopusIdentity(lecturerId, { identity_id: row.identity_id, reason: fill(c.suggestedReason, { count: row.publication_count }) });
+      toast.success(fill(c.primarySaved, { id: row.scopus_id }), "");
+      await run(true);
+    } catch (err) { toast.error(c.actionError, getApiErrorMessage(err)); }
+    finally { setSaving(false); }
+  };
+
+  const stateText = (r: MergeIdRow) => r.state === "LINKED" ? (r.in_list ? c.inSystem : c.systemExtra)
+    : r.state === "OTHER" ? fill(c.ownedBy, { name: r.owners.join(", ") })
+      : r.state === "DECIDED" ? c.decided : c.notInSystem;
+
+  const copyResult = async () => {
+    if (!result) return;
+    const lines = result.people.map((p) => `${p.email ?? p.name} ` + p.id_rows.filter((r) => r.in_list)
+      .map((r) => `${r.scopus_id} (${r.publication_count}) ${stateText(r)}`).join("; "));
+    try { await navigator.clipboard.writeText(lines.join("\n")); toast.success(c.copied, ""); }
+    catch { toast.error(c.copyError, ""); }
+  };
+
+  const idList = (lecturerId: string | null, g: MergeIdRows, canAct: boolean) => {
+    const linkedCount = g.id_rows.filter((r) => r.state === "LINKED").length;
+    return <ul className="mt-1 space-y-1">
+      {g.id_rows.map((r) => {
+        const key = `${lecturerId}-${r.scopus_id}`;
+        const isPrimary = g.primary_scopus_id === r.scopus_id;
+        const isSuggested = !g.primary_scopus_id && g.suggested_primary_scopus_id === r.scopus_id;
+        const ok = r.state === "LINKED";
+        const edit = editing?.key === key ? editing : null;
+        return <li key={r.scopus_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-mono text-xs">{r.scopus_id} ({r.publication_count})</span>
+          <span className={ok ? "text-emerald-700" : r.state === "MISSING" ? "text-rose-700" : "text-amber-700"}>— {stateText(r)}</span>
+          {r.listed_count != null && r.listed_count !== r.publication_count && <span className="text-xs text-slate-400">({fill(c.listSays, { count: r.listed_count })})</span>}
+          {isPrimary && <span className="rounded-[5px] bg-emerald-100 px-1.5 text-xs font-semibold text-emerald-800">{c.primary}</span>}
+          {isSuggested && <span className="rounded-[5px] bg-[#3A5FC3]/10 px-1.5 text-xs font-semibold text-[#3A5FC3]">{c.suggested}</span>}
+          {r.state === "DECIDED" && r.decided_status !== "REJECTED" && r.candidate_id && <Link className={`${linkClass} text-xs`} target="_blank" rel="noopener noreferrer"
+            to={`/reviews?candidate_id=${encodeURIComponent(r.candidate_id)}&q=${encodeURIComponent(r.scopus_id)}`}>{c.openReview}</Link>}
+          {canAct && lecturerId && !edit && <>
+            {r.state === "DECIDED" && r.decided_status === "REJECTED" && r.candidate_id && r.candidate_version != null && <button type="button" disabled={saving} className={buttonClass("secondary", "sm")}
+              onClick={() => setEditing({ key, kind: "reopen", reason: c.reopenReasonDefault })}>{c.reopen}</button>}
+            {r.state === "MISSING" && <button type="button" disabled={saving} className={buttonClass("primary", "sm")}
+              onClick={() => setEditing({ key, kind: "accept", reason: c.acceptReasonDefault })}>{c.accept}</button>}
+            {ok && isSuggested && <button type="button" disabled={saving} className={buttonClass("tonal", "sm")} onClick={() => void confirmSuggested(lecturerId, r)}>{c.confirmSuggested}</button>}
+            {ok && !isPrimary && linkedCount >= 2 && <button type="button" disabled={saving} className={buttonClass("secondary", "sm")}
+              onClick={() => setEditing({ key, kind: "primary", reason: "" })}>{c.makePrimary}</button>}
+          </>}
+          {edit && lecturerId && <span className="flex w-full flex-wrap items-center gap-2 pl-4">
+            <input autoFocus value={edit.reason} aria-label={c.reason} placeholder={edit.kind === "primary" ? c.primaryReasonPlaceholder : c.reason}
+              onChange={(e) => setEditing({ ...edit, reason: e.target.value })}
+              className="h-7 min-w-[260px] flex-1 rounded-[5px] border border-slate-300 px-2 text-xs focus:border-[#3A5FC3] focus:outline-none" />
+            <button type="button" disabled={saving || !edit.reason.trim()} className={buttonClass("primary", "sm")} onClick={() => void save(lecturerId, r)}>{c.save}</button>
+            <button type="button" disabled={saving} className={buttonClass("secondary", "sm")} onClick={() => setEditing(null)}>{c.cancel}</button>
+          </span>}
+        </li>;
+      })}
+    </ul>;
+  };
+
+  const listed = result?.people.flatMap((p) => p.id_rows.filter((r) => r.in_list)) ?? [];
 
   return (
-    <div className="space-y-4">
-      <p className="rounded-[5px] border border-amber-300 bg-amber-50 p-3 text-amber-800">
-        {copy.internalOnly}
-      </p>
-      <p className="text-slate-600">
-        {vi
-          ? "Dán danh sách giảng viên và Scopus ID cần đối chiếu (dạng \"Tên ID (số bài) ID (số bài)\", bảng copy từ trang Hướng dẫn gộp tài khoản Scopus của nhà trường, hoặc các dòng \"Tên trên Scopus  ID  Số bài\"), hoặc chọn tệp .txt/.csv. Hệ thống chỉ đối chiếu, không thay đổi dữ liệu."
-          : "Paste the list (\"Name ID (papers) ...\", a table copied from the university's Scopus merge guide page, or \"Scopus name  ID  papers\" rows) or pick a .txt/.csv file. Compare only; nothing is changed."}
-      </p>
-      <textarea
-        value={text}
-        disabled={busy}
-        aria-label={c.reference}
-        onChange={(e) => { setText(e.target.value); setResult(null); }}
-        rows={8}
-        className="w-full rounded-[5px] border border-slate-300 p-3 font-mono text-xs focus:border-[#3A5FC3] focus:outline-none"
-        placeholder={vi
-          ? "Ví dụ minh họa (không phải dữ liệu thật):\nGiảng viên mẫu A 10000000001 (5) 10000000002 (2)\nGiảng viên mẫu B 10000000003 (3) 10000000004 (1)"
-          : "Illustrative example (not real data):\nSample Lecturer A 10000000001 (5) 10000000002 (2)\nSample Lecturer B 10000000003 (3) 10000000004 (1)"}
-      />
+    <div className="space-y-3">
+      <p className="text-slate-600">{c.hint}</p>
+      <textarea value={text} disabled={busy} aria-label={c.hint} rows={6} placeholder={c.placeholder}
+        onChange={(e) => { setText(e.target.value); setResult(null); setEditing(null); }}
+        className="w-full rounded-[5px] border border-slate-300 p-3 font-mono text-xs focus:border-[#3A5FC3] focus:outline-none" />
       <div className="flex flex-wrap items-center gap-2">
         <label className={buttonClass("secondary", "md")}>
-          {vi ? "Chọn tệp" : "Choose file"}
+          {c.chooseFile}
           <input type="file" accept=".txt,.csv,.tsv" disabled={busy} className="hidden" onChange={(e) => { void loadFile(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
-        <button type="button" className={buttonClass("primary", "md")} disabled={busy || !text.trim()} onClick={run}>
-          {busy ? (vi ? "Đang đối chiếu..." : "Comparing...") : (vi ? "Đối chiếu" : "Compare")}
+        <button type="button" className={buttonClass("primary", "md")} disabled={busy || !text.trim()} onClick={() => void run()}>
+          {busy ? c.comparing : c.compare}
         </button>
-        {result && (
-          <button type="button" className={buttonClass("secondary", "md")} onClick={copyEnriched}>
-            {copy.copyInternal}
-          </button>
-        )}
-        {result && <button type="button" className={buttonClass("secondary", "md")} onClick={downloadInternal}>{c.downloadInternal}</button>}
-        {onShowSystem && <button type="button" className={buttonClass("secondary", "md")} onClick={onShowSystem}>{c.showSubmission}</button>}
+        {result && result.people.length > 0 && <button type="button" className={buttonClass("secondary", "md")} onClick={() => void copyResult()}>{c.copy}</button>}
       </div>
-      <p className="text-xs text-slate-500">{c.refreshHint}</p>
 
-      {result && (
-        <>
-          {result.scope_counts && <div className="space-y-1 rounded-[5px] border border-slate-200 p-3" data-testid="reconciliation-scope">
-            <p className="font-semibold">{countText(c.scope, { reference: result.scope_counts.reference_people, outside: result.scope_counts.system_only, total: result.scope_counts.compared_people })}</p>
-            <p>{countText(c.systemScope, { groups: result.scope_counts.active_merge_groups, ready: result.scope_counts.ready_groups, review: result.scope_counts.needs_review_groups })}</p>
-            <p className="text-xs text-slate-600">{countText(c.scopeHint, { inactive: result.scope_counts.inactive_reference, unresolved: result.scope_counts.unresolved_reference })}</p>
-          </div>}
-          <div className="flex flex-wrap gap-2 text-xs">
-            {Object.entries(result.summary).map(([k, n]) => (
-              <span key={k} className="rounded-[5px] border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700">
-                {c.verdicts[k] ?? k}: {n}
-              </span>
-            ))}
-          </div>
+      {result && <>
+        <p className="font-semibold text-slate-800">{fill(c.summary, {
+          people: result.people.length,
+          inSystem: listed.filter((r) => r.state === "LINKED").length,
+          notInSystem: listed.filter((r) => r.state !== "LINKED").length,
+        })}</p>
 
-          {result.people.length > 0 && (
-            <div className="overflow-x-auto rounded-[5px] border border-slate-200">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-slate-600">
-                  <tr>
-                    <th className="px-3 py-2 font-semibold">{vi ? "Trong danh sách" : "In the list"}</th>
-                    <th className="px-3 py-2 font-semibold">{vi ? "Kết quả" : "Result"}</th>
-                    <th className="px-3 py-2 font-semibold">{vi ? "Chi tiết ID" : "ID details"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.people.map((p, n) => (
-                    <tr key={`${p.name}-${n}`} className="border-t border-slate-100 align-top">
-                      <td className="px-3 py-2">
-                        <div className="font-semibold text-slate-800">{p.name}</div>
-                        {p.lecturer && <Link className={reviewLinkClass} target="_blank" rel="noopener noreferrer" to={`/lecturers?lecturer_id=${encodeURIComponent(p.lecturer.id)}`}>{c.profile}</Link>}
-                        {p.lecturer && !p.lecturer.is_active && <p className="text-xs text-amber-700">{c.inactive}</p>}
-                        {!p.lecturer && <><p className="text-xs text-amber-700">{c.unresolved}</p><Link className={reviewLinkClass} target="_blank" rel="noopener noreferrer" to={`/reviews?q=${encodeURIComponent(p.name)}`}>{c.queue}</Link></>}
-                        <div className="text-xs text-slate-500">
-                          {p.lecturer
-                            ? `${vi ? "Hồ sơ" : "Profile"}: ${p.lecturer.full_name} (${p.lecturer.email ?? "-"}) · ${vi ? "khớp theo" : "by"} ${p.matched_by}`
-                            : p.matched_by}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className={`inline-flex whitespace-nowrap rounded-[5px] border bg-white px-2 py-0.5 text-xs font-bold ${VERDICT_STYLE[p.verdict] ?? "border-slate-300 text-slate-600"}`}>
-                          {c.verdicts[p.verdict] ?? p.verdict}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs leading-relaxed">
-                        {p.matched_ids.map((v) => <div key={v.scopus_id} className="text-emerald-700">= {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
-                        {p.new_ids.map((v) => <div key={v.scopus_id} className="font-bold text-[#3A5FC3]">+ {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
-                        {p.unlinked_ids.map((v) => <div key={v.scopus_id} className="text-amber-700">? {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
-                        {(p.pending_ids ?? []).map((v) => <div key={v.scopus_id} className="text-amber-700">{c.pending}: {idText(v, vi)}<ScopusIdentityReviewLinks id={v} /></div>)}
-                        {p.merge_report && <ScopusMergeReportDetails report={p.merge_report} />}
-                        {!p.merge_report && <p className="text-xs text-slate-500">{c.noGroup}</p>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {result.system_only.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-bold text-[#3A5FC3]">
-                {vi
-                  ? `Hệ thống phát hiện thêm: ${result.system_only.length} giảng viên có từ 2 Scopus ID mà danh sách chưa có`
-                  : `Found by the system: ${result.system_only.length} lecturers with 2+ Scopus IDs not in the list`}
-              </h4>
-              <div className="overflow-x-auto rounded-[5px] border border-[#3A5FC3]/30">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-[#3A5FC3]/5 text-slate-600">
-                    <tr>
-                      <th className="px-3 py-2 font-semibold">#</th>
-                      <th className="px-3 py-2 font-semibold">{vi ? "Giảng viên" : "Lecturer"}</th>
-                      <th className="px-3 py-2 font-semibold">{vi ? "Các Scopus ID (số bài)" : "Scopus IDs (papers)"}</th>
-                      <th className="px-3 py-2 font-semibold">{vi ? "Ghi chú" : "Note"}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.system_only.map((x, n) => (
-                      <tr key={x.lecturer.id} className="border-t border-slate-100 align-top">
-                        <td className="px-3 py-2 text-slate-500">{n + 1}</td>
-                        <td className="px-3 py-2">
-                          <div className="font-semibold text-slate-800">{x.lecturer.full_name}</div>
-                          <div className="text-xs text-slate-500">{x.lecturer.email ?? "-"}</div>
-                        </td>
-                        <td className="px-3 py-2">
-                          <ScopusMergeReportDetails report={x} />
-                          {(result.id_context ?? []).filter((id) => x.ids.some((g) => g.scopus_id === id.scopus_id) || x.pending_scopus_ids.includes(id.scopus_id)).map((id) => <div key={id.scopus_id} className="my-2 font-mono text-xs">{id.scopus_id}: {idText(id, vi)}<ScopusIdentityReviewLinks id={id} /></div>)}
-                        </td>
-                        <td className="px-3 py-2 text-xs text-amber-700">{copy.internalOnly}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        <div className="divide-y divide-slate-100 rounded-[5px] border border-slate-200">
+          {result.people.map((p, n) => {
+            const active = !!p.lecturer && p.lecturer.is_active;
+            return <div key={`${p.email ?? p.name}-${n}`} className="p-3">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-semibold text-slate-800">{p.lecturer?.full_name ?? p.name}</span>
+                <span className="text-xs text-slate-500">{p.lecturer?.email ?? p.email ?? ""}</span>
+                {p.lecturer && <Link className={`${linkClass} text-xs`} target="_blank" rel="noopener noreferrer" to={`/lecturers?lecturer_id=${encodeURIComponent(p.lecturer.id)}`}>{c.openProfile}</Link>}
+                {!p.lecturer && <span className="text-xs text-rose-700">{c.notFound}</span>}
+                {p.lecturer && !p.lecturer.is_active && <span className="text-xs text-amber-700">{c.inactive}</span>}
               </div>
-            </div>
-          )}
+              {idList(p.lecturer?.id ?? null, p, active)}
+            </div>;
+          })}
+        </div>
 
-          {result.scopus_ids.length > 0 && (
-            <div className="overflow-x-auto rounded-[5px] border border-slate-200">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-slate-600">
-                  <tr>
-                    <th className="px-3 py-2 font-semibold">{vi ? "Tên trên Scopus" : "Scopus name"}</th>
-                    <th className="px-3 py-2 font-semibold">Scopus ID</th>
-                    <th className="px-3 py-2 font-semibold">{vi ? "Hệ thống" : "System"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.scopus_ids.map((x, n) => (
-                    <tr key={`${x.scopus_id}-${n}`} className="border-t border-slate-100 align-top">
-                      <td className="px-3 py-2">{x.name}</td>
-                      <td className="px-3 py-2 font-mono text-xs">{x.scopus_id} ({x.publication_count})</td>
-                      <td className="px-3 py-2 text-xs">
-                        <div className="font-semibold text-slate-700">{c.verdicts[x.verdict] ?? x.verdict}</div>
-                        <ScopusIdentityReviewLinks id={x} />
-                        {x.approved_for.length > 0 && (
-                          <div className="text-slate-600">{vi ? "Đã gắn" : "Linked"}: {x.approved_for.join("; ")}</div>
-                        )}
-                        {x.pending_for.length > 0 && (
-                          <div className="text-amber-700">{vi ? "Chờ duyệt" : "Pending"}: {x.pending_for.join("; ")}</div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="text-xs text-slate-500">
-            {vi
-              ? "Ký hiệu: = ID có ở cả hai bên; + ID hệ thống tìm thêm; ? ID trong danh sách nhưng chưa liên kết trong hệ thống. Số trong ngoặc là số bài trong dữ liệu đã nhập."
-              : "= in both; + found by the system; ? listed but not linked here. Number in brackets = papers in imported data."}
-          </p>
-        </>
-      )}
+        {result.scopus_ids.length > 0 && <div className="rounded-[5px] border border-slate-200 p-3">
+          <p className="font-semibold text-slate-700">{c.lookups}</p>
+          <ul className="mt-1 space-y-1">{result.scopus_ids.map((x, n) => <li key={`${x.scopus_id}-${n}`}>
+            {x.name} <span className="font-mono text-xs">{x.scopus_id} ({x.publication_count})</span>{" "}
+            <span className={x.approved_for.length ? "text-emerald-700" : "text-rose-700"}>— {x.approved_for.length ? fill(c.ownedBy, { name: x.approved_for.join(", ") }) : c.notInSystem}</span>
+          </li>)}</ul>
+        </div>}
+
+        {result.system_only.length > 0 && <details className="rounded-[5px] border border-slate-200">
+          <summary className="cursor-pointer p-3 font-semibold text-[#3A5FC3]">{fill(c.systemOnly, { count: result.system_only.length })}</summary>
+          <div className="divide-y divide-slate-100 border-t border-slate-100">
+            {result.system_only.map((x) => <div key={x.lecturer.id} className="p-3">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-semibold text-slate-800">{x.lecturer.full_name}</span>
+                <span className="text-xs text-slate-500">{x.lecturer.email ?? ""}</span>
+                <Link className={`${linkClass} text-xs`} target="_blank" rel="noopener noreferrer" to={`/lecturers?lecturer_id=${encodeURIComponent(x.lecturer.id)}`}>{c.openProfile}</Link>
+              </div>
+              {idList(x.lecturer.id, x, true)}
+            </div>)}
+          </div>
+        </details>}
+      </>}
     </div>
   );
 }

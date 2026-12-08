@@ -274,7 +274,31 @@ export interface MergeIdView {
   has_identity_conflict: boolean;
 }
 
-export interface MergeComparePerson {
+/** One ID on the simple compare screen. Read-only; acting on it uses the review endpoints. */
+export interface MergeIdRow {
+  scopus_id: string;
+  /** LINKED: approved for this lecturer · MISSING: not linked (ADMIN may accept) ·
+   * OTHER: approved for another lecturer · DECIDED: an earlier review decision stands. */
+  state: "LINKED" | "MISSING" | "OTHER" | "DECIDED";
+  publication_count: number;
+  listed_count: number | null;
+  in_list: boolean;
+  in_data: boolean;
+  identity_id: string | null;
+  pending: boolean;
+  decided_status: string | null;
+  owners: string[];
+  candidate_id: string | null;
+  candidate_version: number | null;
+}
+
+export interface MergeIdRows {
+  id_rows: MergeIdRow[];
+  primary_scopus_id: string | null;
+  suggested_primary_scopus_id: string | null;
+}
+
+export interface MergeComparePerson extends MergeIdRows {
   name: string;
   email: string | null;
   lecturer: { id: string; full_name: string; email: string | null; is_active: boolean } | null;
@@ -299,7 +323,7 @@ export interface MergeCompareResult {
   people: MergeComparePerson[];
   scopus_ids: (MergeIdView & { name: string; verdict: string })[];
   /** Internal review groups not mentioned in the pasted list. */
-  system_only: (ScopusMergeListItem & {
+  system_only: (ScopusMergeListItem & MergeIdRows & {
     lecturer: { id: string; full_name: string; email: string | null; faculty: string | null };
     verdict: string;
   })[];

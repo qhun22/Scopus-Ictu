@@ -25,6 +25,10 @@ from app.services.publication_exclusions import not_excluded
 from app.services.text_folding import fold_text
 
 
+# Shown to the reviewer but never blocking the submission list.
+INFO_ONLY_WARNINGS = frozenset({"ZERO_PUBLICATION_COUNT"})
+
+
 @dataclass
 class MergeId:
     scopus_id: str
@@ -102,14 +106,17 @@ class MergeRow:
 
     @property
     def ready_for_scopus(self) -> bool:
-        # Intentionally conservative: an explicit primary is necessary, and every warning
-        # stays in internal review. This is an export filter, never a new review decision.
-        return not self.warning_codes
+        # Conservative: an explicit primary is necessary and every blocking warning stays in
+        # internal review. A 0-paper approved ID is information only (Scopus often keeps no
+        # paper under an old, merged ID); a group with no paper at all still blocks.
+        # This is an export filter, never a new review decision.
+        return not [c for c in self.warning_codes if c not in INFO_ONLY_WARNINGS]
 
     @property
     def line(self) -> str:
         ids = " ".join(f"{i.scopus_id} ({i.publication_count})" for i in self.ordered_ids)
-        return f"{self.full_name} {ids}"
+        who = f"{self.full_name} {self.email}" if self.email else self.full_name
+        return f"{who} {ids}"
 
     @property
     def note(self) -> str:
@@ -304,6 +311,14 @@ class ListEntry:
     email: str | None
     scopus_ids: list[str]
     is_scopus_name: bool  # "Family, Given" as Scopus prints it: an ID lookup, not a person
+    listed_counts: dict[str, int] = field(default_factory=dict)  # "ID (n)" as the list says
+
+
+_LISTED_COUNT_RE = re.compile(r"(?<!\d)(\d{8,11})\s*\((\d{1,6})\)")
+
+
+def _listed_counts(line: str) -> dict[str, int]:
+    return {sid: int(n) for sid, n in _LISTED_COUNT_RE.findall(line)}
 
 
 def parse_list(text: str) -> list[ListEntry]:
@@ -318,9 +333,10 @@ def parse_list(text: str) -> list[ListEntry]:
         ids = _SCOPUS_ID_RE.findall(line)
         email = _EMAIL_RE.search(line)
         letters = _NON_LETTER_RE.sub("", _EMAIL_RE.sub("", line))
-        if not letters:
+        if not letters and email is None:
             if ids and entries:          # continuation line: more IDs of the previous person
                 entries[-1].scopus_ids += [i for i in ids if i not in entries[-1].scopus_ids]
+                entries[-1].listed_counts.update(_listed_counts(line))
             continue
         if not ids and not email:
             continue                     # header or prose line
@@ -331,6 +347,7 @@ def parse_list(text: str) -> list[ListEntry]:
             raw_name=name, email=email.group(0).lower() if email else None,
             scopus_ids=list(dict.fromkeys(ids)),
             is_scopus_name=email is None and "," in name,
+            listed_counts=_listed_counts(line),
         ))
     return entries
 
@@ -380,9 +397,10 @@ def _id_statuses(db: Session, scopus_ids: set[str]) -> dict[str, IdStatus]:
             by_author[aid].approved_profiles.append({
                 "lecturer_id": str(lec.id), "full_name": lec.full_name,
                 "is_active": lec.is_active})
-        for aid, lec, candidate_id, candidate_status in db.execute(
+        for aid, lec, candidate_id, candidate_status, candidate_version in db.execute(
             select(LecturerScopusCandidate.scopus_author_id, Lecturer,
-                   LecturerScopusCandidate.id, LecturerScopusCandidate.status)
+                   LecturerScopusCandidate.id, LecturerScopusCandidate.status,
+                   LecturerScopusCandidate.version)
             .join(Lecturer, Lecturer.id == LecturerScopusCandidate.lecturer_id)
             .where(LecturerScopusCandidate.scopus_author_id.in_(by_author))
             .order_by(LecturerScopusCandidate.id)
@@ -392,7 +410,7 @@ def _id_statuses(db: Session, scopus_ids: set[str]) -> dict[str, IdStatus]:
             by_author[aid].review_candidates.append({
                 "candidate_id": str(candidate_id), "lecturer_id": str(lec.id),
                 "full_name": lec.full_name, "is_active": lec.is_active,
-                "status": candidate_status})
+                "status": candidate_status, "version": candidate_version})
     return out
 
 
@@ -417,6 +435,76 @@ def _approved_ids(db: Session, lecturer_id: uuid.UUID) -> list[str]:
         .join(LecturerScopusIdentity, LecturerScopusIdentity.scopus_author_id == ScopusAuthor.id)
         .where(LecturerScopusIdentity.lecturer_id == lecturer_id,
                LecturerScopusIdentity.status == "APPROVED")))
+
+
+def _approved_identity_map(db: Session,
+                           lecturer_ids: set[uuid.UUID]) -> dict[uuid.UUID, dict[str, str]]:
+    """lecturer -> {scopus_id: identity_id} for APPROVED links (one query)."""
+    out: dict[uuid.UUID, dict[str, str]] = defaultdict(dict)
+    if lecturer_ids:
+        for lid, sid, iid in db.execute(
+            select(LecturerScopusIdentity.lecturer_id, ScopusAuthor.scopus_id,
+                   LecturerScopusIdentity.id)
+            .join(ScopusAuthor, ScopusAuthor.id == LecturerScopusIdentity.scopus_author_id)
+            .where(LecturerScopusIdentity.status == "APPROVED",
+                   LecturerScopusIdentity.lecturer_id.in_(lecturer_ids))
+        ).all():
+            out[lid][sid] = str(iid)
+    return out
+
+
+# Simple per-ID state for the compare screen (one word each; details stay in review links).
+ID_LINKED = "LINKED"        # approved for this lecturer: "có trong hệ thống"
+ID_MISSING = "MISSING"      # not approved for this lecturer: an ADMIN may accept it explicitly
+ID_OTHER = "OTHER"          # approved for another lecturer: never offered for acceptance here
+ID_DECIDED = "DECIDED"      # an earlier review decision (e.g. REJECTED) for this pair stands
+
+
+def _id_rows(lecturer_id: uuid.UUID | None, listed: list[str], listed_counts: dict[str, int],
+             linked: dict[str, str], report: MergeRow | None,
+             status: dict[str, IdStatus]) -> dict:
+    """Compact rows: listed IDs in list order, then approved IDs the list did not mention.
+
+    Read-only. ``suggested_primary_scopus_id`` is the existing most-papers suggestion (none on
+    a tie); nothing is chosen or linked here.
+    """
+    report_counts = {i.scopus_id: i.publication_count for i in report.ids} if report else {}
+    lid = str(lecturer_id) if lecturer_id else None
+    rows = []
+    for sid in [*listed, *sorted((s for s in linked if s not in listed),
+                                 key=lambda s: (-report_counts.get(s, 0), s))]:
+        st = status.get(sid) or IdStatus(sid, False, None, 0)
+        mine = [c for c in st.review_candidates if c["lecturer_id"] == lid]
+        others = [p for p in st.approved_profiles if p["lecturer_id"] != lid]
+        if sid in linked:
+            state = ID_LINKED
+        elif others:
+            state = ID_OTHER
+        elif any(c["status"] not in ("PENDING",) for c in mine):
+            state = ID_DECIDED
+        else:
+            state = ID_MISSING
+        if sid in report_counts:
+            count = report_counts[sid]
+        elif st.in_data:
+            count = st.publication_count
+        else:
+            count = listed_counts.get(sid, 0)
+        rows.append({
+            "scopus_id": sid, "state": state, "publication_count": count,
+            "listed_count": listed_counts.get(sid), "in_list": sid in listed,
+            "in_data": st.in_data, "identity_id": linked.get(sid),
+            "pending": any(c["status"] == "PENDING" for c in mine),
+            "decided_status": next((c["status"] for c in mine if c["status"] != "PENDING"), None),
+            "owners": [p["full_name"] for p in others],
+            "candidate_id": next((c["candidate_id"] for c in mine), None),
+            "candidate_version": next((c.get("version") for c in mine), None),
+        })
+    return {
+        "id_rows": rows,
+        "primary_scopus_id": report.confirmed_primary_scopus_id if report else None,
+        "suggested_primary_scopus_id": report.suggested_primary_scopus_id if report else None,
+    }
 
 
 def compare_list(db: Session, text: str) -> dict:
@@ -448,6 +536,7 @@ def compare_list(db: Session, text: str) -> dict:
             every_id.add(sid)
     every_id.update(i.scopus_id for r in merge_rows for i in r.ids)
     status = _id_statuses(db, every_id)
+    linked_map = _approved_identity_map(db, scope_ids)
 
     def id_view(sid: str) -> dict:
         s = status[sid]
@@ -486,6 +575,8 @@ def compare_list(db: Session, text: str) -> dict:
             "lecturer": ({"id": str(lec.id), "full_name": lec.full_name, "email": lec.email,
                           "is_active": lec.is_active} if lec else None),
             "matched_by": how, "verdict": verdict,
+            **_id_rows(lec.id if lec else None, e.scopus_ids, e.listed_counts,
+                       linked_map.get(lec.id, {}) if lec else {}, report, status),
             "matched_ids": [id_view(s) for s in e.scopus_ids if s in mine],
             "new_ids": [id_view(s) for s in new_found],
             "unlinked_ids": [id_view(s) for s in missing],
@@ -523,6 +614,7 @@ def compare_list(db: Session, text: str) -> dict:
         "lecturer": {"id": str(r.lecturer_id), "full_name": r.full_name, "email": r.email,
                      "faculty": r.faculty},
         "verdict": SYSTEM_ONLY_VERDICT,
+        **_id_rows(r.lecturer_id, [], {}, linked_map.get(r.lecturer_id, {}), r, status),
     } for r in merge_rows if r.lecturer_id not in listed]
     count: dict[str, int] = defaultdict(int)
     for item in [*result_people, *result_lookups, *system_only]:

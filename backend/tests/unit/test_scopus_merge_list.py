@@ -63,7 +63,6 @@ def test_maximum_ties_and_zero_basis(counts, tie, suggestion, no_basis):
     ((5, 4), None, (), "NO_CONFIRMED_PRIMARY"),
     ((5, 4), IDS[1], (), "PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS"),
     ((5, 5, 1), IDS[1], (), "MAX_PUBLICATION_COUNT_TIE"),
-    ((5, 0), IDS[0], (), "ZERO_PUBLICATION_COUNT"),
     ((0, 0), IDS[0], (), "NO_PUBLICATION_BASIS"),
     ((5, 4), IDS[0], (IDS[2],), "PENDING_IDS"),
     ((5,), IDS[0], (), "NOT_MULTIPLE_IDS"),
@@ -88,16 +87,16 @@ def test_confirmed_lower_count_primary_is_preserved_in_every_review_representati
     assert view["confirmed_primary_scopus_id"] == IDS[1]
     assert view["suggested_primary_scopus_id"] == IDS[0]
     assert view["ids"][0]["scopus_id"] == IDS[1]
-    assert item.line.startswith(f"Synthetic Lecturer {IDS[1]} (4)")
+    assert item.line.startswith(f"Synthetic Lecturer {item.email} {IDS[1]} (4)")
     assert csv_row(item)["ID chính đã xác nhận"] == IDS[1]
     assert item.chosen_primary_scopus_id == IDS[1]
 
 
-def test_only_safe_groups_enter_txt_and_json_clipboard_without_changing_simple_format():
+def test_only_safe_groups_enter_txt_and_json_clipboard_as_name_email_ids():
     safe = row()
     unsafe = row(primary=None)
     view = service.report_view([safe, unsafe])
-    expected = f"Synthetic Lecturer {IDS[0]} (5) {IDS[1]} (4)\n"
+    expected = f"Synthetic Lecturer {safe.email} {IDS[0]} (5) {IDS[1]} (4)\n"
     assert view["text"] == service.to_text([safe, unsafe]) == expected
     assert view["text_scope"] == "READY_FOR_SCOPUS"
     assert (view["total"], view["ready_total"], view["needs_review_total"]) == (2, 1, 1)
@@ -178,3 +177,11 @@ def test_endpoint_uses_shared_report_and_audits_the_actual_export_count(monkeypa
     else:
         assert result.body == service.to_csv([safe, unsafe])
         assert "ra_soat_gop_scopus_id" in result.headers["content-disposition"]
+
+
+def test_zero_paper_id_is_a_note_not_a_blocker_once_primary_is_confirmed():
+    item = row((5, 0), primary=IDS[0])
+    assert "ZERO_PUBLICATION_COUNT" in item.warning_codes  # still shown to the reviewer
+    assert item.ready_for_scopus
+    assert item.line in service.to_text([item]) and f"{IDS[1]} (0)" in item.line
+    assert not row((0, 0), primary=IDS[0]).ready_for_scopus  # no paper at all still blocks
