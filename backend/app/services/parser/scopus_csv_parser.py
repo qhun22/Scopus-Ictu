@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass
 
@@ -115,6 +116,19 @@ class ScopusCsvParser:
                 doi_raw = payload[doi_header] if doi_header else None
 
                 normalized_eid = eid_raw.strip() if eid_raw else None
+                eid_error = _eid_error(normalized_eid, source_row_number)
+                if eid_error is not None:
+                    code, message = eid_error
+                    row_errors.append(
+                        ParsedScopusRowError(
+                            row_number=source_row_number,
+                            row_hash=row_hash,
+                            raw_values=tuple(values),
+                            code=code,
+                            message=message,
+                        )
+                    )
+                    continue
                 is_duplicate = row_hash in seen_hashes or (
                     normalized_eid is not None and normalized_eid in seen_eids
                 )
@@ -180,3 +194,16 @@ __all__ = [
     "ScopusCsvError",
     "ScopusCsvParser",
 ]
+
+
+# A Scopus EID is "2-s2.0-" followed by the record number (D-03/D-04): reject an empty or
+# malformed EID when the file is read, instead of letting it reach normalization.
+_EID_PATTERN = re.compile(r"2-s2\.0-[A-Za-z0-9-]+")
+
+
+def _eid_error(eid: str | None, row_number: int) -> tuple[str, str] | None:
+    if not eid:
+        return "MISSING_EID", f"Dòng {row_number} không có EID."
+    if not _EID_PATTERN.fullmatch(eid):
+        return "INVALID_EID", f"Dòng {row_number} có EID sai định dạng Scopus (2-s2.0-…)."
+    return None

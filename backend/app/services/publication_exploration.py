@@ -279,6 +279,13 @@ def bib_escape(value: object) -> str:
     return "".join(_ESCAPES.get(c, c) for c in " ".join(str(value).split()))
 
 
+# Conventional BibTeX field order (author, title, container, year, then locators and links).
+BIBTEX_FIELD_ORDER = (
+    "author", "title", "journal", "booktitle", "year",
+    "volume", "number", "pages", "doi", "url",
+)
+
+
 def build_bibtex(publication: Publication, authors: list, sources: list) -> dict:
     category = publication_category(publication, sources)
     kind = {
@@ -325,8 +332,9 @@ def build_bibtex(publication: Publication, authors: list, sources: list) -> dict
         fields["url"] = "https://doi.org/" + doi
     lines = [f"@{kind}{{{key},"]
     lines.extend(
-        f"  {field} = {{{value if field == 'author' else bib_escape(value)}}},"
-        for field, value in fields.items()
+        f"  {field} = {{{fields[field] if field == 'author' else bib_escape(fields[field])}}},"
+        for field in BIBTEX_FIELD_ORDER
+        if field in fields
     )
     lines.append("}")
     return {

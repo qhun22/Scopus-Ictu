@@ -66,6 +66,8 @@ def list_review_history(
             Lecturer.staff_code.label("lecturer_staff_code"),
             ScopusAuthor.scopus_id.label("scopus_author_scopus_id"),
             ScopusAuthor.preferred_name.label("scopus_author_preferred_name"),
+            LecturerScopusCandidateReview.evidence_snapshot["compensation"]
+            .astext.label("compensation"),
         )
         .join(
             LecturerScopusCandidate,

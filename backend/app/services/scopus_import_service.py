@@ -1079,6 +1079,35 @@ def is_import_eligible_for_normalization(item: ScopusImport) -> bool:
     return item.status in COMPLETED_STATUSES
 
 
+def is_import_confirmed(item: ScopusImport) -> bool:
+    """An import counts as confirmed once the admin pressed "Xác nhận nhập".
+
+    Imports that were already normalized (summary present or APPLIED) predate the
+    server-side confirmation column and stay re-normalizable.
+    """
+    return bool(
+        item.confirmed_at is not None or item.normalization_summary or item.status == "APPLIED"
+    )
+
+
+def require_confirmed_for_normalization(db: Session, import_id: uuid.UUID) -> None:
+    """Refuse normalization of a STAGED import that was never confirmed (FR-04)."""
+    item = db.query(ScopusImport).filter(ScopusImport.id == import_id).first()
+    if item is None:
+        raise APIError(
+            status_code=404,
+            detail="Không tìm thấy phiên nhập dữ liệu.",
+            code="IMPORT_NOT_FOUND",
+        )
+    if is_import_eligible_for_normalization(item) and not is_import_confirmed(item):
+        raise APIError(
+            status_code=409,
+            detail="Đợt nhập chưa được xác nhận. Hãy bấm Xác nhận nhập trước khi chuẩn hóa.",
+            code="IMPORT_NOT_CONFIRMED",
+            data={"status": item.status},
+        )
+
+
 def eligible_raw_records(db: Session, import_id: uuid.UUID) -> Query:
     """Only VALID rows of completed imports are eligible downstream."""
     return db.query(RawScopusRecord).filter(
@@ -1232,11 +1261,7 @@ def to_import_response(
         normalization_summary=item.normalization_summary,
         duplicate_of=duplicate_of,
         confirmed_at=item.confirmed_at,
-        confirmed=bool(
-            item.confirmed_at is not None
-            or item.normalization_summary
-            or item.status == "APPLIED"
-        ),
+        confirmed=is_import_confirmed(item),
     )
 
 
@@ -1761,6 +1786,7 @@ __all__ = [
     "is_import_eligible_for_normalization",
     "list_imports",
     "normalize_existing_import",
+    "require_confirmed_for_normalization",
     "process_import_job",
     "recover_interrupted_imports",
     "resolve_archive_state_for_imports",

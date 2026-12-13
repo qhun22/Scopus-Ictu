@@ -28,6 +28,9 @@ class ReviewHistoryItem(BaseModel):
     # Non-null: DB enforces scopus_author_id NOT NULL + scopus_id/preferred_name NOT NULL
     scopus_author_scopus_id: str
     scopus_author_preferred_name: str
+    # "REVOKE" when a REOPEN row compensates an earlier ACCEPT (the identity was revoked),
+    # "REOPEN_REJECTED" when it reopens a rejection; None for ordinary decisions (D-08).
+    compensation: str | None = None
 
 
 class ReviewHistoryResponse(BaseModel):

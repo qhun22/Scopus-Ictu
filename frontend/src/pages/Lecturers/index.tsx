@@ -1133,8 +1133,12 @@ export default function LecturersPage() {
 
       {/* Lecturers Table */}
       <div className="overflow-hidden rounded-[5px] border border-slate-200/80 bg-white shadow-xs">
-        <div className="relative overflow-x-hidden">
-          <table aria-busy={isTableLoading} className="w-full table-fixed text-left text-sm">
+        {/* Phones scroll the table sideways instead of squeezing its columns together. */}
+        <div className="relative overflow-x-auto lg:overflow-x-hidden">
+          <table
+            aria-busy={isTableLoading}
+            className="w-full min-w-[960px] table-fixed text-left text-sm lg:min-w-0"
+          >
             <colgroup>
               <col className="w-[27%]" />
               <col className="w-[20%]" />

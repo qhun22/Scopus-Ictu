@@ -44,13 +44,26 @@ interface RowCopy {
   actionAccept: string;
   actionReject: string;
   actionReopen: string;
+  actionRevoke: string;
   statusPending: string;
   statusAccepted: string;
   statusRejected: string;
   statusSuperseded: string;
 }
 
-function ActionBadge({ action, copy }: { action: ReviewHistoryAction; copy: RowCopy }) {
+function ActionBadge({
+  action,
+  compensation,
+  copy,
+}: {
+  action: ReviewHistoryAction;
+  compensation?: string | null;
+  copy: RowCopy;
+}) {
+  // A revoke is stored as a compensating REOPEN row; show it as what it was (D-08).
+  if (action === "REOPEN" && compensation === "REVOKE") {
+    return <Badge tone="danger" className="!rounded-[5px]">{copy.actionRevoke}</Badge>;
+  }
   const labels: Record<ReviewHistoryAction, string> = {
     ACCEPT: copy.actionAccept.replace(/\s*\(ACCEPT\)$/, ""),
     REJECT: copy.actionReject.replace(/\s*\(REJECT\)$/, ""),
@@ -83,7 +96,7 @@ function ReviewHistoryRow({ item, copy }: { item: ReviewHistoryItem; copy: RowCo
         {formatTimestamp(item.created_at)}
       </td>
       <td className="whitespace-nowrap px-4 py-3">
-        <ActionBadge action={item.action} copy={copy} />
+        <ActionBadge action={item.action} compensation={item.compensation} copy={copy} />
       </td>
       <td className="whitespace-nowrap px-4 py-3">
         <div className="flex items-center gap-1.5">
@@ -378,6 +391,7 @@ export default function ReviewHistoryPage() {
                       actionAccept: copy.actionAccept,
                       actionReject: copy.actionReject,
                       actionReopen: copy.actionReopen,
+                      actionRevoke: copy.actionRevoke,
                       statusPending: copy.statusPending,
                       statusAccepted: copy.statusAccepted,
                       statusRejected: copy.statusRejected,

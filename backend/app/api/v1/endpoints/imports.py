@@ -37,6 +37,7 @@ from app.services.scopus_import_service import (
     get_import_stats,
     list_imports,
     normalize_existing_import,
+    require_confirmed_for_normalization,
     process_import_job,
     restore_import_history,
     rollback_lecturer_import,
@@ -392,6 +393,7 @@ def normalize_import_endpoint(
     EXISTING_UNCHANGED counters without creating duplicates.
     """
     try:
+        require_confirmed_for_normalization(db, import_id)
         normalize_existing_import(db, import_id, actor=admin)
         item = get_import(db, import_id)
         if item is None:

@@ -117,9 +117,9 @@ export default function LoginPage() {
       newErrors.email = "Vui lòng nhập email.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       newErrors.email = "Email không đúng định dạng.";
-    } else if (!trimmedEmail.toLowerCase().endsWith("@ictu.edu.vn")) {
-      newErrors.email = "Chỉ tài khoản @ictu.edu.vn mới được phép đăng nhập vào hệ thống.";
     }
+    // Password accounts are created by ADMIN with any address (D-09); only Google sign-in is
+    // limited to the school domain, and that check lives on the server.
 
     if (!form.password) {
       newErrors.password = "Vui lòng nhập mật khẩu.";

@@ -52,6 +52,7 @@ _SAFE_DTO_KEYS = frozenset(
         "lecturer_staff_code",
         "scopus_author_scopus_id",
         "scopus_author_preferred_name",
+        "compensation",
     }
 )
 
@@ -242,6 +243,7 @@ def _make_review(
     reason: str | None = None,
     review_id: uuid.UUID | None = None,
     created_at: datetime | None = None,
+    evidence_snapshot: dict | None = None,
 ) -> LecturerScopusCandidateReview:
     r = LecturerScopusCandidateReview(
         id=review_id or uuid.uuid4(),
@@ -253,7 +255,7 @@ def _make_review(
         to_status=to_status,
         candidate_version=1,
         reason=reason,
-        evidence_snapshot={},
+        evidence_snapshot=evidence_snapshot or {},
     )
     if created_at is not None:
         r.created_at = created_at
@@ -459,6 +461,28 @@ class TestActionRows:
             to_status="PENDING",
             reason="Needs re-review",
         )
+
+    def test_revoke_is_distinguishable_from_plain_reopen(self, db_session: Session, admin_client):
+        """D-08: a revoke is stored as a compensating REOPEN; history must say so."""
+        c, admin = admin_client
+        self._seed_reopen(db_session, admin)
+        lecturer, author, candidate = _make_candidate_pair(db_session)
+        obs = _make_obs(db_session, candidate.id, _make_run(db_session))
+        _make_review(
+            db_session,
+            candidate=candidate,
+            obs=obs,
+            reviewer=admin,
+            action="REOPEN",
+            from_status="ACCEPTED",
+            to_status="PENDING",
+            reason="Wrong person",
+            evidence_snapshot={"compensation": "REVOKE"},
+        )
+        resp = c.get(HISTORY_URL, params={"action": "REOPEN"})
+        assert resp.status_code == 200
+        by_from = {item["from_status"]: item["compensation"] for item in resp.json()["items"]}
+        assert by_from == {"ACCEPTED": "REVOKE", "REJECTED": None}
 
     def test_accept_row_returned_by_filter(self, db_session: Session, admin_client):
         c, admin = admin_client
