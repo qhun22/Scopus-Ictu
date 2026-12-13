@@ -42,9 +42,9 @@ def test_valid_csv_preserves_source_values_and_hash_contract() -> None:
 def test_utf8_bom_quoted_newline_and_blank_rows() -> None:
     content = (
         "\ufeffAuthors,Title,EID\r\n"
-        'Author A,"Title on line one\r\nand line two",EID-1\r\n'
+        'Author A,"Title on line one\r\nand line two",2-s2.0-1001\r\n'
         ",,\r\n"
-        "Author B,Second,EID-2\r\n"
+        "Author B,Second,2-s2.0-1002\r\n"
     ).encode("utf-8")
 
     parsed = ScopusCsvParser().parse_bytes(content)
@@ -52,7 +52,7 @@ def test_utf8_bom_quoted_newline_and_blank_rows() -> None:
     assert parsed.headers[0] == "Authors"
     assert len(parsed.rows) == 2
     assert parsed.rows[0].raw_payload["Title"] == "Title on line one\r\nand line two"
-    assert [row.eid_raw for row in parsed.rows] == ["EID-1", "EID-2"]
+    assert [row.eid_raw for row in parsed.rows] == ["2-s2.0-1001", "2-s2.0-1002"]
 
 
 @pytest.mark.parametrize(
@@ -75,7 +75,7 @@ def test_invalid_csv_is_rejected(content: bytes, code: str) -> None:
 
 
 def test_duplicate_eid_is_valid_raw_provenance() -> None:
-    content = b"EID,Title\nEID-1,First\nEID-1,Second\n"
+    content = b"EID,Title\n2-s2.0-1001,First\n2-s2.0-1001,Second\n"
     first = ScopusCsvParser().parse_bytes(content)
     second = ScopusCsvParser().parse_bytes(content)
     assert len(first.rows) == len(second.rows) == 2
@@ -85,7 +85,7 @@ def test_duplicate_eid_is_valid_raw_provenance() -> None:
 
 def test_bad_row_is_recoverable_and_does_not_drop_other_rows() -> None:
     parsed = ScopusCsvParser().parse_bytes(
-        b"Authors,Title,EID\nA,Good,E1\nB,Bad,E2,extra\nC,Also good,E3\n"
+        b"Authors,Title,EID\nA,Good,2-s2.0-1\nB,Bad,2-s2.0-2,extra\nC,Also good,2-s2.0-3\n"
     )
 
     assert parsed.total_records == 3

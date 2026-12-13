@@ -80,8 +80,9 @@ def test_invalid_rows_missing_eid_missing_doi_and_shared_doi_do_not_invent_canon
     rows[4]["Author(s) ID"] += ";99889999999"  # array length mismatch
     content = csv_bytes(rows) + b"broken,row\n"
     batch, counter = p.ingest("invalid-sidecar.csv", content)
-    assert batch.total_records == 6 and batch.valid_records == 5 and batch.invalid_records == 1
-    assert counter.canonical_new == 4 and counter.canonical_failed == 1
+    # A row without an EID is rejected by the parser (it can never become a publication).
+    assert batch.total_records == 6 and batch.valid_records == 4 and batch.invalid_records == 2
+    assert counter.canonical_new == 4 and counter.canonical_failed == 0
     assert p.counts()["raw"] == 6 and p.counts()["canonical"] == 4
     assert p.counts()["provenance"] == 4 and p.counts()["associations"] == 3
     assert p.db.scalar(select(Publication).where(Publication.eid == rows[1]["EID"])).doi is None
@@ -90,7 +91,15 @@ def test_invalid_rows_missing_eid_missing_doi_and_shared_doi_do_not_invent_canon
     )
     assert invalid is not None and invalid.raw_payload
     outcomes = build_import_publication_changes(p.db, batch.id)["counts"]
-    assert outcomes == {"NEW": 4, "INVALID_EID": 1}
+    assert outcomes == {"NEW": 4}
+    invalid_codes = [
+        str(rec.validation_errors)
+        for rec in p.db.scalars(
+            select(RawScopusRecord).where(RawScopusRecord.validation_status == "INVALID")
+        )
+    ]
+    assert len(invalid_codes) == 2
+    assert any("MISSING_EID" in codes for codes in invalid_codes)
 
 
 def test_exclusion_and_review_history_survive_incremental_data(pipeline):

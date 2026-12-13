@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "../components/common/Header";
 import PublicHeader from "../components/common/PublicHeader";
@@ -54,7 +54,9 @@ export default function AppLayout() {
           <PublicHeader />
           <PageLoadingBar offsetSidebar={false} />
           <div key={location.pathname} className="page-fade-in mx-auto w-full flex-1 px-3.5 py-3.5 sm:p-5 lg:px-8 lg:py-6 2xl:px-12">
-            <Outlet />
+            <Suspense fallback={<div className="p-6 text-sm text-slate-500" />}>
+              <Outlet />
+            </Suspense>
           </div>
           <footer className="border-t border-slate-200/80 bg-white">
             <div className="mx-auto w-full px-3.5 py-4 text-center text-xs text-slate-500 sm:px-5 lg:px-8 2xl:px-12">
@@ -106,7 +108,9 @@ export default function AppLayout() {
         >
           <PageLoadingBar />
           <div key={location.pathname} className="page-fade-in w-full">
-            <Outlet />
+            <Suspense fallback={<div className="p-6 text-sm text-slate-500" />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

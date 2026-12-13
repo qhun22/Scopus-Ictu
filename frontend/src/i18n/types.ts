@@ -839,6 +839,7 @@ export interface TranslationSchema {
     actionAccept: string;
     actionReject: string;
     actionReopen: string;
+    actionRevoke: string;
     statusPending: string;
     statusAccepted: string;
     statusRejected: string;

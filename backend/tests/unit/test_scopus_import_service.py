@@ -78,14 +78,14 @@ def test_response_uses_processed_count_and_never_claims_false_completion() -> No
 
 def test_duplicate_and_invalid_raw_rows_are_all_preserved() -> None:
     parsed = ScopusCsvParser().parse_bytes(
-        b"EID,Title\nEID-1,One\nEID-1,Two\nEID-2,Bad,extra\n"
+        b"EID,Title\n2-s2.0-1001,One\n2-s2.0-1001,Two\n2-s2.0-1002,Bad,extra\n"
     )
     records = _raw_records(uuid.uuid4(), parsed)
 
     assert len(records) == 3
     assert [record.row_number for record in records] == [2, 3, 4]
     assert [record.validation_status for record in records] == ["VALID", "VALID", "INVALID"]
-    assert records[0].eid_raw == records[1].eid_raw == "EID-1"
+    assert records[0].eid_raw == records[1].eid_raw == "2-s2.0-1001"
 
 
 def test_cancel_is_terminal_audited_and_does_not_delete_raw_data() -> None:

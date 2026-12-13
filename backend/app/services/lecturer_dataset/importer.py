@@ -54,7 +54,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -790,6 +790,7 @@ class LecturerImportService:
                             created_at=now,
                         ))
 
+            linked_user_ids = _link_waiting_lecturer_accounts(db, now)
             conflicts = summary["conflicts"]
             # Audit the entire batch in a single event.
             audit_metadata: dict[str, Any] = {
@@ -806,6 +807,7 @@ class LecturerImportService:
                 "absent_from_file": summary["absent_from_file"],
                 "snapshot_ids": created_snapshot_ids,
                 "created_lecturer_ids": created_lecturer_ids,
+                "linked_user_ids": linked_user_ids,
                 "accounts_created": len(created_user_ids),
                 "accounts_skipped": accounts_skipped,
                 "account_warnings": account_warnings_list[:10],
@@ -831,6 +833,7 @@ class LecturerImportService:
                     "record_count": len(envelope["lecturers"]),
                     "snapshot_ids": created_snapshot_ids,
                     "created_lecturer_ids": created_lecturer_ids,
+                    "linked_user_ids": linked_user_ids,
                 },
                 event_metadata=audit_metadata,
                 correlation_id=correlation_id,
@@ -862,6 +865,43 @@ class LecturerImportService:
             account_warnings=account_warnings_list,
             scopus_review_items=apply_review_decisions(db, scopus_review_items),
         )
+
+
+
+def _link_waiting_lecturer_accounts(db: Session, now: datetime) -> list[str]:
+    """Attach LECTURER accounts created before their profile existed (D-01).
+
+    An ADMIN may create a LECTURER account first; it stays read-only until a lecturer
+    profile with the same email is imported. Link only when the email matches exactly one
+    lecturer that no other account holds, so nothing is guessed or overwritten.
+    """
+    waiting = (
+        db.query(User)
+        .filter(User.role == "LECTURER", User.lecturer_id.is_(None))
+        .all()
+    )
+    if not waiting:
+        return []
+    held = {
+        row[0]
+        for row in db.query(User.lecturer_id).filter(User.lecturer_id.is_not(None)).all()
+    }
+    linked: list[str] = []
+    for user in waiting:
+        matches = (
+            db.query(Lecturer)
+            .filter(func.lower(Lecturer.email) == user.email.strip().lower())
+            .all()
+        )
+        free = [lecturer for lecturer in matches if lecturer.id not in held]
+        if len(matches) != 1 or len(free) != 1:
+            continue
+        user.lecturer_id = free[0].id
+        user.updated_at = now
+        held.add(free[0].id)
+        linked.append(str(user.id))
+    db.flush()
+    return linked
 
 
 def _publication_key(pub: dict) -> tuple[str, str, int | None]:

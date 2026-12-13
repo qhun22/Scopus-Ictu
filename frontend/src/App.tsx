@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 
 import { AuthProvider } from "./contexts/AuthContext";
@@ -11,24 +12,24 @@ import RoleRoute from "./components/auth/RoleRoute";
 import AppLayout from "./layouts/AppLayout";
 import LoginPage from "./pages/Login";
 import HomePage from "./pages/Home";
-import DashboardPage from "./pages/Dashboard";
-import LecturersPage from "./pages/Lecturers";
-import ImportsPage from "./pages/Imports";
-import NormalizationPage from "./pages/Normalization";
-import PublicationsPage from "./pages/Publications";
-import PublicationDetailPage from "./pages/Publications/Detail";
-import ApprovalQueuePage from "./pages/ApprovalQueue";
-import AuditLogsPage from "./pages/AuditLogs";
-import ReviewHistoryPage from "./pages/ReviewHistory";
-import ProfilePage from "./pages/Profile";
-import IdentityPage from "./pages/Identity";
-import MyPublicationsPage from "./pages/MyPublications";
-import SearchPage from "./pages/Search";
 import ChatWidget from "./components/chat/ChatWidget";
-import GuidePage from "./pages/Guide";
-import ReportIssuePage from "./pages/ReportIssue";
-import FeedbackReportsPage from "./pages/FeedbackReports";
 import NotFoundPage from "./pages/NotFound";
+const DashboardPage = lazy(() => import("./pages/Dashboard"));
+const LecturersPage = lazy(() => import("./pages/Lecturers"));
+const ImportsPage = lazy(() => import("./pages/Imports"));
+const NormalizationPage = lazy(() => import("./pages/Normalization"));
+const PublicationsPage = lazy(() => import("./pages/Publications"));
+const PublicationDetailPage = lazy(() => import("./pages/Publications/Detail"));
+const ApprovalQueuePage = lazy(() => import("./pages/ApprovalQueue"));
+const AuditLogsPage = lazy(() => import("./pages/AuditLogs"));
+const ReviewHistoryPage = lazy(() => import("./pages/ReviewHistory"));
+const ProfilePage = lazy(() => import("./pages/Profile"));
+const IdentityPage = lazy(() => import("./pages/Identity"));
+const MyPublicationsPage = lazy(() => import("./pages/MyPublications"));
+const SearchPage = lazy(() => import("./pages/Search"));
+const GuidePage = lazy(() => import("./pages/Guide"));
+const ReportIssuePage = lazy(() => import("./pages/ReportIssue"));
+const FeedbackReportsPage = lazy(() => import("./pages/FeedbackReports"));
 
 export default function App() {
   const isLoginPage = useMatch("/login");

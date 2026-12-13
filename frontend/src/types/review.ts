@@ -188,6 +188,8 @@ export interface ReviewHistoryItem {
   lecturer_staff_code: string | null;
   scopus_author_scopus_id: string;
   scopus_author_preferred_name: string;
+  /** "REVOKE" when a REOPEN row revoked an approved identity. */
+  compensation?: string | null;
 }
 
 export interface ReviewHistoryResponse {

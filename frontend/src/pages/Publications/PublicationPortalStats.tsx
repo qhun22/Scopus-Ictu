@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Doughnut } from "react-chartjs-2";
-import { ArcElement, Chart as ChartJS, Tooltip, type ChartOptions } from "chart.js";
+import { ArcElement, Chart as ChartJS, Tooltip, type ChartOptions, type TooltipModel } from "chart.js";
 import { useI18n } from "../../i18n";
 import type { ExplorationStatistics } from "../../types/publication";
 import InfoTip from "./InfoTip";
@@ -12,6 +12,53 @@ ChartJS.register(ArcElement, Tooltip);
 const card = "min-w-0 rounded-[5px] border border-slate-200 bg-white p-4";
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
+
+/** Place the HTML tooltip just outside the ring, on the side of the hovered slice. */
+function placeDonutTooltip(
+  el: HTMLDivElement | null,
+  area: { left: number; right: number; top: number; bottom: number },
+  tooltip: TooltipModel<"doughnut">,
+  describe: (index: number) => { label: string; value: string },
+) {
+  if (!el) return;
+  const item = tooltip.dataPoints?.[0];
+  if (tooltip.opacity === 0 || !item) {
+    el.style.opacity = "0";
+    return;
+  }
+  const { label, value } = describe(item.dataIndex);
+  const swatch = el.querySelector<HTMLElement>('[data-tip="swatch"]');
+  const labelEl = el.querySelector<HTMLElement>('[data-tip="label"]');
+  const valueEl = el.querySelector<HTMLElement>('[data-tip="value"]');
+  if (swatch) swatch.style.background = String(tooltip.labelColors?.[0]?.backgroundColor ?? "#64748B");
+  if (labelEl) labelEl.textContent = label;
+  if (valueEl) valueEl.textContent = value;
+  const cx = (area.left + area.right) / 2;
+  const cy = (area.top + area.bottom) / 2;
+  const radius = Math.min(area.right - area.left, area.bottom - area.top) / 2;
+  const dx = tooltip.caretX - cx;
+  const dy = tooltip.caretY - cy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const shift = (u: number) => (u < -0.35 ? "-100%" : u > 0.35 ? "0%" : "-50%");
+  const left = cx + ux * (radius + 6);
+  el.style.left = `${left}px`;
+  el.style.top = `${cy + uy * (radius + 6)}px`;
+  el.style.transform = `translate(${shift(ux)}, ${shift(uy)})`;
+  // Narrow screens: no room beside the ring, so put it above the ring instead (never over the centre).
+  const margin = 8;
+  const outside = (r: DOMRect) => r.left < margin || r.right > window.innerWidth - margin;
+  if (outside(el.getBoundingClientRect())) {
+    el.style.left = `${cx}px`;
+    el.style.top = `${area.top - 6}px`;
+    el.style.transform = "translate(-50%, -100%)";
+    const rect = el.getBoundingClientRect();
+    const overflow = rect.left < margin ? margin - rect.left : rect.right > window.innerWidth - margin ? window.innerWidth - margin - rect.right : 0;
+    if (overflow) el.style.left = `${cx + overflow}px`;
+  }
+  el.style.opacity = "1";
+}
 
 // Colour bound to the category (not its rank). "Unspecified"/"unknown" groups stay grey so they
 // never read as a confirmed category.
@@ -47,6 +94,7 @@ export default function PublicationPortalStats({ value, selectedYear, onSelectYe
   const total = value.total_publications;
   const pct = (n: number) => (total > 0 ? `${((n / total) * 100).toFixed(1)}%` : "0%");
   const [panel, setPanel] = useState<Panel | null>(null);
+  const donutTip = useRef<HTMLDivElement>(null);
 
   // ── Year trend: faceted counts keep every year visible while one is selected ──
   const fallbackYears = Object.entries(value.publication_count_by_year ?? {})
@@ -80,7 +128,12 @@ export default function PublicationPortalStats({ value, selectedYear, onSelectYe
     cutout: "68%",
     plugins: {
       legend: { display: false },
-      tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${nf(Number(ctx.raw))} (${pct(Number(ctx.raw))})` } },
+      // The canvas is only 144px wide: a canvas tooltip would be clipped and cover the centre
+      // total. Render it as HTML just outside the ring, next to the hovered slice instead.
+      tooltip: { enabled: false, external: ({ chart, tooltip }) => placeDonutTooltip(donutTip.current, chart.chartArea, tooltip, (i) => ({
+        label: categoryLabel(categories[i]?.[0] ?? ""),
+        value: `${nf(categories[i]?.[1] ?? 0)} ${c.publicationsUnit} (${pct(categories[i]?.[1] ?? 0)})`,
+      })) },
     },
   };
 
@@ -108,6 +161,18 @@ export default function PublicationPortalStats({ value, selectedYear, onSelectYe
             <div className="flex min-w-0 flex-1 flex-col items-center gap-4 sm:flex-row lg:flex-col xl:flex-row">
               <div className="relative h-36 w-36 shrink-0">
                 <Doughnut data={donutData} options={donutOptions} aria-label={`${c.categories}: ${categories.map(([k, n]) => `${categoryLabel(k)} ${n}`).join(", ")}`} role="img" />
+                <div
+                  ref={donutTip}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute z-20 w-max max-w-[15rem] rounded-[5px] border border-slate-200 bg-white px-2.5 py-1.5 text-xs leading-5 text-slate-800 shadow-md"
+                  style={{ opacity: 0 }}
+                >
+                  <div className="flex items-start gap-1.5 font-semibold">
+                    <span data-tip="swatch" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-sm" />
+                    <span data-tip="label" className="break-words" />
+                  </div>
+                  <div data-tip="value" className="pl-4 tabular-nums text-slate-600" />
+                </div>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-2xl font-bold tabular-nums text-slate-800">{nf(total)}</span>
                   <span className="text-xs text-slate-500">{c.publicationsUnit}</span>
