@@ -48,6 +48,11 @@ export default function PrimaryIdPanel({ lecturerId, locale }: { lecturerId: str
   if (!identities || identities.length < 2) return null;
 
   const hasPrimary = identities.some((i) => i.is_primary);
+  // Same rule as the merge list: when several IDs share the highest publication count the
+  // server suggests none, and the reviewer is told why.
+  const topCount = Math.max(...identities.map((i) => i.publication_count ?? 0));
+  const tiedAtTop = !hasPrimary && topCount > 0
+    && identities.filter((i) => (i.publication_count ?? 0) === topCount).length > 1;
 
   const submit = async () => {
     if (!pendingId || !reason.trim()) return;
@@ -79,6 +84,16 @@ export default function PrimaryIdPanel({ lecturerId, locale }: { lecturerId: str
           ? "Giảng viên có nhiều ID đã duyệt. Nhãn \"ID chính\" chỉ để hiển thị và không gộp hay thay đổi danh sách công bố."
           : "This lecturer has several approved IDs. The \"main ID\" label is for display only and never merges IDs or changes publication lists."}
       </p>
+      {tiedAtTop && (
+        <p
+          className="mt-2 rounded-[5px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800"
+          data-testid="primary-id-tie-warning"
+        >
+          {vi
+            ? `Đồng hạng số công bố cao nhất (${topCount} công bố): hệ thống không gợi ý ID chính, người duyệt tự chọn và ghi lý do.`
+            : `Tied for the most publications (${topCount}): no main ID is suggested; the reviewer chooses and gives a reason.`}
+        </p>
+      )}
       <ul className="mt-3 space-y-2">
         {identities.map((identity) => (
           <li key={identity.identity_id} className="flex flex-wrap items-center gap-2 rounded-[5px] border border-slate-200 bg-white px-3 py-2">

@@ -273,6 +273,48 @@ def test_without_a_choice_the_id_with_most_publications_is_only_suggested(
     assert sorted(view.publication_counts.values()) == [1, 3]
 
 
+def _first_author(review_session, ready_fixture):
+    return review_session.get(ScopusAuthor, review_session.get(
+        LecturerScopusCandidate, ready_fixture["candidate"].id).scopus_author_id)
+
+
+def test_a_tie_at_the_top_gives_no_suggestion(review_session, ready_fixture):
+    # Same rule as the merge list: two IDs with the same, highest count -> the reviewer decides.
+    _result, a2 = _approved_pair(review_session, ready_fixture)
+    _link_publications(review_session, a2, 2)
+    _link_publications(review_session, _first_author(review_session, ready_fixture), 2)
+    view = primary_view(review_session, ready_fixture["lecturer_id"])
+    assert view.primary_identity_id is None
+    assert view.suggested_identity_id is None
+    assert sorted(view.publication_counts.values()) == [2, 2]
+
+
+def test_ids_without_publications_give_no_suggestion(review_session, ready_fixture):
+    _approved_pair(review_session, ready_fixture)                    # 0 and 0 publications
+    view = primary_view(review_session, ready_fixture["lecturer_id"])
+    assert view.suggested_identity_id is None
+    assert sorted(view.publication_counts.values()) == [0, 0]
+
+
+def test_an_id_without_publications_does_not_block_the_suggestion(review_session, ready_fixture):
+    result, a2 = _approved_pair(review_session, ready_fixture)
+    _link_publications(review_session, a2, 2)                        # the other ID has 0
+    view = primary_view(review_session, ready_fixture["lecturer_id"])
+    assert view.suggested_identity_id == result.results[1].resulting_identity_id
+
+
+def test_a_chosen_main_id_is_kept_even_when_counts_tie(review_session, ready_fixture):
+    result, a2 = _approved_pair(review_session, ready_fixture)
+    _link_publications(review_session, a2, 1)
+    _link_publications(review_session, _first_author(review_session, ready_fixture), 1)
+    chosen = result.results[0].resulting_identity_id
+    PrimaryIdentityService(review_session).set_primary(
+        ready_fixture["lecturer_id"], chosen, _admin(review_session).id, "chọn")
+    view = primary_view(review_session, ready_fixture["lecturer_id"])
+    assert view.primary_identity_id == chosen
+    assert view.suggested_identity_id is None                        # never shown next to a choice
+
+
 def test_a_reviewer_can_choose_clear_and_rechoose_the_main_id(review_session, ready_fixture):
     result, _ = _approved_pair(review_session, ready_fixture)
     lecturer_id, reviewer = ready_fixture["lecturer_id"], ready_fixture["reviewer"]
