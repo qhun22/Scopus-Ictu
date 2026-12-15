@@ -18,7 +18,7 @@ from app.models.governance import User
 from app.models.identity import LecturerScopusIdentity
 from app.models.lecturer_primary_scopus import LecturerPrimaryScopusEvent as Event
 from app.models.master_lecturer import Lecturer
-from app.models.publication import PublicationAuthor, ScopusAuthor
+from app.models.publication import PublicationAuthor
 from app.services.publication_exclusions import not_excluded
 
 AUDIT_SET = "LECTURER_PRIMARY_SCOPUS_ID_SET"
@@ -61,14 +61,6 @@ def approved_identity_publication_counts(
     return {identity_id: int(count) for identity_id, count in rows}
 
 
-def _scopus_id_order(session: Session, identity_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
-    rows = session.execute(
-        select(LecturerScopusIdentity.id, ScopusAuthor.scopus_id)
-        .join(ScopusAuthor, ScopusAuthor.id == LecturerScopusIdentity.scopus_author_id)
-        .where(LecturerScopusIdentity.id.in_(identity_ids))).all()
-    return {i: s for i, s in rows}
-
-
 def explicit_primary(session: Session, lecturer_id: uuid.UUID) -> uuid.UUID | None:
     """The latest SET, if it is the latest event and its identity is still valid."""
 
@@ -89,9 +81,13 @@ def primary_view(session: Session, lecturer_id: uuid.UUID) -> PrimaryView:
     primary = explicit_primary(session, lecturer_id)
     suggested = None
     if primary is None and len(counts) >= 2:
-        order = _scopus_id_order(session, list(counts))
-        # Most publications first; ties broken by the lowest Scopus ID so it is deterministic.
-        suggested = min(counts, key=lambda i: (-counts[i], order.get(i, "")))
+        # Same rule as the merge list (scopus_merge_list.suggested_primary_scopus_id): suggest
+        # only a single ID with the most publications. A tie at the top, or no publications at
+        # all, gives no suggestion; the reviewer decides.
+        top = max(counts.values())
+        leaders = [i for i, count in counts.items() if count == top]
+        if top > 0 and len(leaders) == 1:
+            suggested = leaders[0]
     return PrimaryView(primary, suggested, counts)
 
 
