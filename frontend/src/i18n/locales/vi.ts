@@ -131,7 +131,7 @@ export const vi: TranslationSchema = {
       NO_CONFIRMED_PRIMARY: 'Mở hồ sơ, xem bằng chứng và xác nhận ID chính theo quyền.',
       INVALID_CONFIRMED_PRIMARY: 'Rà soát lịch sử thu hồi/chuyển hồ sơ trước khi chọn lại ID chính.',
       PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS: 'Giữ quyết định ID chính hiện tại. Rà soát căn cứ; chính sách xuất hiện hành vẫn giữ nhóm này trong nội bộ.',
-      MAX_PUBLICATION_COUNT_TIE: 'Rà soát bằng chứng các ID đồng hạng. Chính sách xuất hiện hành vẫn giữ cảnh báo kể cả đã chọn ID chính.',
+      MAX_PUBLICATION_COUNT_TIE: 'Rà soát bằng chứng các ID đồng hạng rồi chọn ID chính trong số đó; khi đã chọn, hồ sơ đủ điều kiện xuất.',
       ZERO_PUBLICATION_COUNT: 'Kiểm tra nguồn định danh hoặc bổ sung dữ liệu; không suy số bài bằng 0 là sai người.',
       NO_PUBLICATION_BASIS: 'Chưa đủ dữ liệu công bố để đề nghị gộp; tiếp tục thu thập căn cứ.',
       PENDING_IDS: 'Mở căn cứ từng ứng viên và quyết định theo quyền; không xem ứng viên như ID đã duyệt.',

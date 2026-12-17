@@ -127,8 +127,11 @@ def test_report_preserves_primary_history_when_counts_change_and_when_tied(isola
     assert after.has_max_publication_tie
     assert after.confirmed_primary_scopus_id == authors[1].scopus_id
     assert explicit_primary(session, lecturer.id) == identities[1].id
-    assert to_text([after]) == ""
-    assert report_view([after])["ready_total"] == 0
+    # The hand-verified primary is one of the tied IDs, so the tie no longer blocks export.
+    assert "MAX_PUBLICATION_COUNT_TIE" not in after.warning_codes
+    assert after.ready_for_scopus
+    assert to_text([after]) != ""
+    assert report_view([after])["ready_total"] == 1
     assert session.scalar(
         select(func.count()).select_from(LecturerPrimaryScopusEvent)) == before_events
 
