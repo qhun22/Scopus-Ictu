@@ -92,7 +92,11 @@ class MergeRow:
         if (self.confirmed_primary_scopus_id
                 and self.confirmed_primary_scopus_id not in self.top_scopus_ids):
             codes.append("PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS")
-        if self.has_max_publication_tie:
+        # A tie only blocks while nobody has chosen between the tied IDs. Once a reviewer has
+        # hand-verified a primary that is one of the tied IDs, the tie is settled (the note
+        # still mentions it); a primary outside the tie is caught by the warning above.
+        if (self.has_max_publication_tie
+                and self.confirmed_primary_scopus_id not in self.top_scopus_ids):
             codes.append("MAX_PUBLICATION_COUNT_TIE")
         if any(i.publication_count == 0 for i in self.ids):
             codes.append("ZERO_PUBLICATION_COUNT")

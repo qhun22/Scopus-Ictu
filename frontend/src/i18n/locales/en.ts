@@ -130,7 +130,7 @@ export const en: TranslationSchema = {
       NO_CONFIRMED_PRIMARY: 'Open the profile, review evidence and confirm a primary ID within your permissions.',
       INVALID_CONFIRMED_PRIMARY: 'Review revocation or profile changes before selecting a new primary ID.',
       PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS: 'Preserve the current primary decision. Review its evidence; the current export policy still keeps this group in internal review.',
-      MAX_PUBLICATION_COUNT_TIE: 'Review the tied IDs. The current export policy retains this warning even when a primary is confirmed.',
+      MAX_PUBLICATION_COUNT_TIE: 'Review the tied IDs and confirm a primary among them; once chosen, the profile becomes eligible for export.',
       ZERO_PUBLICATION_COUNT: 'Check identity sources or add publication data; zero papers do not establish a wrong person.',
       NO_PUBLICATION_BASIS: 'Publication data is insufficient for a merge request; collect further evidence.',
       PENDING_IDS: 'Open each candidate’s evidence and decide within your permissions; candidates are not approved IDs.',
