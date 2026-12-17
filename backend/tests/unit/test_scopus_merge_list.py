@@ -59,14 +59,6 @@ def test_maximum_ties_and_zero_basis(counts, tie, suggestion, no_basis):
     assert not item.ready_for_scopus  # a suggestion is never a confirmed choice
 
 
-@pytest.mark.parametrize(("counts", "primary", "pending", "warning"), [
-    ((5, 4), None, (), "NO_CONFIRMED_PRIMARY"),
-    ((5, 4), IDS[1], (), "PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS"),
-    ((0, 0), IDS[0], (), "NO_PUBLICATION_BASIS"),
-    ((5, 4), IDS[0], (IDS[2],), "PENDING_IDS"),
-    ((5,), IDS[0], (), "NOT_MULTIPLE_IDS"),
-    ((5, 4), IDS[2], (), "INVALID_CONFIRMED_PRIMARY"),
-])
 def test_confirmed_primary_inside_a_tie_settles_it_but_note_keeps_the_fact():
     item = row((5, 5, 1), primary=IDS[1])
     assert "MAX_PUBLICATION_COUNT_TIE" not in item.warning_codes
@@ -78,6 +70,14 @@ def test_confirmed_primary_inside_a_tie_settles_it_but_note_keeps_the_fact():
     assert "MAX_PUBLICATION_COUNT_TIE" in row((5, 5, 1), primary=None).warning_codes
 
 
+@pytest.mark.parametrize(("counts", "primary", "pending", "warning"), [
+    ((5, 4), None, (), "NO_CONFIRMED_PRIMARY"),
+    ((5, 4), IDS[1], (), "PRIMARY_DIFFERS_FROM_MOST_PUBLICATIONS"),
+    ((0, 0), IDS[0], (), "NO_PUBLICATION_BASIS"),
+    ((5, 4), IDS[0], (IDS[2],), "PENDING_IDS"),
+    ((5,), IDS[0], (), "NOT_MULTIPLE_IDS"),
+    ((5, 4), IDS[2], (), "INVALID_CONFIRMED_PRIMARY"),
+])
 def test_review_rows_keep_warnings_and_never_enter_submission_text(
         counts, primary, pending, warning):
     item = row(counts, primary=primary, pending=pending)
