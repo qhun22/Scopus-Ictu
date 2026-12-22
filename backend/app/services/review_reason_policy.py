@@ -24,6 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.candidate import LecturerScopusCandidate
+from app.services.homonym_guard import is_in_homonym_group
 
 # Candidate states that still compete for the same lecturer / Scopus author.
 ACTIVE_CANDIDATE_STATUSES = ("PENDING", "ACCEPTED")
@@ -34,11 +35,16 @@ TRIGGER_NAME_EVIDENCE_ONLY = "NAME_EVIDENCE_ONLY"
 TRIGGER_SHARED_SCOPUS_AUTHOR = "SHARED_SCOPUS_AUTHOR"
 # The lecturer has more than one Scopus-author candidate to tell apart.
 TRIGGER_MULTIPLE_CANDIDATES_FOR_LECTURER = "MULTIPLE_CANDIDATES_FOR_LECTURER"
+# Another lecturer (active or not) has the same name as Scopus prints it. Name,
+# ICTU affiliation and DSpace DOIs are shared by every namesake, so the decision
+# also needs a verified identity basis (see ``identity_basis``).
+TRIGGER_HOMONYM_GROUP = "HOMONYM_GROUP"
 
 ACCEPT_REASON_TRIGGERS = (
     TRIGGER_NAME_EVIDENCE_ONLY,
     TRIGGER_SHARED_SCOPUS_AUTHOR,
     TRIGGER_MULTIPLE_CANDIDATES_FOR_LECTURER,
+    TRIGGER_HOMONYM_GROUP,
 )
 
 
@@ -49,6 +55,10 @@ class AcceptReasonPolicy:
     @property
     def required(self) -> bool:
         return bool(self.triggers)
+
+    @property
+    def identity_basis_required(self) -> bool:
+        return TRIGGER_HOMONYM_GROUP in self.triggers
 
 
 def accept_reason_policy(
@@ -79,6 +89,8 @@ def accept_reason_policy(
     ) or 0
     if lecturer_candidates > 1:
         triggers.append(TRIGGER_MULTIPLE_CANDIDATES_FOR_LECTURER)
+    if is_in_homonym_group(session, lecturer_id):
+        triggers.append(TRIGGER_HOMONYM_GROUP)
     return AcceptReasonPolicy(triggers=tuple(triggers))
 
 
@@ -95,6 +107,7 @@ __all__ = [
     "ACCEPT_REASON_TRIGGERS",
     "ACTIVE_CANDIDATE_STATUSES",
     "AcceptReasonPolicy",
+    "TRIGGER_HOMONYM_GROUP",
     "TRIGGER_MULTIPLE_CANDIDATES_FOR_LECTURER",
     "TRIGGER_NAME_EVIDENCE_ONLY",
     "TRIGGER_SHARED_SCOPUS_AUTHOR",

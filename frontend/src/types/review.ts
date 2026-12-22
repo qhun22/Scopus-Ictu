@@ -43,6 +43,9 @@ export interface ReviewQueueItem {
   /** Number of candidate roots proposing the SAME Scopus Author ID (any lecturer). */
   candidate_count_for_scopus_author?: number;
   is_shared_scopus_author?: boolean;
+  /** Another lecturer (active or not) has the same name as Scopus prints it. */
+  homonym_group_size?: number;
+  is_homonym_group?: boolean;
   fit?: ReviewFit | null;
   created_at: string;
   updated_at: string;
@@ -146,14 +149,49 @@ export interface ReviewCandidateDetail {
   };
   /** Server-computed (D-2). Optional so an older backend without it still works; the server re-checks on submit. */
   review_policy?: ReviewDecisionPolicy;
+  homonym?: ReviewHomonymContext;
 }
 
-export type ReviewReasonTrigger = "NAME_EVIDENCE_ONLY" | "SHARED_SCOPUS_AUTHOR" | "MULTIPLE_CANDIDATES_FOR_LECTURER";
+export type ReviewReasonTrigger =
+  | "NAME_EVIDENCE_ONLY"
+  | "SHARED_SCOPUS_AUTHOR"
+  | "MULTIPLE_CANDIDATES_FOR_LECTURER"
+  | "HOMONYM_GROUP"
+  | "REACCEPT_AFTER_REVOCATION"
+  | "MANUAL_ASSIGNMENT";
+
+export type IdentityBasisKind = "ORCID_MATCH" | "EMAIL_ON_PUBLICATION" | "LECTURER_CONFIRMATION";
+
+export interface IdentityBasisInput {
+  kind: IdentityBasisKind;
+  reference: string;
+}
+
+export interface ReviewHomonymMember {
+  lecturer_id: string;
+  full_name: string;
+  email: string | null;
+  faculty: string | null;
+  department: string | null;
+  is_active: boolean;
+  has_orcid: boolean;
+  approved_scopus_ids: string[];
+}
+
+export interface ReviewHomonymContext {
+  is_homonym_group: boolean;
+  group_size: number;
+  namesakes: ReviewHomonymMember[];
+  lecturer_has_orcid: boolean;
+  lecturer_has_email: boolean;
+}
 
 export interface ReviewDecisionPolicy {
   accept_reason_required: boolean;
   accept_reason_triggers: ReviewReasonTrigger[];
   reject_reason_required: boolean;
+  identity_basis_required?: boolean;
+  identity_basis_kinds?: IdentityBasisKind[];
 }
 
 export type ReviewDecisionRequest =
@@ -162,6 +200,7 @@ export type ReviewDecisionRequest =
       candidate_version: number;
       action: "ACCEPT";
       reason?: string;
+      identity_basis?: IdentityBasisInput;
     }
   | {
       observation_id: string;

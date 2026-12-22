@@ -88,7 +88,11 @@ def test_detail_exposes_server_computed_review_policy(seeded) -> None:
     client, ids = seeded
     solo = _detail(client, str(ids["solo"]))
     assert solo["review_policy"] == {"accept_reason_required": True, "accept_reason_triggers": ["NAME_EVIDENCE_ONLY"],
-                                     "reject_reason_required": True}
+                                     "reject_reason_required": True,
+                                     # Homonym guard: no namesake here, so no identity basis needed.
+                                     "identity_basis_required": False,
+                                     "identity_basis_kinds": ["ORCID_MATCH", "EMAIL_ON_PUBLICATION",
+                                                              "LECTURER_CONFIRMATION"]}
     shared = _detail(client, str(ids["shared_a"]))
     assert shared["review_policy"]["accept_reason_triggers"] == ["NAME_EVIDENCE_ONLY", "SHARED_SCOPUS_AUTHOR"]
 

@@ -35,7 +35,9 @@ from app.models.identity import IdentityEvidence, LecturerScopusIdentity
 from app.models.master_lecturer import Lecturer
 from app.models.publication import ScopusAuthor
 from app.services.candidate_review_queries import current_reviewable_observation
+from app.services.identity_basis import IdentityBasis, IdentityBasisError, verify_identity_basis
 from app.services.review_reason_policy import accept_reason_policy, normalize_reason
+from app.services.review_reason_quality import assess_reason
 
 
 # ---------------------------------------------------------------------------
@@ -51,6 +53,8 @@ class AcceptCandidateCommand:
     candidate_version: int
     reviewer_user_id: uuid.UUID
     reason: str | None = None  # optional for ACCEPT per existing schema
+    # Required (and verified) when the lecturer is in a homonym group.
+    identity_basis: IdentityBasis | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,6 +241,71 @@ class ReviewReasonRequiredForWeakEvidenceError(InvalidReviewReasonError):
             "A non-blank reason is required to accept this candidate: "
             + ", ".join(triggers)
         )
+
+
+class ReviewReasonNotMeaningfulError(ReviewReasonRequiredForWeakEvidenceError):
+    """The reason required to carry this approval is only a formality ("ok", "đồng ý", ...)."""
+
+    code = "REVIEW_REASON_NOT_MEANINGFUL"
+
+    def __init__(self, triggers: tuple[str, ...], problems: tuple[str, ...]) -> None:
+        super().__init__(triggers)
+        self.problems = problems
+
+
+class IdentityBasisRequiredError(ReviewReasonRequiredForWeakEvidenceError):
+    """A namesake exists: name, unit and DSpace DOIs cannot tell them apart."""
+
+    code = "IDENTITY_BASIS_REQUIRED"
+
+
+class IdentityBasisInvalidError(InvalidReviewReasonError):
+    """The identity basis given does not check out against stored rows."""
+
+    code = "IDENTITY_BASIS_INVALID"
+
+    def __init__(self, problem: str) -> None:
+        self.problem = problem
+        super().__init__(f"The identity basis was refused: {problem}")
+
+
+def check_accept_justification(
+    session: Session,
+    *,
+    lecturer_id: uuid.UUID,
+    scopus_author_id: uuid.UUID,
+    triggers: tuple[str, ...],
+    reason: str | None,
+    identity_basis: IdentityBasis | None,
+    reason_required: bool,
+) -> dict[str, object] | None:
+    """Server-side control shared by every approving path (queue, re-approval, manual assign).
+
+    Returns the verified identity basis (or None when none was needed or given).
+    Raises before anything is written.
+    """
+
+    if reason_required:
+        if reason is None:
+            raise ReviewReasonRequiredForWeakEvidenceError(triggers)
+        lecturer = session.get(Lecturer, lecturer_id)
+        author = session.get(ScopusAuthor, scopus_author_id)
+        problems = assess_reason(reason, ignore_names=(
+            lecturer.full_name if lecturer else None,
+            author.preferred_name if author else None,
+        ))
+        if problems:
+            raise ReviewReasonNotMeaningfulError(triggers, problems)
+    basis_required = "HOMONYM_GROUP" in triggers
+    if identity_basis is None:
+        if basis_required:
+            raise IdentityBasisRequiredError(triggers)
+        return None
+    try:
+        return verify_identity_basis(
+            session, identity_basis, lecturer_id=lecturer_id, scopus_author_id=scopus_author_id)
+    except IdentityBasisError as exc:
+        raise IdentityBasisInvalidError(exc.problem) from exc
 
 
 class CandidateNotAcceptedError(CandidateReviewError):
@@ -812,6 +881,19 @@ class CandidateReviewService:
         # Reinstating a revoked link is never silent: it always needs a reason.
         if reinstate is not None and reason is None:
             raise ReviewReasonRequiredForWeakEvidenceError(("REACCEPT_AFTER_REVOCATION",))
+        # The reason must be a real justification, and inside a homonym group the
+        # approval also needs a verified identity basis.
+        justification_triggers = policy.triggers + (
+            ("REACCEPT_AFTER_REVOCATION",) if reinstate is not None else ())
+        verified_basis = check_accept_justification(
+            self._session,
+            lecturer_id=candidate.lecturer_id,
+            scopus_author_id=candidate.scopus_author_id,
+            triggers=justification_triggers,
+            reason=reason,
+            identity_basis=cmd.identity_basis,
+            reason_required=bool(justification_triggers),
+        )
 
         # Build evidence snapshot BEFORE creating the identity (decision-time)
         snapshot = self._build_evidence_snapshot(
@@ -824,6 +906,9 @@ class CandidateReviewService:
             generation_run_version=run_version,
             evidence_rows=evidence_rows,
         )
+        snapshot["reason_policy"] = {"triggers": list(justification_triggers)}
+        if verified_basis is not None:
+            snapshot["identity_basis"] = verified_basis
 
         # Captures for audit
         candidate_before = {
@@ -912,6 +997,7 @@ class CandidateReviewService:
                 "evidence_count": len(evidence_rows),
                 "reason_required": policy.required,
                 "reason_triggers": list(policy.triggers),
+                "identity_basis": verified_basis,
                 "idempotent": False,
             },
             before_state=candidate_before,
@@ -1337,7 +1423,11 @@ __all__ = [
     "PreexistingIdentityConflictError",
     "RejectCandidateCommand",
     "RejectResult",
+    "IdentityBasisInvalidError",
+    "IdentityBasisRequiredError",
+    "ReviewReasonNotMeaningfulError",
     "ReviewReasonRequiredForWeakEvidenceError",
+    "check_accept_justification",
     "ReviewResult",
     "ReviewerNotAuthorizedError",
     "ReviewerNotFoundError",

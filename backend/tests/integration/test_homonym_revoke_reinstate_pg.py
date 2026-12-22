@@ -5,11 +5,9 @@ Regression cover for the homonym clean-up workflow: a wrong link must be revocab
 without losing history, a revoked link must be restorable by the same candidate,
 and an ID can move between namesakes only through an explicit revoke.
 
-Two tests are ``xfail(strict=True)``: they describe the proposed homonym guard (a
-placeholder reason such as "ok" or a missing reason must not be enough when another
-lecturer has the same name). They fail today on purpose; when the guard is built
-they start passing and strict xfail turns that into a failure, so the marker must
-be removed together with the change.
+The homonym guard itself (a real reason plus a verified identity basis inside a
+homonym group) is covered by ``test_homonym_identity_guard_pg.py``; its first two
+tests are the former strict-xfail proposals of this file, now passing.
 
 All names and IDs are synthetic.
 """
@@ -30,6 +28,7 @@ from app.services.candidate_review_service import (
     RevokeIdentityCommand,
     ScopusAuthorAlreadyApprovedError,
 )
+from app.services.identity_basis import IdentityBasis
 from app.services.primary_scopus_identity import PrimaryIdentityService, explicit_primary
 from tests.conftest import disable_append_only_triggers
 from tests.db_safety_guard import assert_safe_for_destructive_test
@@ -47,8 +46,10 @@ from tests.integration.test_candidate_review_service import (  # noqa: F401  (fi
     review_session,
     session_factory,
 )
+from tests.integration.test_homonym_identity_guard_pg import _orcid_link, _paper
 
 NAMESAKE = "Synthetic Homonym Lecturer"
+B_ORCID = "0000-0002-1825-0097"  # synthetic, valid check digit
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +61,7 @@ def _clean_primary_events(review_engine):
         with review_engine.begin() as conn:
             with disable_append_only_triggers(conn):
                 conn.execute(text("TRUNCATE lecturer_primary_scopus_events CASCADE"))
+                conn.execute(text("TRUNCATE publications CASCADE"))
 
     wipe()
     yield
@@ -70,11 +72,12 @@ def _service(session):
     return CandidateReviewService(session)
 
 
-def _accept(session, candidate, observation, reviewer_id, reason=None):
+def _accept(session, candidate, observation, reviewer_id, reason=None, basis=None):
     session.refresh(candidate)
     return _service(session).accept_candidate(AcceptCandidateCommand(
         candidate_id=candidate.id, observation_id=observation.id,
-        candidate_version=candidate.version, reviewer_user_id=reviewer_id, reason=reason))
+        candidate_version=candidate.version, reviewer_user_id=reviewer_id, reason=reason,
+        identity_basis=basis))
 
 
 def _revoke(session, candidate, admin_id, reason="Synthetic: wrong person in a homonym group"):
@@ -96,6 +99,8 @@ def _review_count(session):
 
 def _namesake_candidate(session, ready_fixture, *, evidence=None):
     """A second lecturer with the SAME full name, proposed for the SAME Scopus author."""
+    lecturer_a = session.get(Lecturer, ready_fixture["lecturer_id"])
+    lecturer_a.full_name, lecturer_a.full_name_normalized = NAMESAKE, NAMESAKE.lower()
     namesake = _make_lecturer(session, full_name=NAMESAKE)
     author = session.get(ScopusAuthor, ready_fixture["author_id"])
     candidate = _make_candidate(session, lecturer=namesake, author=author)
@@ -126,7 +131,7 @@ def test_a_revoked_link_is_reinstated_by_its_own_candidate_after_a_new_generatio
                                   evidence=[_name_evidence(), _publication_evidence()])
     review_session.commit()
     again = _accept(review_session, cand, later_obs, reviewer.id,
-                    reason="Synthetic: the lecturer confirmed the ID")
+                    reason="Giảng viên gửi email xác nhận hồ sơ Scopus này là của mình")
 
     assert again.resulting_identity_id == first.resulting_identity_id   # same row, not a new one
     identity = review_session.get(LecturerScopusIdentity, first.resulting_identity_id)
@@ -151,7 +156,8 @@ def test_a_revoked_link_can_be_restored_on_the_same_observation_with_a_reason(
     review_session.rollback()
     assert "REACCEPT_AFTER_REVOCATION" in missing.value.triggers
 
-    again = _accept(review_session, cand, obs, reviewer.id, reason="Synthetic: restored")
+    again = _accept(review_session, cand, obs, reviewer.id,
+                    reason="Thu hồi nhầm: ORCID giảng viên có liệt kê hồ sơ Scopus này")
     assert again.resulting_identity_id == first.resulting_identity_id
     assert review_session.scalar(text("SELECT count(*) FROM lecturer_scopus_identities")) == 1
 
@@ -191,8 +197,15 @@ def test_an_id_moves_to_the_right_namesake_only_through_an_explicit_revoke(
     namesake, other_cand, other_obs = _namesake_candidate(review_session, ready_fixture)
 
     _revoke(review_session, cand, admin.id, reason="Synthetic: ORCID shows the ID is B's")
+    namesake.orcid = B_ORCID
+    # B's ORCID must be tied to this very Author ID (ORCID record lists it), not just match B.
+    author = review_session.get(ScopusAuthor, ready_fixture["author_id"])
+    _orcid_link(review_session, _paper(review_session, author, doi="10.9999/b-orcid-bridge"),
+                author, B_ORCID)
+    review_session.commit()
     moved = _accept(review_session, other_cand, other_obs, reviewer.id,
-                    reason="Synthetic: B's ORCID lists this Scopus ID")
+                    reason="Hồ sơ ORCID của giảng viên B liệt kê đúng Scopus Author ID này",
+                    basis=IdentityBasis("ORCID_MATCH", B_ORCID))
     assert moved.resulting_identity_id != first.resulting_identity_id
 
     # A cannot quietly take it back while B holds it, and A's revoked row stays revoked.
@@ -203,35 +216,3 @@ def test_an_id_moves_to_the_right_namesake_only_through_an_explicit_revoke(
         LecturerScopusIdentity.lecturer_id, LecturerScopusIdentity.status)).all())
     assert rows == {ready_fixture["lecturer_id"]: "REVOKED", namesake.id: "APPROVED"}
 
-
-# -- proposed homonym guard (not built yet) ---------------------------------------------------
-
-@pytest.mark.xfail(strict=True, reason=(
-    "Proposed homonym guard: when another lecturer has the same name, a placeholder "
-    "reason such as 'ok' must be refused. Not built yet; remove this marker with it."))
-def test_proposed_placeholder_reason_is_refused_inside_a_homonym_group(
-        review_session, ready_fixture):
-    _, other_cand, other_obs = _namesake_candidate(review_session, ready_fixture)
-    lecturer_a = review_session.get(Lecturer, ready_fixture["lecturer_id"])
-    lecturer_a.full_name, lecturer_a.full_name_normalized = NAMESAKE, NAMESAKE.lower()
-    review_session.commit()
-    with pytest.raises(ReviewReasonRequiredForWeakEvidenceError):
-        _accept(review_session, other_cand, other_obs, ready_fixture["reviewer"].id, reason="ok")
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "Proposed homonym guard: a DOI match taken from the lecturer's institutional page "
-    "is not enough to tell namesakes apart, so a reason must be required. Not built yet."))
-def test_proposed_homonym_group_requires_a_reason_even_with_publication_evidence(
-        review_session, ready_fixture):
-    namesake = _make_lecturer(review_session, full_name=NAMESAKE)
-    author = _make_author(review_session, preferred_name="Synthetic, Homonym")
-    candidate = _make_candidate(review_session, lecturer=namesake, author=author)
-    observation = _make_observation(review_session, candidate=candidate,
-                                    run=ready_fixture["run"],
-                                    evidence=[_name_evidence(), _publication_evidence()])
-    lecturer_a = review_session.get(Lecturer, ready_fixture["lecturer_id"])
-    lecturer_a.full_name, lecturer_a.full_name_normalized = NAMESAKE, NAMESAKE.lower()
-    review_session.commit()
-    with pytest.raises(ReviewReasonRequiredForWeakEvidenceError):
-        _accept(review_session, candidate, observation, ready_fixture["reviewer"].id)

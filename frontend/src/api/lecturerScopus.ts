@@ -6,6 +6,7 @@ import {
   LecturerPublicationsResponse,
   PrimaryIdentityResult,
 } from "../types/lecturerScopus";
+import type { IdentityBasisInput, ReviewHomonymContext } from "../types/review";
 
 export function getMyLecturerProfile(
   options: ApiRequestOptions = {},
@@ -39,6 +40,17 @@ export function getMyLecturerPublications(
 
   return apiGet<LecturerPublicationsResponse>(
     `/api/v1/lecturers/me/publications?${query.toString()}`,
+    options,
+  );
+}
+
+/** Other lecturers (active or not) with the same name as Scopus prints it. */
+export function getLecturerHomonyms(
+  lecturerId: string,
+  options: ApiRequestOptions = {},
+): Promise<ReviewHomonymContext> {
+  return apiGet<ReviewHomonymContext>(
+    `/api/v1/lecturers/${encodeURIComponent(lecturerId)}/scopus/homonyms`,
     options,
   );
 }
@@ -85,7 +97,12 @@ export interface AssignScopusIdentityResult {
  * profile screen (still goes through the normal candidate-review boundary). */
 export function assignScopusIdentity(
   lecturerId: string,
-  body: { scopus_id: string; reason: string; create_author_if_missing?: boolean },
+  body: {
+    scopus_id: string;
+    reason: string;
+    create_author_if_missing?: boolean;
+    identity_basis?: IdentityBasisInput;
+  },
 ): Promise<AssignScopusIdentityResult> {
   return apiPost<AssignScopusIdentityResult, typeof body>(
     `/api/v1/lecturers/${encodeURIComponent(lecturerId)}/scopus/identities`,

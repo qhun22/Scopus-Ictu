@@ -447,7 +447,7 @@ def test_existing_legacy_decisions_remain_unchanged_on_synthetic_sqlite(world, k
     write(world)
     root, obs, _ = completed_observation(world, kind)
     service = CandidateReviewService(world[0])
-    reason = "Synthetic legacy regression"
+    reason = "Synthetic legacy regression: ORCID record lists this Scopus ID"
     if action == "ACCEPT":
         result = service.accept_candidate(AcceptCandidateCommand(
             root.id, obs.id, root.version, user.id, reason))

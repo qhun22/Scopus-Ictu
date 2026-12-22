@@ -27,18 +27,20 @@ from app.models.candidate import (
 from app.models.identity import LecturerScopusIdentity
 from app.models.source_staging import SourceRuleSet
 from app.schemas import review_api
-from app.services.candidate_fit import assess_fit, ictu_affiliation_paper_counts
 from app.services.candidate_evidence_read import (
     _history,
     read_review_evidence,
     serialize_review_evidence,
     source_claim_read_preview,
 )
+from app.services.candidate_fit import assess_fit, ictu_affiliation_paper_counts
 from app.services.candidate_review_queries import (
     current_reviewable_candidates_subquery,
     current_reviewable_observation,
 )
 from app.services.candidate_review_service import ObservationNotFoundError
+from app.services.homonym_guard import homonym_namesakes
+from app.services.identity_basis import IDENTITY_BASIS_KINDS
 from app.services.matching.candidate_persistence import sha256_json
 from app.services.review_reason_policy import accept_reason_policy
 from app.services.source_claim_matching import bridge
@@ -89,7 +91,9 @@ def detail_function(source=None):
                  "accept_reason_policy": accept_reason_policy,
                  "read_review_evidence": read_review_evidence,
                  "assess_fit": assess_fit,
-                 "ictu_affiliation_paper_counts": ictu_affiliation_paper_counts}
+                 "ictu_affiliation_paper_counts": ictu_affiliation_paper_counts,
+                 "homonym_namesakes": homonym_namesakes,
+                 "IDENTITY_BASIS_KINDS": IDENTITY_BASIS_KINDS}
     exec(compile(ast.fix_missing_locations(module), str(path), "exec"), namespace)
     return namespace["review_candidate_detail"]
 

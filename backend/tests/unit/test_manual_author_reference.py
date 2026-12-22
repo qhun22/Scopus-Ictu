@@ -26,8 +26,15 @@ class ManualAuthorReferenceTests(TestCase):
         )
         self.lecturer = Lecturer(id=uuid4(), full_name="Example Lecturer")
         self.scopus_id = "12345678901"
-        self.reason = "Reviewed against https://example.invalid/author-list"
-        self.db.get.return_value = self.lecturer
+        # A manual assignment needs a reason with real content (homonym guard), not a bare link.
+        self.reason = (
+            "Reviewed the faculty author list at https://example.invalid/author-list; "
+            "it names this Scopus ID"
+        )
+        # Model-aware like a real Session: an unknown author is None, not the lecturer.
+        self.db.get.side_effect = lambda model, *_args, **_kwargs: (
+            self.lecturer if model is Lecturer else None
+        )
 
     def register(self, **overrides):
         arguments = dict(scopus_id=self.scopus_id, reviewer=self.reviewer, reason=self.reason)
@@ -73,7 +80,7 @@ class ManualAuthorReferenceTests(TestCase):
         result_identity = uuid4()
         self.db.scalar.side_effect = [None, None, None]
         self.db.get.side_effect = lambda model, *_args, **_kwargs: (
-            self.lecturer if model is Lecturer else candidate
+            self.lecturer if model is Lecturer else None if model is ScopusAuthor else candidate
         )
         with ExitStack() as stack:
             create = stack.enter_context(

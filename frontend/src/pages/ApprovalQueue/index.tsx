@@ -43,6 +43,14 @@ import ConfirmModal from "../../components/common/ConfirmModal";
 import FitBadge, { fitLevelLabel, fitReasonText } from "./FitBadge";
 import PrimaryIdPanel from "./PrimaryIdPanel";
 import { CANDIDATE_STATUS_TONE } from "../../components/ui/reviewTones";
+import {
+  HomonymWarning,
+  IdentityBasisFields,
+  basisProblemText,
+  homonymBadgeText,
+  homonymBadgeTitle,
+  reasonNotMeaningfulText,
+} from "../../components/review/HomonymGuard";
 
 // "Nhãn chuẩn" style used across Imports/Normalization/Lecturers/Công bố:
 // h-badge, w-32, rounded-[5px], white bg, bold xs text — not the rounded-full Badge component.
@@ -72,6 +80,7 @@ import type {
   ReviewNameEvidence,
   ReviewQueueItem,
   ReviewReasonTrigger,
+  IdentityBasisKind,
 } from "../../types/review";
 
 
@@ -80,8 +89,14 @@ type AmbiguitySelection = AmbiguityFilter | "all";
 type T = TranslationSchema["approvalQueue"];
 
 
-function reasonTriggerText(t: T, trigger: ReviewReasonTrigger): string {
+function reasonTriggerText(t: T, trigger: ReviewReasonTrigger, h?: TranslationSchema["homonymGuard"]): string {
   switch (trigger) {
+    case "HOMONYM_GROUP":
+      return h?.triggerHomonym ?? trigger;
+    case "REACCEPT_AFTER_REVOCATION":
+      return h?.triggerReaccept ?? trigger;
+    case "MANUAL_ASSIGNMENT":
+      return h?.triggerManual ?? trigger;
     case "NAME_EVIDENCE_ONLY":
       return t.reasonTriggerNameOnly;
     case "SHARED_SCOPUS_AUTHOR":
@@ -265,6 +280,7 @@ export default function ApprovalQueuePage() {
   const { user } = useAuth();
   const { t: fullT, locale } = useI18n();
   const t = fullT.approvalQueue;
+  const h = fullT.homonymGuard;
   const [status, setStatus] = useState<CandidateStatus>(() => {
     const value = searchParams.get("status");
     return (["PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"] as string[]).includes(value ?? "") ? value as CandidateStatus : "PENDING";
@@ -294,6 +310,9 @@ export default function ApprovalQueuePage() {
   const [reasonError, setReasonError] = useState<string | null>(null);
   // Triggers returned by the server on a 422; the server is the final authority even if the detail policy was stale.
   const [serverReasonTriggers, setServerReasonTriggers] = useState<ReviewReasonTrigger[]>([]);
+  const [basisKind, setBasisKind] = useState<IdentityBasisKind | null>(null);
+  const [basisReference, setBasisReference] = useState("");
+  const [basisError, setBasisError] = useState<string | null>(null);
   const [decisionSubmitting, setDecisionSubmitting] = useState(false);
   const [revocationOpen, setRevocationOpen] = useState(false);
   const [revocationReason, setRevocationReason] = useState("");
@@ -384,6 +403,9 @@ export default function ApprovalQueuePage() {
     setDecisionReason("");
     setReasonError(null);
     setServerReasonTriggers([]);
+    setBasisKind(null);
+    setBasisReference("");
+    setBasisError(null);
   };
 
   const closeRevocation = () => {
@@ -489,6 +511,9 @@ export default function ApprovalQueuePage() {
     new Set([...(detail?.review_policy?.accept_reason_triggers ?? []), ...serverReasonTriggers]),
   );
   const acceptReasonRequired = Boolean(detail?.review_policy?.accept_reason_required) || serverReasonTriggers.length > 0;
+  const identityBasisRequired =
+    Boolean(detail?.review_policy?.identity_basis_required) || serverReasonTriggers.includes("HOMONYM_GROUP");
+  const basisMissing = identityBasisRequired && (!basisKind || basisReference.trim().length === 0);
 
   const submitDecision = async () => {
     if (!detail || !decisionAction || decisionSubmitting) return;
@@ -502,6 +527,10 @@ export default function ApprovalQueuePage() {
       setReasonError(t.acceptReasonRequired);
       return;
     }
+    if (decisionAction === "ACCEPT" && basisMissing) {
+      setBasisError(h.basisRequired);
+      return;
+    }
 
     setDecisionSubmitting(true);
     setReasonError(null);
@@ -513,6 +542,9 @@ export default function ApprovalQueuePage() {
           candidate_version: detail.candidate_version,
           action: "ACCEPT",
           ...(trimmedReason ? { reason: trimmedReason } : {}),
+          ...(basisKind && basisReference.trim()
+            ? { identity_basis: { kind: basisKind, reference: basisReference.trim() } }
+            : {}),
         });
         toast.success(t.acceptSuccessTitle, t.acceptSuccessMessage);
       } else {
@@ -527,9 +559,25 @@ export default function ApprovalQueuePage() {
       setDecisionAction(null);
       setDecisionReason("");
       setServerReasonTriggers([]);
+      setBasisKind(null);
+      setBasisReference("");
+      setBasisError(null);
       await refreshQueueAndDetail();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 422 && error.code === "REVIEW_REASON_REQUIRED_FOR_WEAK_EVIDENCE") {
+      const body422 = (error instanceof ApiError ? error.body : null) as {
+        reason_triggers?: ReviewReasonTrigger[];
+        reason_problems?: string[];
+        basis_problem?: string;
+      } | null;
+      if (error instanceof ApiError && error.status === 422 && error.code === "REVIEW_REASON_NOT_MEANINGFUL") {
+        setServerReasonTriggers(Array.isArray(body422?.reason_triggers) ? body422.reason_triggers : []);
+        setReasonError(reasonNotMeaningfulText(h, body422?.reason_problems));
+      } else if (error instanceof ApiError && error.status === 422 && error.code === "IDENTITY_BASIS_REQUIRED") {
+        setServerReasonTriggers(Array.isArray(body422?.reason_triggers) ? body422.reason_triggers : []);
+        setBasisError(h.basisRequired);
+      } else if (error instanceof ApiError && error.status === 422 && error.code === "IDENTITY_BASIS_INVALID") {
+        setBasisError(basisProblemText(h, body422?.basis_problem));
+      } else if (error instanceof ApiError && error.status === 422 && error.code === "REVIEW_REASON_REQUIRED_FOR_WEAK_EVIDENCE") {
         // Keep the modal open with the reviewer's input and show which conditions the server applied.
         const body = error.body as { reason_triggers?: ReviewReasonTrigger[] } | null;
         setServerReasonTriggers(Array.isArray(body?.reason_triggers) ? body.reason_triggers : []);
@@ -712,6 +760,15 @@ export default function ApprovalQueuePage() {
                     >
                       <td className="border-r border-b border-slate-100 px-2.5 py-3.5 align-middle whitespace-nowrap">
                         <span className="font-medium text-slate-800">{item.lecturer.full_name}</span>
+                        {item.is_homonym_group && (
+                          <span
+                            className={`ml-2 ${nhanBadgeClass("danger")}`}
+                            data-testid="homonym-tag"
+                            title={homonymBadgeTitle(h, item.homonym_group_size)}
+                          >
+                            {homonymBadgeText(h, item.homonym_group_size)}
+                          </span>
+                        )}
                         {lecturerHint(item.lecturer) && (
                           <div className="mt-0.5 max-w-[16rem] truncate text-xs font-medium text-slate-500" title={lecturerHint(item.lecturer)}>
                             {lecturerHint(item.lecturer)}
@@ -876,6 +933,8 @@ export default function ApprovalQueuePage() {
             {conflictMessage && (
               <Alert showIcon closable type="warning" message={t.conflictAlertTitle} description={conflictMessage} onClose={() => setConflictMessage(null)} />
             )}
+
+            {detail.homonym && <HomonymWarning h={h} homonym={detail.homonym} />}
 
             <div className="grid gap-4 lg:grid-cols-2">
               <DetailSection title={t.sectionLecturer}>
@@ -1191,7 +1250,7 @@ export default function ApprovalQueuePage() {
         confirmLabel={t.confirmAcceptOk}
         cancelLabel={t.cancel}
         loading={decisionSubmitting}
-        confirmDisabled={acceptReasonRequired && decisionReason.trim().length === 0}
+        confirmDisabled={(acceptReasonRequired && decisionReason.trim().length === 0) || basisMissing}
         onConfirm={() => void submitDecision()}
         onCancel={closeDecision}
         description={
@@ -1203,7 +1262,7 @@ export default function ApprovalQueuePage() {
                   <Notice tone="warning" title={t.acceptReasonRequiredTitle}>
                     <ul className="m-0 list-disc space-y-0.5 pl-4">
                       {acceptReasonTriggers.map((trigger) => (
-                        <li key={trigger}>{reasonTriggerText(t, trigger)}</li>
+                        <li key={trigger}>{reasonTriggerText(t, trigger, h)}</li>
                       ))}
                     </ul>
                   </Notice>
@@ -1237,6 +1296,17 @@ export default function ApprovalQueuePage() {
                 {reasonError && <div className="mt-6 text-sm text-rose-600" role="alert">{reasonError}</div>}
                 <p className="mt-6 text-xs leading-relaxed text-slate-500">{t.acceptReasonNotEvidence}</p>
               </div>
+              {identityBasisRequired && (
+                <IdentityBasisFields
+                  h={h}
+                  homonym={detail.homonym}
+                  kind={basisKind}
+                  reference={basisReference}
+                  error={basisError}
+                  onKindChange={(k) => { setBasisKind(k); setBasisError(null); }}
+                  onReferenceChange={(v) => { setBasisReference(v); if (v.trim()) setBasisError(null); }}
+                />
+              )}
             </div>
           )
         }

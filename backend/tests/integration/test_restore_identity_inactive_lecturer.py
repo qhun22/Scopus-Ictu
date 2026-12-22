@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.audit import AuditEvent
 from app.models.identity import LecturerScopusIdentity
 from app.models.master_lecturer import Lecturer
+from app.services.identity_basis import IdentityBasis
 from app.services.matching.manual_candidate import ManualCandidateError, assign_scopus_identity
 from tests.integration.test_candidate_review_service import (  # noqa: F401  (fixtures)
     _make_user,
@@ -24,6 +25,10 @@ from tests.integration.test_candidate_review_service import (  # noqa: F401  (fi
 )
 
 REASON = "Synthetic trusted file (example.invalid)"
+# A shared name needs a basis that tells the two people apart; a trusted file alone is not one.
+CONFIRMED = IdentityBasis(
+    "LECTURER_CONFIRMATION", "Synthetic: lecturer confirmed the Scopus profile by e-mail 01/12/2026"
+)
 
 
 def _lecturer(session: Session, *, name: str, active: bool) -> Lecturer:
@@ -68,16 +73,25 @@ def test_active_namesake_cannot_take_an_id_restored_for_the_inactive_lecturer(
     namesake = _lecturer(review_session, name="Synthetic Shared Name", active=True)
     review_session.commit()
 
+    with pytest.raises(ManualCandidateError) as unproven:
+        assign_scopus_identity(
+            review_session, lecturer_id=retired.id, scopus_id="57000000202",
+            reason=REASON, reviewer=admin, create_author_if_missing=True,
+        )
+    review_session.rollback()
+    assert unproven.value.code == "IDENTITY_BASIS_REQUIRED"
+
     assign_scopus_identity(
         review_session, lecturer_id=retired.id, scopus_id="57000000202",
-        reason=REASON, reviewer=admin, create_author_if_missing=True,
+        reason=REASON, reviewer=admin, create_author_if_missing=True, identity_basis=CONFIRMED,
     )
     review_session.commit()
 
+    # Even with a basis of its own, the active namesake cannot take the retired lecturer's ID.
     with pytest.raises(ManualCandidateError) as error:
         assign_scopus_identity(
             review_session, lecturer_id=namesake.id, scopus_id="57000000202",
-            reason=REASON, reviewer=admin,
+            reason=REASON, reviewer=admin, identity_basis=CONFIRMED,
         )
     review_session.rollback()
     assert error.value.code == "SCOPUS_AUTHOR_ALREADY_APPROVED_FOR_OTHER_LECTURER"
