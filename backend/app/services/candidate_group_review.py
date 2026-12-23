@@ -26,6 +26,7 @@ from app.services.candidate_review_service import (
     CandidateReviewService,
     InvalidReviewReasonError,
 )
+from app.services.homonym_guard import is_in_homonym_group
 from app.services.primary_scopus_identity import PrimaryIdentityService
 from app.services.review_reason_policy import normalize_reason
 
@@ -54,6 +55,12 @@ class GroupPrimaryNotInGroupError(CandidateReviewError):
 
 class GroupSharedAuthorError(CandidateReviewError):
     code = "GROUP_SHARED_SCOPUS_AUTHOR"
+
+
+class GroupHomonymLecturerError(CandidateReviewError):
+    """A lecturer with a namesake: each ID needs its own verified identity basis."""
+
+    code = "GROUP_HOMONYM_LECTURER"
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +98,11 @@ def accept_group(
         raise GroupReasonRequiredError("One shared, non-blank reason is required for a group")
     if primary_candidate_id is not None and primary_candidate_id not in ids:
         raise GroupPrimaryNotInGroupError("The main ID must be one of the group's candidates")
+    if is_in_homonym_group(session, lecturer_id):
+        raise GroupHomonymLecturerError(
+            "Another lecturer has the same name: review each Scopus ID individually "
+            "with a verified identity basis"
+        )
     for candidate_id in ids:
         candidate = session.get(LecturerScopusCandidate, candidate_id)
         if candidate is None:

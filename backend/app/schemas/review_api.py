@@ -14,6 +14,18 @@ EvidenceCategory = Literal["publication-supported", "name-only"]
 AmbiguityFilter = Literal["ambiguous", "unique"]
 
 
+IdentityBasisKind = Literal["ORCID_MATCH", "EMAIL_ON_PUBLICATION", "LECTURER_CONFIRMATION"]
+
+
+class IdentityBasisInput(BaseModel):
+    """Evidence that tells namesakes apart; verified by the server before approval."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: IdentityBasisKind
+    reference: str = Field(..., min_length=1, max_length=1000)
+
+
 class ReviewDecisionRequest(BaseModel):
     """Only values the authenticated reviewer is allowed to control."""
 
@@ -23,6 +35,7 @@ class ReviewDecisionRequest(BaseModel):
     candidate_version: int = Field(..., ge=1)
     action: ReviewAction
     reason: str | None = Field(default=None, max_length=4000)
+    identity_basis: IdentityBasisInput | None = None
 
 
 class MergeGuideLecturer(BaseModel):
@@ -166,6 +179,9 @@ class ReviewQueueItem(BaseModel):
     # Read-only warning: the same Scopus Author ID is proposed for >1 lecturer.
     candidate_count_for_scopus_author: int = 1
     is_shared_scopus_author: bool = False
+    # Read-only warning: another lecturer (active or not) has the same name.
+    homonym_group_size: int = 1
+    is_homonym_group: bool = False
     fit: ReviewFit | None = None
     created_at: datetime
     updated_at: datetime
@@ -360,10 +376,32 @@ class ReviewAmbiguityContext(BaseModel):
     other_candidates: list[ReviewOtherCandidateSummary] = Field(default_factory=list)
 
 
+class ReviewHomonymMember(BaseModel):
+    """Another lecturer (active or not) with the same name as Scopus prints it."""
+
+    lecturer_id: uuid.UUID
+    full_name: str
+    email: str | None = None
+    faculty: str | None = None
+    department: str | None = None
+    is_active: bool
+    has_orcid: bool = False
+    approved_scopus_ids: list[str] = Field(default_factory=list)
+
+
+class ReviewHomonymContext(BaseModel):
+    is_homonym_group: bool = False
+    group_size: int = 1
+    namesakes: list[ReviewHomonymMember] = Field(default_factory=list)
+    lecturer_has_orcid: bool = False
+    lecturer_has_email: bool = False
+
+
 ReasonTrigger = Literal[
     "NAME_EVIDENCE_ONLY",
     "SHARED_SCOPUS_AUTHOR",
     "MULTIPLE_CANDIDATES_FOR_LECTURER",
+    "HOMONYM_GROUP",
 ]
 
 
@@ -374,6 +412,9 @@ class ReviewDecisionPolicy(BaseModel):
     accept_reason_required: bool = False
     accept_reason_triggers: list[ReasonTrigger] = Field(default_factory=list)
     reject_reason_required: bool = True
+    # Homonym group: approval also needs a verified identity basis.
+    identity_basis_required: bool = False
+    identity_basis_kinds: list[IdentityBasisKind] = Field(default_factory=list)
 
 
 class ReviewCandidateDetailResponse(BaseModel):
@@ -393,6 +434,7 @@ class ReviewCandidateDetailResponse(BaseModel):
     ambiguity: ReviewAmbiguityContext
     review_policy: ReviewDecisionPolicy = Field(default_factory=ReviewDecisionPolicy)
     fit: ReviewFit | None = None
+    homonym: ReviewHomonymContext = Field(default_factory=ReviewHomonymContext)
 
 
 class ReviewDecisionResponse(BaseModel):

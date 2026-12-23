@@ -69,6 +69,10 @@ MIGRATION = (Path(__file__).resolve().parents[2] / "alembic" / "versions"
              / "f2b8c3d19a47_lecturer_primary_scopus_events.py")
 
 
+# A real justification: the guard refuses formal reasons ("x", "nhóm") on every accept.
+GROUP_REASON = "Hai Scopus ID cùng ghi ORCID và email công vụ của giảng viên trên hồ sơ"
+
+
 @pytest.fixture(autouse=True)
 def _clean_tables(review_engine):
     def wipe():
@@ -157,7 +161,7 @@ def test_group_accept_is_all_or_nothing(review_session, ready_fixture):
                                  items[1].candidate_version + 7)]       # second member is stale
     with pytest.raises(StaleCandidateVersionError):
         accept_group(review_session, lecturer_id=ready_fixture["lecturer_id"], items=stale,
-                     reviewer_user_id=ready_fixture["reviewer"].id, reason="x")
+                     reviewer_user_id=ready_fixture["reviewer"].id, reason=GROUP_REASON)
     review_session.rollback()
     assert review_session.scalar(text("SELECT count(*) FROM lecturer_scopus_identities")) == 0
     statuses = review_session.scalars(select(LecturerScopusCandidate.status)).all()
@@ -256,7 +260,7 @@ def _approved_pair(review_session, ready_fixture):
     c2, o2, a2 = _second_candidate(review_session, ready_fixture)
     result = accept_group(review_session, lecturer_id=ready_fixture["lecturer_id"],
                           items=_items(ready_fixture, c2, o2),
-                          reviewer_user_id=ready_fixture["reviewer"].id, reason="nhóm")
+                          reviewer_user_id=ready_fixture["reviewer"].id, reason=GROUP_REASON)
     return result, a2
 
 
@@ -462,9 +466,9 @@ def test_retrying_a_group_after_one_member_was_already_accepted_is_safe(
     first = ready_fixture["candidate"]
     CandidateReviewService(review_session).accept_candidate(AcceptCandidateCommand(
         candidate_id=first.id, observation_id=ready_fixture["observation"].id,
-        candidate_version=first.version, reviewer_user_id=reviewer.id, reason="đã duyệt trước"))
+        candidate_version=first.version, reviewer_user_id=reviewer.id, reason=GROUP_REASON))
     retry = [GroupItem(first.id, ready_fixture["observation"].id, 1), items[1]]
     result = accept_group(review_session, lecturer_id=ready_fixture["lecturer_id"],
-                          items=retry, reviewer_user_id=reviewer.id, reason="nhóm")
+                          items=retry, reviewer_user_id=reviewer.id, reason=GROUP_REASON)
     assert [r.idempotent for r in result.results] == [True, False]
     assert review_session.scalar(text("SELECT count(*) FROM lecturer_scopus_identities")) == 2

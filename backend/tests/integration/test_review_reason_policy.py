@@ -41,6 +41,11 @@ from tests.integration.test_candidate_review_service import (  # noqa: F401  (fi
 )
 
 
+# Real justifications: the homonym guard refuses formal reasons ("Đã đối chiếu", "Lý do thật").
+ORCID_REASON = "Hồ sơ ORCID của giảng viên liệt kê Scopus ID này"
+COAUTHOR_REASON = "Đồng tác giả Lê Văn B trùng danh sách bài trên hồ sơ ICTU"
+GOOD_REASON_NO_BYPASS = "Một lý do có nội dung thật vẫn không vượt được ràng buộc một chủ"
+
 def _setup(session: Session, pairs: list[tuple[str, str, list[dict[str, Any]]]]) -> dict[str, Any]:
     """pairs: (lecturer_key, author_key, evidence); keys are reused to share rows."""
     run = _make_run(session, status="COMPLETED")
@@ -48,8 +53,12 @@ def _setup(session: Session, pairs: list[tuple[str, str, list[dict[str, Any]]]])
     authors: dict[str, Any] = {}
     out: list[tuple[LecturerScopusCandidate, Any]] = []
     for lk, ak, evidence in pairs:
-        lecturers.setdefault(lk, _make_lecturer(session, full_name=f"TS. Lecturer {lk}"))
-        authors.setdefault(ak, _make_author(session, preferred_name=f"Author {ak}"))
+        # Create each row once: setdefault(k, make()) would insert a stray duplicate every time
+        # a key repeats (an unseen same-name lecturer, i.e. a false homonym group).
+        if lk not in lecturers:
+            lecturers[lk] = _make_lecturer(session, full_name=f"TS. Lecturer {lk}")
+        if ak not in authors:
+            authors[ak] = _make_author(session, preferred_name=f"Author {ak}")
         cand = _make_candidate(session, lecturer=lecturers[lk], author=authors[ak])
         obs = _make_observation(session, candidate=cand, run=run, evidence=evidence)
         out.append((cand, obs))
@@ -134,7 +143,7 @@ def test_shared_scopus_author_requires_reason_even_with_publication_evidence(rev
         _accept(review_session, cand, obs, fx["reviewer"])
     assert err.value.triggers == ("SHARED_SCOPUS_AUTHOR",)
     review_session.rollback()
-    assert _accept(review_session, cand, obs, fx["reviewer"], reason="Đúng đơn vị và đồng tác giả").idempotent is False
+    assert _accept(review_session, cand, obs, fx["reviewer"], reason=COAUTHOR_REASON).idempotent is False
 
 
 def test_lecturer_with_several_candidates_requires_reason(review_session: Session) -> None:
@@ -158,7 +167,7 @@ def test_replay_of_recorded_accept_is_idempotent_and_writes_nothing(review_sessi
     fx = _setup(review_session, [("L1", "A1", [_name_evidence()])])
     cand, obs = fx["pairs"][0]
     version = cand.version
-    first = _accept(review_session, cand, obs, fx["reviewer"], reason="Lý do thật")
+    first = _accept(review_session, cand, obs, fx["reviewer"], reason=ORCID_REASON)
     after_first = _counts(review_session)
     # Same command replayed (original version), even without the reason: contract returns the recorded result.
     replay = CandidateReviewService(review_session).accept_candidate(
@@ -173,10 +182,10 @@ def test_replay_of_recorded_accept_is_idempotent_and_writes_nothing(review_sessi
 def test_reason_does_not_bypass_scopus_author_conflict(review_session: Session) -> None:
     fx = _setup(review_session, [("L1", "A1", [_publication_evidence()]), ("L2", "A1", [_publication_evidence()])])
     (c1, o1), (c2, o2) = fx["pairs"]
-    _accept(review_session, c1, o1, fx["reviewer"], reason="Đã đối chiếu")
+    _accept(review_session, c1, o1, fx["reviewer"], reason=ORCID_REASON)
     before = _counts(review_session)
     with pytest.raises(ScopusAuthorAlreadyApprovedError):
-        _accept(review_session, c2, o2, fx["reviewer"], reason="Lý do không thể vượt ràng buộc")
+        _accept(review_session, c2, o2, fx["reviewer"], reason=GOOD_REASON_NO_BYPASS)
     review_session.rollback()
     assert _counts(review_session) == before
     approved = review_session.scalars(select(LecturerScopusIdentity).where(LecturerScopusIdentity.status == "APPROVED")).all()
@@ -258,7 +267,7 @@ def test_shared_author_trigger_ignores_historical_candidates(
 def test_author_accepted_for_another_lecturer_is_still_a_conflict_not_a_reason_question(review_session: Session) -> None:
     fx = _setup(review_session, [("L1", "A1", [_publication_evidence()]), ("L2", "A1", [_publication_evidence()])])
     (c1, o1), (c2, o2) = fx["pairs"]
-    _accept(review_session, c1, o1, fx["reviewer"], reason="Đã đối chiếu")
+    _accept(review_session, c1, o1, fx["reviewer"], reason=ORCID_REASON)
     with pytest.raises(ScopusAuthorAlreadyApprovedError):
         _accept(review_session, c2, o2, fx["reviewer"])  # no reason given: conflict (409) wins, not 422
 

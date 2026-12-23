@@ -15,6 +15,7 @@ from app.api.dependencies import require_role
 from app.core.database import get_session
 from app.core.exceptions import APIError
 from app.models.governance import User
+from app.models.master_lecturer import Lecturer
 from app.schemas.lecturer import LecturerScopusImportItem
 from app.schemas.lecturer_profile_update import LecturerProfileUpdate
 from app.schemas.lecturer_scopus_api import LecturerPublicationsAPIResponse
@@ -22,6 +23,9 @@ from app.schemas.lecturer_scopus_projection import (
     ApprovedIdentitySummaryRead,
     LecturerProfileRead,
 )
+from app.schemas.review_api import IdentityBasisInput, ReviewHomonymContext, ReviewHomonymMember
+from app.services.homonym_guard import homonym_namesakes
+from app.services.identity_basis import IdentityBasis
 from app.services.lecturer_dataset.scopus_references import pending_scopus_imports
 from app.services.lecturer_profile_service import update_my_profile
 from app.services.lecturer_scopus_projection import LecturerScopusProjectionService
@@ -216,6 +220,8 @@ class AssignScopusIdentityRequest(BaseModel):
         default=False,
         description="Manual assignment may register an author ID before publications are imported.",
     )
+    # Required when another lecturer has the same name; verified by the server.
+    identity_basis: IdentityBasisInput | None = None
 
 
 class AssignScopusIdentityResponse(BaseModel):
@@ -223,6 +229,37 @@ class AssignScopusIdentityResponse(BaseModel):
     scopus_id: str
     scopus_preferred_name: str
     already_approved: bool
+
+
+@router.get(
+    "/{lecturer_id}/scopus/homonyms",
+    response_model=ReviewHomonymContext,
+    summary="Other lecturers (active or not) with the same name as Scopus prints it",
+)
+def get_homonyms(
+    lecturer_id: uuid.UUID,
+    _staff: StaffUser,
+    db: DatabaseSession,
+) -> ReviewHomonymContext:
+    lecturer = db.get(Lecturer, lecturer_id)
+    if lecturer is None:
+        raise APIError(status_code=404, detail="Không tìm thấy giảng viên này.",
+                       code="LECTURER_NOT_FOUND")
+    namesakes = homonym_namesakes(db, lecturer_id)
+    return ReviewHomonymContext(
+        is_homonym_group=bool(namesakes),
+        group_size=len(namesakes) + 1,
+        namesakes=[
+            ReviewHomonymMember(
+                lecturer_id=m.lecturer_id, full_name=m.full_name, email=m.email,
+                faculty=m.faculty, department=m.department, is_active=m.is_active,
+                has_orcid=bool(m.orcid), approved_scopus_ids=list(m.approved_scopus_ids),
+            )
+            for m in namesakes
+        ],
+        lecturer_has_orcid=bool(lecturer.orcid),
+        lecturer_has_email=bool(lecturer.email),
+    )
 
 
 @router.post(
@@ -252,10 +289,15 @@ def assign_identity(
             reason=request.reason,
             reviewer=staff,
             create_author_if_missing=request.create_author_if_missing,
+            identity_basis=(
+                IdentityBasis(request.identity_basis.kind, request.identity_basis.reference)
+                if request.identity_basis is not None else None
+            ),
         )
     except ManualCandidateError as exc:
         db.rollback()
-        raise APIError(status_code=exc.status_code, detail=exc.message, code=exc.code) from exc
+        raise APIError(status_code=exc.status_code, detail=exc.message, code=exc.code,
+                       data=exc.data) from exc
     except SQLAlchemyError as exc:
         db.rollback()
         raise APIError(

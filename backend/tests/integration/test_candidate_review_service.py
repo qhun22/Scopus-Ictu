@@ -159,7 +159,10 @@ def _make_user(
     return user
 
 
-def _make_lecturer(session: Session, *, full_name: str = "TS. Test Lecturer") -> Lecturer:
+def _make_lecturer(session: Session, *, full_name: str | None = None) -> Lecturer:
+    # Each default lecturer is a different person with a different name: a shared default
+    # would silently form a homonym group. Tests about namesakes pass the same name explicitly.
+    full_name = full_name or f"TS. Test Lecturer {uuid.uuid4().hex[:8]}"
     lect = Lecturer(
         full_name=full_name,
         full_name_normalized=full_name.lower(),
@@ -1413,7 +1416,7 @@ def test_concurrent_accept_same_author_has_one_winner(
                 observation_id=observation.id,
                 candidate_version=candidate.version,
                 reviewer_user_id=reviewer.id,
-                reason="Shared Scopus author checked",  # D-2 requires a reason here
+                reason="Shared Scopus author checked against the lecturer ORCID record",  # D-2
             ),
         )
         for candidate, observation in candidates

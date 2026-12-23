@@ -35,6 +35,7 @@ from app.services.matching.source_claim_candidate_persistence import (
     SourceClaimCandidateWriter,
 )
 from app.services.review_reason_policy import accept_reason_policy, normalize_reason
+from app.services.review_reason_quality import assess_reason
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +204,10 @@ class SourceClaimDecisionBoundary:
         if policy.required and reason is None:
             raise _refuse("REVIEW_REASON_REQUIRED_FOR_WEAK_EVIDENCE", 422,
                           triggers=policy.triggers)
+        # A required reason must be a real justification. Inside a homonym group the
+        # institution's own declaration for this lecturer record is the identity basis.
+        if policy.required and assess_reason(reason):
+            raise _refuse("REVIEW_REASON_NOT_MEANINGFUL", 422, triggers=policy.triggers)
         preview = source_claim_read_preview(view, candidate.id)
         selected_fingerprints = {e["fingerprint"] for e in descriptors}
         current_items = [i.model_dump(mode="json") for i in preview.items

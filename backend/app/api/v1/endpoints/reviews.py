@@ -36,6 +36,8 @@ from app.schemas.review_api import (
     ReviewCandidateDetailResponse,
     ReviewContextResponse,
     ReviewDecisionPolicy,
+    ReviewHomonymContext,
+    ReviewHomonymMember,
     ReviewDecisionRequest,
     ReviewDecisionResponse,
     ReviewLecturerDetail,
@@ -67,7 +69,10 @@ from app.services.candidate_review_service import (
     CandidateAlreadyDecidedError,
     CandidateNotAcceptedError,
     CandidateNotRejectedError,
+    IdentityBasisInvalidError,
+    IdentityBasisRequiredError,
     IdentityRevokedError,
+    ReviewReasonNotMeaningfulError,
     RevocationReasonRequiredError,
     RevokeIdentityCommand,
     ReopenRejectedCommand,
@@ -90,6 +95,7 @@ from app.services.candidate_review_service import (
 from app.services.candidate_evidence_read import read_review_evidence
 from app.services.candidate_group_review import (
     GroupDuplicateError,
+    GroupHomonymLecturerError,
     GroupItem,
     GroupMismatchError,
     GroupPrimaryNotInGroupError,
@@ -102,6 +108,8 @@ from app.services import merge_guide
 from app.services.candidate_fit import assess_fit, ictu_affiliation_paper_counts
 from app.services.text_folding import contains_folded
 from app.services.primary_scopus_identity import PrimaryIdentityError
+from app.services.homonym_guard import homonym_group_sizes, homonym_namesakes
+from app.services.identity_basis import IDENTITY_BASIS_KINDS, IdentityBasis
 from app.services.review_reason_policy import accept_reason_policy
 
 router = APIRouter()
@@ -271,6 +279,10 @@ def _domain_error_response(exc: CandidateReviewError) -> APIError:
         PreexistingIdentityConflictError: 409,
         InvalidReviewReasonError: 422,
         ReviewReasonRequiredForWeakEvidenceError: 422,
+        ReviewReasonNotMeaningfulError: 422,
+        IdentityBasisRequiredError: 422,
+        IdentityBasisInvalidError: 422,
+        GroupHomonymLecturerError: 422,
         EvidencePromotionUnsupportedError: 409,
         CandidateNotAcceptedError: 409,
         CandidateNotRejectedError: 409,
@@ -286,6 +298,10 @@ def _domain_error_response(exc: CandidateReviewError) -> APIError:
     data: dict[str, object] = {}
     if isinstance(exc, ReviewReasonRequiredForWeakEvidenceError):
         data["reason_triggers"] = list(exc.triggers)
+    if isinstance(exc, ReviewReasonNotMeaningfulError):
+        data["reason_problems"] = list(exc.problems)
+    if isinstance(exc, IdentityBasisInvalidError):
+        data["basis_problem"] = exc.problem
     return APIError(
         status_code=status_by_type.get(type(exc), 409),
         detail="Review operation could not be completed.",
@@ -457,6 +473,7 @@ def list_review_candidates(
         .limit(page_size)
     ).mappings().all()
     ictu_papers = ictu_affiliation_paper_counts(db, {row["scopus_author_id"] for row in rows})
+    homonym_sizes = homonym_group_sizes(db)
 
     def _fit(row) -> ReviewFit:
         assessed = assess_fit(
@@ -498,6 +515,8 @@ def list_review_candidates(
             is_ambiguous=int(row["candidate_count_for_lecturer"]) > 1,
             candidate_count_for_scopus_author=int(row["candidate_count_for_scopus_author"]),
             is_shared_scopus_author=int(row["candidate_count_for_scopus_author"]) > 1,
+            homonym_group_size=homonym_sizes.get(row["lecturer_id"], 1),
+            is_homonym_group=row["lecturer_id"] in homonym_sizes,
             fit=_fit(row),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
@@ -607,6 +626,7 @@ def review_candidate_detail(
     )
 
     candidate_count = len(other_candidates) + 1
+    namesakes = homonym_namesakes(db, lecturer.id)
     reason_policy = accept_reason_policy(
         db,
         lecturer_id=lecturer.id,
@@ -678,6 +698,22 @@ def review_candidate_detail(
         review_policy=ReviewDecisionPolicy(
             accept_reason_required=reason_policy.required,
             accept_reason_triggers=list(reason_policy.triggers),
+            identity_basis_required=reason_policy.identity_basis_required,
+            identity_basis_kinds=list(IDENTITY_BASIS_KINDS),
+        ),
+        homonym=ReviewHomonymContext(
+            is_homonym_group=bool(namesakes),
+            group_size=len(namesakes) + 1,
+            namesakes=[
+                ReviewHomonymMember(
+                    lecturer_id=m.lecturer_id, full_name=m.full_name, email=m.email,
+                    faculty=m.faculty, department=m.department, is_active=m.is_active,
+                    has_orcid=bool(m.orcid), approved_scopus_ids=list(m.approved_scopus_ids),
+                )
+                for m in namesakes
+            ],
+            lecturer_has_orcid=bool(lecturer.orcid),
+            lecturer_has_email=bool(lecturer.email),
         ),
         fit=_detail_fit(
             db,
@@ -713,6 +749,10 @@ def decide_review_candidate(
                     candidate_version=request.candidate_version,
                     reviewer_user_id=reviewer.id,
                     reason=request.reason,
+                    identity_basis=(
+                        IdentityBasis(request.identity_basis.kind, request.identity_basis.reference)
+                        if request.identity_basis is not None else None
+                    ),
                 )
             )
         else:

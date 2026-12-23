@@ -372,7 +372,8 @@ def test_newer_independent_facts_do_not_replace_an_old_proposal(setup):
 
 def test_authority_context_cannot_be_reused_for_a_different_candidate_or_reason(setup):
     _, boundary, _, actor, _, command = setup
-    command = replace(command, source=replace(command.source, reason="Another review context"))
+    other = "Another review context: checked the faculty declaration page again"
+    command = replace(command, source=replace(command.source, reason=other))
     assert_error("HYBRID_AUTHORITY_CONTEXT_MISMATCH", lambda: boundary.prepare_proposal(
         actor, command, proposed_at=AT))
 

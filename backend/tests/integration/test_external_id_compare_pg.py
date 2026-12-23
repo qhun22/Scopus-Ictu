@@ -172,8 +172,9 @@ def test_revoked_id_can_be_accepted_again_and_returns_to_the_lecturer(
     line = f"{me.email} 63800000041 (0)"
     assert compare_list(session, line)["people"][0]["id_rows"][0]["state"] == "MISSING"
 
-    again = assign_scopus_identity(session, lecturer_id=me.id, scopus_id="63800000041",
-                                   reason="Synthetic: confirmed again", reviewer=admin)
+    again = assign_scopus_identity(
+        session, lecturer_id=me.id, scopus_id="63800000041", reviewer=admin,
+        reason="Synthetic: the lecturer confirmed this Scopus ID again by e-mail")
     session.commit()
     assert again.identity_id == first.identity_id  # same link row, history kept
     identity = session.get(LecturerScopusIdentity, first.identity_id)

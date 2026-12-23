@@ -2,12 +2,20 @@ import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef,
 import {
   assignScopusIdentity,
   clearPrimaryScopusIdentity,
+  getLecturerHomonyms,
   getLecturerScopusIdentities,
   revokeScopusIdentity,
   setPrimaryScopusIdentity,
 } from "../../api/lecturerScopus";
 import { ApiError } from "../../api/client";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import {
+  HomonymWarning,
+  IdentityBasisFields,
+  basisProblemText,
+  reasonNotMeaningfulText,
+} from "../../components/review/HomonymGuard";
+import type { IdentityBasisKind, ReviewHomonymContext } from "../../types/review";
 import { getPendingScopusImportReview } from "../../api/lecturerScopusImport";
 import { ApprovedScopusIdentity } from "../../types/lecturerScopus";
 import Button from "../../components/ui/Button";
@@ -47,6 +55,7 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
   const { t } = useI18n();
   const toast = useToast();
   const s = t.lecturers.scopus;
+  const h = t.homonymGuard;
   const panelId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const initializedRef = useRef(false);
@@ -63,6 +72,10 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
   const [revokeTargetId, setRevokeTargetId] = useState<string | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
   const [revoking, setRevoking] = useState(false);
+  const [homonym, setHomonym] = useState<ReviewHomonymContext | null>(null);
+  const [basisKind, setBasisKind] = useState<IdentityBasisKind | null>(null);
+  const [basisReference, setBasisReference] = useState("");
+  const [basisError, setBasisError] = useState<string | null>(null);
   const busy = disabled || saving;
   const savedMain = identities?.find((identity) => identity.isPrimary);
   const primaryChanged = identities !== null && selectedPrimaryId !== (savedMain?.scopusId ?? null);
@@ -77,13 +90,16 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
     setLoading(true);
     setLoadError(null);
     try {
-      const [approved, imported] = await Promise.all([
+      const [approved, imported, namesakes] = await Promise.all([
         getLecturerScopusIdentities(lecturerId, { signal }),
         getPendingScopusImportReview(lecturerId, { signal }),
+        // Informational only: the server enforces the guard on save either way.
+        getLecturerHomonyms(lecturerId, { signal }).catch(() => null),
       ]);
       const result = approved.map(toSavedIdentity);
       if (signal?.aborted) return;
       setIdentities(result);
+      setHomonym(namesakes);
       if (!initializedRef.current) {
         const source = imported.find((item) => item.lecturer_id === lecturerId);
         const draft = source?.scopus_ids.filter((id) => !result.some((row) => row.scopusId === id)) ?? [];
@@ -119,7 +135,14 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
     inputRef.current?.focus();
   };
 
+  const needsBasis = Boolean(homonym?.is_homonym_group) && pendingIds.length > 0;
   const validate = () => {
+    if (needsBasis && (!basisKind || !basisReference.trim())) {
+      setExpanded(true);
+      setBasisError(h.basisRequired);
+      setError(h.basisRequired);
+      return false;
+    }
     if (inputId.trim()) {
       setExpanded(true);
       setError(s.addBeforeSave);
@@ -154,7 +177,14 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
         currentId = scopusId;
         let result;
         try {
-          result = await assignScopusIdentity(lecturerId, { scopus_id: scopusId, reason: why, create_author_if_missing: true });
+          result = await assignScopusIdentity(lecturerId, {
+            scopus_id: scopusId,
+            reason: why,
+            create_author_if_missing: true,
+            ...(basisKind && basisReference.trim()
+              ? { identity_basis: { kind: basisKind, reference: basisReference.trim() } }
+              : {}),
+          });
         } catch (e) {
           if (e instanceof ApiError && e.code === "SCOPUS_AUTHOR_NOT_FOUND") {
             missingAuthors.push(s.unknownAuthor.replace("{id}", scopusId));
@@ -188,8 +218,23 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
       if (missingAuthors.length > 0) throw new Error(missingAuthors.join("\n"));
     } catch (e) {
       setExpanded(true);
-      const message = e instanceof Error ? e.message : s.assignError;
-      setError(e instanceof ApiError && e.status === 405
+      const guardBody = (e instanceof ApiError ? e.body : null) as {
+        reason_problems?: string[];
+        basis_problem?: string;
+      } | null;
+      const guardMessage = e instanceof ApiError
+        ? e.code === "REVIEW_REASON_NOT_MEANINGFUL"
+          ? reasonNotMeaningfulText(h, guardBody?.reason_problems)
+          : e.code === "IDENTITY_BASIS_REQUIRED"
+            ? h.basisRequired
+            : e.code === "IDENTITY_BASIS_INVALID"
+              ? basisProblemText(h, guardBody?.basis_problem)
+              : null
+        : null;
+      if (guardMessage && e instanceof ApiError && (e.code ?? "").startsWith("IDENTITY_BASIS")) setBasisError(guardMessage);
+      const message = guardMessage ?? (e instanceof Error ? e.message : s.assignError);
+      setError(guardMessage ? (currentId ? s.saveIdError.replace("{id}", currentId).replace("{message}", guardMessage) : guardMessage)
+        : e instanceof ApiError && e.status === 405
         ? s.methodUnavailable
         : currentId
           ? s.saveIdError.replace("{id}", currentId).replace("{message}", e instanceof ApiError ? e.detail || e.message : message)
@@ -300,6 +345,22 @@ const ScopusIdentitiesSummary = forwardRef<ScopusIdentitiesEditorHandle, {
       </div>
 
       <div id={`${panelId}-details`} hidden={!expanded} className="border-t border-slate-200">
+        {homonym?.is_homonym_group && (
+          <div className="space-y-3 border-b border-slate-200 px-3 py-3 sm:px-4">
+            <HomonymWarning h={h} homonym={homonym} />
+            {pendingIds.length > 0 && (
+              <IdentityBasisFields
+                h={h}
+                homonym={homonym}
+                kind={basisKind}
+                reference={basisReference}
+                error={basisError}
+                onKindChange={(k) => { setBasisKind(k); setBasisError(null); }}
+                onReferenceChange={(v) => { setBasisReference(v); if (v.trim()) setBasisError(null); }}
+              />
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-2">
           <div role="group" aria-labelledby={`${panelId}-input-label`} className="min-w-0 space-y-3 bg-slate-50/70 px-3 py-3 sm:px-4">
             <label id={`${panelId}-input-label`} htmlFor={`${panelId}-input`} className="block font-semibold text-slate-700">{s.idLabel}</label>

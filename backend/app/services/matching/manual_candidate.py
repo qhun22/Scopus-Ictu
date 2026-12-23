@@ -48,7 +48,10 @@ from app.services.candidate_review_service import (
     ScopusAuthorAlreadyApprovedError,
     StaleCandidateObservationError,
     StaleCandidateVersionError,
+    check_accept_justification,
 )
+from app.services.homonym_guard import is_in_homonym_group
+from app.services.identity_basis import IdentityBasis
 from app.services.matching.candidate_persistence import (
     CandidatePersistenceService,
     GenerationRunConflict,
@@ -79,9 +82,34 @@ _REVIEW_ERROR_STATUS: dict[type[CandidateReviewError], int] = {
 
 
 class ManualCandidateError(Exception):
-    def __init__(self, code: str, message: str, status_code: int = 409) -> None:
+    def __init__(self, code: str, message: str, status_code: int = 409,
+                 data: dict[str, object] | None = None) -> None:
         super().__init__(message)
         self.code, self.message, self.status_code = code, message, status_code
+        self.data = data or {}
+
+
+def _review_error_status(exc: CandidateReviewError) -> int:
+    for klass in type(exc).__mro__:
+        if klass in _REVIEW_ERROR_STATUS:
+            return _REVIEW_ERROR_STATUS[klass]
+    return 409
+
+
+def _review_error_data(exc: CandidateReviewError) -> dict[str, object]:
+    data: dict[str, object] = {}
+    if hasattr(exc, "triggers"):
+        data["reason_triggers"] = list(exc.triggers)
+    if hasattr(exc, "problems"):
+        data["reason_problems"] = list(exc.problems)
+    if hasattr(exc, "problem"):
+        data["basis_problem"] = exc.problem
+    return data
+
+
+def _manual_error(exc: CandidateReviewError) -> ManualCandidateError:
+    return ManualCandidateError(exc.code, exc.message, status_code=_review_error_status(exc),
+                                data=_review_error_data(exc))
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,6 +301,7 @@ def assign_scopus_identity(
     reason: str,
     reviewer: User,
     create_author_if_missing: bool = False,
+    identity_basis: IdentityBasis | None = None,
 ) -> AssignScopusIdentityResult:
     """Record, from the lecturer profile screen, that a given Scopus author IS this
     lecturer -- the ADMIN already holds evidence (e.g. ORCID, the lecturer's own
@@ -296,16 +325,29 @@ def assign_scopus_identity(
         )
 
     author = session.scalar(select(ScopusAuthor).where(ScopusAuthor.scopus_id == scopus_id))
-    if author is None and create_author_if_missing:
-        author = _register_author_reference(
-            session, scopus_id=scopus_id, reviewer=reviewer, reason=reason,
-        )
-    if author is None:
+    if author is None and not create_author_if_missing:
         raise ManualCandidateError(
             "SCOPUS_AUTHOR_NOT_FOUND",
             "Không tìm thấy tác giả Scopus với ID này trong hệ thống. "
             "Tác giả phải đã được bóc tách (Dữ liệu tác giả) trước khi có thể gán.",
             status_code=404,
+        )
+    homonym = is_in_homonym_group(session, lecturer_id)
+    try:
+        # Checked in full before anything is created, so a refused attempt leaves no author or
+        # pending candidate behind. An author not in the data yet has no paper and no ORCID
+        # link, so a basis that needs one is refused here. accept_candidate() checks again.
+        check_accept_justification(
+            session, lecturer_id=lecturer_id,
+            scopus_author_id=author.id if author is not None else uuid.uuid4(),
+            triggers=("MANUAL_ASSIGNMENT",) + (("HOMONYM_GROUP",) if homonym else ()),
+            reason=reason or None, identity_basis=identity_basis, reason_required=True,
+        )
+    except CandidateReviewError as exc:
+        raise _manual_error(exc) from exc
+    if author is None:
+        author = _register_author_reference(
+            session, scopus_id=scopus_id, reviewer=reviewer, reason=reason,
         )
 
     existing_identity = session.scalar(
@@ -398,11 +440,11 @@ def assign_scopus_identity(
                 candidate_version=candidate.version,
                 reviewer_user_id=reviewer.id,
                 reason=reason,
+                identity_basis=identity_basis,
             )
         )
     except CandidateReviewError as exc:
-        status_code = _REVIEW_ERROR_STATUS.get(type(exc), 409)
-        raise ManualCandidateError(exc.code, exc.message, status_code=status_code) from exc
+        raise _manual_error(exc) from exc
 
     return AssignScopusIdentityResult(
         identity_id=result.resulting_identity_id,
@@ -488,8 +530,7 @@ def revoke_scopus_identity(
             )
         )
     except CandidateReviewError as exc:
-        status_code = _REVIEW_ERROR_STATUS.get(type(exc), 409)
-        raise ManualCandidateError(exc.code, exc.message, status_code=status_code) from exc
+        raise _manual_error(exc) from exc
 
     return RevokeScopusIdentityResult(
         identity_id=result.resulting_identity_id,
