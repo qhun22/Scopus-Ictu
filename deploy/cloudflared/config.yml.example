@@ -1,0 +1,12 @@
+# Locally-managed tunnel EXAMPLE only. Real UUID/credentials stay outside Git.
+# For a remotely-managed/token tunnel, configure this same hostname/service in
+# the dashboard instead; do not also launch a second locally-managed connector.
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /etc/cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: scopus-ictu.xyz
+    service: http://127.0.0.1:8080
+    originRequest:
+      httpHostHeader: scopus-ictu.xyz
+  - service: http_status:404
